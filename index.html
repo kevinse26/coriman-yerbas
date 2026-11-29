@@ -660,7 +660,7 @@ function vInicio(){
   }
   html += `<h2>Stock</h2><div class="list">` + D.productos.map(p => `
     <div class="row"><span>${esc(corto(p.nombre))}</span>
-    <span class="${p.stock <= 0 ? 'bad' : p.stock <= 5 ? 'warn' : ''}">${p.stock <= 0 ? 'sin stock' : cant(p.stock) + ' paquetes' + (reservadas(p.nombre) ? ' (' + cant(reservadas(p.nombre)) + ' reservada' + (reservadas(p.nombre) === 1 ? '' : 's') + ')' : '') + (p.stock <= 5 ? ', reponer' : '')}</span></div>`).join('') + `</div>`;
+    <span class="${p.stock <= 0 ? 'bad' : p.stock <= 1 ? 'warn' : ''}">${p.stock <= 0 ? 'sin stock' : cant(p.stock) + ' paquetes' + (reservadas(p.nombre) ? ' (' + cant(reservadas(p.nombre)) + ' reservada' + (reservadas(p.nombre) === 1 ? '' : 's') + ')' : '') + (p.stock <= 1 ? ', reponer' : '')}</span></div>`).join('') + `</div>`;
   html += bloqueGanancia();
   html += '</div><div class="col cc">';
   if (contactar.length) {
@@ -1391,7 +1391,7 @@ function vPrecios(){
     return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center">
       <div><div style="font-weight:600;font-size:16px">${esc(p.nombre)}</div><div class="k">Te cuesta ${p.costo ? pesos(p.costo) : 'sin costo'}${p.costo && p.precio ? ', ganás ' + Math.round(marg * 100) + '%' : ''}${p.sugerido ? ', sugerido ' + pesos(p.sugerido) : ''}</div></div>
       <button class="chip" data-a="precio" data-p="${esc(p.nombre)}">${p.precio ? pesos(p.precio) : 'Poner precio'}</button></div>
-      <div class="k" style="margin-top:6px" class="${p.stock <= 0 ? 'bad' : p.stock <= 5 ? 'warn' : ''}">Stock: ${p.stock <= 0 ? 'sin stock' : cant(p.stock) + ' paquetes'}</div></div>`; }).join('')}</div>
+      <div class="k" style="margin-top:6px" class="${p.stock <= 0 ? 'bad' : p.stock <= 1 ? 'warn' : ''}">Stock: ${p.stock <= 0 ? 'sin stock' : cant(p.stock) + ' paquetes'}</div></div>`; }).join('')}</div>
   <div class="k" style="margin-top:10px">Al cambiar un precio, el anterior queda guardado: las ventas viejas no cambian.</div>`;
 }
 function hojaPrecio(nombre){
