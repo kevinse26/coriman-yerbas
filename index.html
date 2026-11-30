@@ -1310,6 +1310,7 @@ function hojaLote(pre){
     <div class="grid2"><label class="campo"><span>Día en que llegó</span><input id="lFecha" type="date" value="${D.hoy}"></label>
     <label class="campo"><span>Hora en que llegó</span><input id="lHora" type="time" value="${horaLocal()}"></label></div>
     <div class="k">Las ventas de ese día hechas <b>antes</b> de esa hora quedan en el lote anterior. Si lo cargás más tarde, poné la hora real en que llegó.</div>
+    <div id="lMismoDia"></div>
     <label class="campo"><span>Proveedor</span><input id="lProv" placeholder="Distribuidora"></label>
     <label class="campo"><span>Lo que pagaste por todo</span><input id="lTotal" inputmode="numeric" placeholder="145000"></label>
     <div class="k">Cargá solo lo que compraste ahora: lo que sobró del lote anterior se suma solo. El costo por kg es opcional, solo si cada yerba tuvo su precio.</div>
@@ -1318,6 +1319,31 @@ function hojaLote(pre){
     <div id="lCheck"></div>
     <button class="btn" id="lOk">Guardar lote</button><button class="btn sec" onclick="cerrarHoja()">Cancelar</button></div>`, () => {
     pintarItems();
+    // Si ese día ya hubo ventas, preguntar de qué lote salieron y acomodar la hora de llegada.
+    let mdSel = 'anterior';
+    const pintarMismoDia = () => {
+      const f = $('#lFecha').value;
+      const vs = D.recientes.filter(r => !r.anulada && r.estado !== 'Reservado' && String(r.fecha).slice(0, 10) === f);
+      if (!vs.length || !D.lotes.length) { $('#lMismoDia').innerHTML = ''; return; }
+      const lista = vs.slice(0, 8).map(r => esc(r.cliente) + ' (' + cant(r.cantidad) + ' ' + esc(corto(r.producto)) + ')').join(', ') + (vs.length > 8 ? ' y ' + (vs.length - 8) + ' más' : '');
+      const op = (v, t) => `<button class="chip ${mdSel === v ? 'on' : ''}" data-md="${v}">${t}</button>`;
+      $('#lMismoDia').innerHTML = `<div class="aviso sol" style="flex-direction:column;align-items:stretch;gap:8px">
+        <span><b>Ese día ya hay ${vs.length === 1 ? '1 venta' : vs.length + ' ventas'}:</b> ${lista}. ¿Salieron del lote anterior o del nuevo?</span>
+        <div class="chips">${op('anterior', 'Del lote anterior')}${op('nuevo', 'Del lote nuevo')}${op('mezcla', 'Algunas de cada uno')}</div>
+        <span class="k">${mdSel === 'anterior' ? 'Quedan en el lote anterior: el nuevo cuenta desde ' + (f === D.hoy ? 'ahora' : 'el final de ese día') + '.' : mdSel === 'nuevo' ? 'Pasan al lote nuevo: cuenta desde el principio de ese día.' : 'Poné arriba la hora en que llegó: lo vendido antes queda en el lote anterior.'}</span></div>`;
+      $('#lMismoDia').querySelectorAll('[data-md]').forEach(b => b.onclick = () => {
+        mdSel = b.dataset.md;
+        if (mdSel === 'anterior') $('#lHora').value = f === D.hoy ? horaLocal() : '23:59';
+        if (mdSel === 'nuevo') $('#lHora').value = '00:00';
+        pintarMismoDia();
+      });
+    };
+    $('#lFecha').onchange = () => {
+      mdSel = 'anterior'; const f = $('#lFecha').value;
+      if (D.recientes.some(r => !r.anulada && r.estado !== 'Reservado' && String(r.fecha).slice(0, 10) === f)) $('#lHora').value = f === D.hoy ? horaLocal() : '23:59';
+      pintarMismoDia();
+    };
+    pintarMismoDia();
     if (pre) { if (pre.total) $('#lTotal').value = pre.total; if (pre.proveedor) $('#lProv').value = pre.proveedor; chequeo(); }
     $('#lTotal').oninput = chequeo;
     $('#lMas').onclick = () => { items.push({ producto: D.productos[Math.min(items.length, D.productos.length - 1)].nombre, paquetes: '', costoKg: '' }); pintarItems(); };
