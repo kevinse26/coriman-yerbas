@@ -243,7 +243,7 @@ nav.tabs .menos{display:none}
 <script>
 const ENVIVO = typeof google !== 'undefined' && google.script && google.script.run;
 /* Preferencias de este celular (Más → Configuración). */
-const VERSION = '2026.12.01b';
+const VERSION = '2026.12.01c';
 const GUIA_URL = 'https://docs.google.com/document/d/152mhs0PQLR-8Q6UzKP-7ugZpGCis1MEtNQQRyEb5wR0/view';
 let PREF = { tema: 'auto', ocultarAlAbrir: true, pinVolver: 0, medio: 'Transferencia' };
 try { Object.assign(PREF, JSON.parse(localStorage.getItem('yerba_pref') || '{}')); } catch (e) {}
@@ -1495,12 +1495,14 @@ function hojaGasto(){
 function vPrecios(){
   return `${volver()}<h1>Precios y stock</h1><div class="stack">${D.productos.map(p => {
     const marg = p.costo ? (p.precio - p.costo) / p.costo : 0;
-    return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center">
+    return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
       <div><div style="font-weight:600;font-size:16px">${esc(p.nombre)}</div><div class="k">Te cuesta ${p.costo ? pesos(p.costo) : 'sin costo'}${p.costo && p.precio ? ', ganás ' + Math.round(marg * 100) + '%' : ''}${p.sugerido ? ', sugerido ' + pesos(p.sugerido) : ''}</div></div>
-      <span style="display:flex;gap:6px;align-items:center"><button class="chip" data-a="precio" data-p="${esc(p.nombre)}">${p.precio ? pesos(p.precio) : 'Poner precio'}</button>
-      <button class="chip" data-a="quitarYerba" data-p="${esc(p.nombre)}" aria-label="Eliminar ${esc(corto(p.nombre))}" title="Ya no la vendo"><i class="ti ti-x"></i></button></span></div>
-      <div class="k" style="margin-top:6px" class="${p.stock <= 0 ? 'bad' : p.stock <= 5 ? 'warn' : ''}">Stock: ${p.stock <= 0 ? 'sin stock' : cant(p.stock) + ' paquetes'}</div></div>`; }).join('')}</div>
-  <div class="k" style="margin-top:10px">Al cambiar un precio, el anterior queda guardado: las ventas viejas no cambian. Con la cruz se elimina una yerba que ya no vendés (si la volvés a traer, cargala en un lote nuevo y vuelve a aparecer).</div>`;
+      <button data-a="quitarYerba" data-p="${esc(p.nombre)}" aria-label="Eliminar ${esc(corto(p.nombre))}" title="Eliminar (ya no la vendo)"
+        style="flex:none;width:34px;height:34px;margin:-4px -6px 0 0;border:0;border-radius:50%;background:var(--brasa-suave);color:var(--brasa);font-size:18px;display:grid;place-items:center;padding:0"><i class="ti ti-trash"></i></button></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
+      <div class="k" class="${p.stock <= 0 ? 'bad' : p.stock <= 5 ? 'warn' : ''}">Stock: ${p.stock <= 0 ? 'sin stock' : cant(p.stock) + ' paquetes'}</div>
+      <button class="chip" data-a="precio" data-p="${esc(p.nombre)}">${p.precio ? pesos(p.precio) : 'Poner precio'}</button></div></div>`; }).join('')}</div>
+  <div class="k" style="margin-top:10px">Al cambiar un precio, el anterior queda guardado: las ventas viejas no cambian. Con el tachito rojo se elimina una yerba que ya no vendés (si la volvés a traer, cargala en un lote nuevo y vuelve a aparecer).</div>`;
 }
 function hojaPrecio(nombre){
   const p = prod(nombre);
