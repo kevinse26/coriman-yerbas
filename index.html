@@ -498,22 +498,57 @@ window.addEventListener('popstate', e => {
   const n = e.state && typeof e.state.n === 'number' ? e.state.n : 0;
   const arriba = PILA[PILA.length - 1];
   PILA.length = Math.min(PILA.length, n + 1);
-  if ($('#capa').innerHTML) { $('#capa').innerHTML = ''; if (arriba && arriba.hoja && !arriba.muerta) return; }
+  if (PREGUNTA) { pilaPush(arriba && !arriba.muerta ? arriba : { v: vista, s: sub }); return cerrarPregunta('seguir'); }
+  if ($('#capa').innerHTML) {
+    if (HOJA_SUCIA && arriba && arriba.hoja && !arriba.muerta) { pilaPush({ hoja: true }); return preguntarSalirHoja(); }
+    $('#capa').innerHTML = ''; HOJA_SUCIA = false;
+    if (arriba && arriba.hoja && !arriba.muerta) return;
+  }
   let st = PILA[PILA.length - 1] || { v: 'inicio', s: null };
   if (st.hoja) st = { v: vista, s: sub };
   if (st.v === vista && st.s === sub) { if (arriba && arriba.muerta) { try { history.back(); } catch (e) {} } return; }
+  if (vista === 'vender' && ventaSucia()) {
+    pilaPush({ v: 'vender', s: null });
+    return preguntar().then(r => { if (r === 'salir') { V = nuevaVenta(); try { history.back(); } catch (e) {} } else if (r === 'guardar') { const b = $('#btGuardar'); if (b) b.click(); } });
+  }
   vista = st.v; sub = st.s; abierto = null; window.scrollTo(0, 0); if (D) pintar();
 });
+
+/* «¿Guardar los cambios?»: aparece si se quiere salir de una ventana o de Vender con algo cargado sin guardar. */
+let HOJA_SUCIA = false, PREGUNTA = null;
+function ventaSucia(){ return !!(V && (V.editando || String(V.cliente || '').trim() || V.producto || (V.otros && V.otros.length))); }
+function preguntar(){
+  return new Promise(ok => {
+    PREGUNTA = ok;
+    const d = document.createElement('div'); d.id = 'pregunta'; d.className = 'velo'; d.style.zIndex = '60';
+    d.innerHTML = `<div class="hoja" role="alertdialog" aria-modal="true" style="max-width:420px">
+      <h2 style="margin-top:0">Tenés cambios sin guardar</h2>
+      <div class="sub" style="margin-bottom:14px">¿Querés guardarlos antes de salir?</div>
+      <div class="stack"><button class="btn" data-r="guardar"><i class="ti ti-device-floppy"></i> Sí, guardar</button>
+      <button class="btn sec" data-r="salir" style="color:var(--brasa)">No, salir sin guardar</button>
+      <button class="btn sec" data-r="seguir">Seguir editando</button></div></div>`;
+    d.onclick = ev => { if (ev.target === d) cerrarPregunta('seguir'); };
+    d.querySelectorAll('[data-r]').forEach(b => b.onclick = () => cerrarPregunta(b.dataset.r));
+    document.body.appendChild(d);
+  });
+}
+function cerrarPregunta(r){ const d = $('#pregunta'); if (d) d.remove(); const ok = PREGUNTA; PREGUNTA = null; if (ok) ok(r); }
+function guardarHojaAbierta(){ const b = $('#capa .hoja .btn:not(.sec)'); if (b) b.click(); }
+function preguntarSalirHoja(){ return preguntar().then(r => { if (r === 'salir') cerrarHoja(); else if (r === 'guardar') guardarHojaAbierta(); }); }
+function pedirCerrarHoja(){ if (HOJA_SUCIA) return preguntarSalirHoja(); cerrarHoja(); }
 function hoja(html, alMontar){
   const c = $('#capa');
   const yaAbierta = !!c.innerHTML;
   c.innerHTML = '<div class="velo" id="velo"><div class="hoja" role="dialog" aria-modal="true">' + html + '</div></div>';
-  $('#velo').onclick = e => { if (e.target.id === 'velo') cerrarHoja(); };
+  $('#velo').onclick = e => { if (e.target.id === 'velo') pedirCerrarHoja(); };
   if (!yaAbierta) pilaPush({ hoja: true });
+  HOJA_SUCIA = false;
   if (alMontar) alMontar(c);
+  const h = c.querySelector('.hoja');
+  if (h) { const sucia = ev => { if (ev.target.matches('input, select, textarea')) HOJA_SUCIA = true; }; h.addEventListener('input', sucia); h.addEventListener('change', sucia); }
 }
 function cerrarHoja(){
-  $('#capa').innerHTML = '';
+  $('#capa').innerHTML = ''; HOJA_SUCIA = false;
   const top = PILA[PILA.length - 1];
   if (PILA.length > 1 && top.hoja) PILA[PILA.length - 1] = { hoja: true, muerta: true, v: vista, s: sub };
 }
@@ -528,6 +563,9 @@ function navAbrir(si){ $('#tabs').classList.toggle('abierto', si); try { localSt
 try { if (localStorage.getItem('yerba_nav') === '1') document.getElementById('tabs').classList.add('abierto'); } catch (e) {}
 function ir(v, s){
   s = s || null;
+  if (vista === 'vender' && v !== 'vender' && ventaSucia()) {
+    return preguntar().then(r => { if (r === 'salir') { V = nuevaVenta(); ir(v, s); } else if (r === 'guardar') { const b = $('#btGuardar'); if (b) b.click(); } });
+  }
   if (v !== vista || s !== sub) pilaPush({ v, s });
   vista = v; sub = s; abierto = null; window.scrollTo(0, 0); pintar();
 }
@@ -894,7 +932,7 @@ function hojaCliente(c){
     ${'contacts' in navigator && navigator.contacts && navigator.contacts.select ? '<button class="chip" id="fAgenda" style="align-self:flex-start"><i class="ti ti-address-book"></i> Elegir de mis contactos</button>' : ''}
     <label class="campo"><span>Barrio o zona</span><input id="fZona" value="${esc(c ? c.zona : '')}"></label>
     ${nuevo ? `<label class="campo"><span>Quién te lo recomendó (opcional)</span><select id="fRef"><option value="">Nadie</option>${D.clientes.map(x => `<option>${esc(x.nombre)}</option>`).join('')}</select></label>` : ''}
-    <button class="btn" id="fOk">Guardar</button><button class="btn sec" onclick="cerrarHoja()">Cancelar</button></div>`, () => {
+    <button class="btn" id="fOk">Guardar</button><button class="btn sec" onclick="pedirCerrarHoja()">Cancelar</button></div>`, () => {
     const ag = $('#fAgenda');
     if (ag) ag.onclick = async () => {
       try {
@@ -1059,7 +1097,7 @@ function hojaCambiarPin(){
   hoja(`<h2>Cambiar mi PIN</h2><div class="stack">
     ${campo('pViejo', 'PIN actual')}${campo('pNuevo', 'PIN nuevo (4 a 8 números)')}${campo('pRepite', 'Repetí el PIN nuevo')}
     <div id="pError" class="bad" style="font-size:14px;min-height:20px"></div>
-    <button class="btn" id="pOk">Cambiar PIN</button><button class="btn sec" onclick="cerrarHoja()">Cancelar</button></div>`, () => {
+    <button class="btn" id="pOk">Cambiar PIN</button><button class="btn sec" onclick="pedirCerrarHoja()">Cancelar</button></div>`, () => {
     const err = t => { $('#pError').textContent = t; };
     ['pViejo', 'pNuevo', 'pRepite'].forEach(id => $('#' + id).oninput = () => { $('#' + id).value = $('#' + id).value.replace(/\D/g, ''); err(''); });
     setTimeout(() => $('#pViejo') && $('#pViejo').focus(), 100);
@@ -1135,7 +1173,7 @@ function hojaMov(tipo){
     <label class="campo"><span>Monto</span><input id="mMonto" inputmode="numeric" placeholder="20000"></label>
     <label class="campo"><span>Fecha</span><input id="mFecha" type="date" value="${D.hoy}" max="${D.hoy}"></label>
     <label class="campo"><span>Detalle (opcional)</span><input id="mDet" placeholder="${tipo === 'Aporte' ? 'Para completar el lote' : 'Gastos personales'}"></label>
-    <button class="btn" id="mOk">Guardar</button><button class="btn sec" onclick="cerrarHoja()">Cancelar</button></div>`, () => {
+    <button class="btn" id="mOk">Guardar</button><button class="btn sec" onclick="pedirCerrarHoja()">Cancelar</button></div>`, () => {
     $('#mOk').onclick = async () => {
       const monto = Number($('#mMonto').value.replace(/\D/g, ''));
       if (!monto) return toast('Poné el monto');
@@ -1270,7 +1308,7 @@ function hojaPedido(){
       <button class="chip" data-p="parte">Una parte cada uno</button></div>
     <label class="campo" id="pParte" style="display:none"><span>Cuánto pusiste vos</span><input id="pPuso" inputmode="numeric" placeholder="100000"></label>
     <div class="k" id="pAyuda">Se descuenta de la caja del negocio. Si no alcanza, lo que falta queda como plata que pusiste vos.</div>
-    <button class="btn" id="pOk"><i class="ti ti-truck-delivery"></i> Guardar pedido</button><button class="btn sec" onclick="cerrarHoja()">Cancelar</button></div>`, () => {
+    <button class="btn" id="pOk"><i class="ti ti-truck-delivery"></i> Guardar pedido</button><button class="btn sec" onclick="pedirCerrarHoja()">Cancelar</button></div>`, () => {
     const ayuda = { negocio: 'Se descuenta de la caja del negocio. Si no alcanza, lo que falta queda como plata que pusiste vos.',
       mio: 'La caja del negocio no se toca: queda anotado que lo pusiste vos. Cuando te lo devuelvas, anotalo en Caja → «Saqué plata».',
       parte: 'Lo que pusiste vos queda anotado como tuyo; el resto sale de la caja del negocio.' };
@@ -1354,7 +1392,7 @@ function hojaLote(pre){
     <div id="lItems" class="stack"></div>
     <button class="chip" id="lMas" style="align-self:flex-start"><i class="ti ti-plus"></i> Agregar otra yerba</button>
     <div id="lCheck"></div>
-    <button class="btn" id="lOk">Guardar lote</button><button class="btn sec" onclick="cerrarHoja()">Cancelar</button></div>`, () => {
+    <button class="btn" id="lOk">Guardar lote</button><button class="btn sec" onclick="pedirCerrarHoja()">Cancelar</button></div>`, () => {
     pintarItems();
     // Si ese día ya hubo ventas, preguntar de qué lote salieron y acomodar la hora de llegada.
     let mdSel = 'anterior';
@@ -1425,7 +1463,7 @@ function hojaGasto(){
     <label class="campo"><span>Monto</span><input id="gMonto" inputmode="numeric" placeholder="3500"></label>
     <label class="campo"><span>Fecha</span><input id="gFecha" type="date" value="${D.hoy}" max="${D.hoy}"></label>
     <label class="campo"><span>Detalle (opcional)</span><input id="gDet" placeholder="Viaje a la distribuidora"></label>
-    <button class="btn" id="gOk">Guardar gasto</button><button class="btn sec" onclick="cerrarHoja()">Cancelar</button></div>`, () => {
+    <button class="btn" id="gOk">Guardar gasto</button><button class="btn sec" onclick="pedirCerrarHoja()">Cancelar</button></div>`, () => {
     $('#gC').querySelectorAll('button').forEach(b => b.onclick = () => { conc = b.dataset.c; $('#gC').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); });
     $('#gOk').onclick = async () => {
       const monto = Number($('#gMonto').value.replace(/\D/g, ''));
@@ -1450,7 +1488,7 @@ function hojaPrecio(nombre){
   hoja(`<h2>${esc(nombre)}</h2><div class="stack">
     <label class="campo"><span>Precio de venta nuevo</span><input id="pPrecio" inputmode="numeric" value="${p.precio || ''}"></label>
     ${p.sugerido ? `<div class="k">Para ganar el ${Math.round(p.gananciaDeseada * 100)}% que querés, el sugerido es ${pesos(p.sugerido)}.</div>` : ''}
-    <button class="btn" id="pOk">Guardar precio</button><button class="btn sec" onclick="cerrarHoja()">Cancelar</button></div>`, () => {
+    <button class="btn" id="pOk">Guardar precio</button><button class="btn sec" onclick="pedirCerrarHoja()">Cancelar</button></div>`, () => {
     $('#pOk').onclick = async () => {
       const precio = Number($('#pPrecio').value.replace(/\D/g, ''));
       if (!precio) return toast('Poné un precio');
