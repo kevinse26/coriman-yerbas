@@ -243,7 +243,7 @@ nav.tabs .menos{display:none}
 <script>
 const ENVIVO = typeof google !== 'undefined' && google.script && google.script.run;
 /* Preferencias de este celular (Más → Configuración). */
-const VERSION = '2026.11.30';
+const VERSION = '2026.12.01';
 const GUIA_URL = 'https://docs.google.com/document/d/152mhs0PQLR-8Q6UzKP-7ugZpGCis1MEtNQQRyEb5wR0/view';
 let PREF = { tema: 'auto', ocultarAlAbrir: true, pinVolver: 0, medio: 'Transferencia' };
 try { Object.assign(PREF, JSON.parse(localStorage.getItem('yerba_pref') || '{}')); } catch (e) {}
@@ -482,13 +482,41 @@ function toast(msg, deshacer){
 }
 function error(e){ toast(e === ERR_RED ? 'Sin conexión: esto se puede hacer cuando vuelva internet.' : typeof e === 'string' ? e : 'No se pudo guardar. Revisá la conexión y probá de nuevo.'); }
 
+/* Botón «atrás» del celular: cada pantalla y cada ventana que se abre queda en el historial del navegador,
+ * así «atrás» cierra la ventana o vuelve a la pantalla anterior en vez de salir de la app.
+ * PILA copia lo que hay en el historial: { v, s } para una pantalla, { hoja: true } para una ventana abierta. */
+/* Una ventana que se cierra con su propio botón queda marcada «muerta»: la próxima pantalla o ventana ocupa su lugar
+ * en el historial, y si se toca «atrás» se la saltea sola. */
+let PILA = [{ v: 'inicio', s: null }];
+try { history.replaceState({ n: 0 }, ''); } catch (e) {}
+function pilaPush(it){
+  const top = PILA.length - 1;
+  if (top > 0 && PILA[top].muerta) { PILA[top] = it; try { history.replaceState({ n: top }, ''); } catch (e) {} return; }
+  PILA.push(it); try { history.pushState({ n: PILA.length - 1 }, ''); } catch (e) {}
+}
+window.addEventListener('popstate', e => {
+  const n = e.state && typeof e.state.n === 'number' ? e.state.n : 0;
+  const arriba = PILA[PILA.length - 1];
+  PILA.length = Math.min(PILA.length, n + 1);
+  if ($('#capa').innerHTML) { $('#capa').innerHTML = ''; if (arriba && arriba.hoja && !arriba.muerta) return; }
+  let st = PILA[PILA.length - 1] || { v: 'inicio', s: null };
+  if (st.hoja) st = { v: vista, s: sub };
+  if (st.v === vista && st.s === sub) { if (arriba && arriba.muerta) { try { history.back(); } catch (e) {} } return; }
+  vista = st.v; sub = st.s; abierto = null; window.scrollTo(0, 0); if (D) pintar();
+});
 function hoja(html, alMontar){
   const c = $('#capa');
+  const yaAbierta = !!c.innerHTML;
   c.innerHTML = '<div class="velo" id="velo"><div class="hoja" role="dialog" aria-modal="true">' + html + '</div></div>';
   $('#velo').onclick = e => { if (e.target.id === 'velo') cerrarHoja(); };
+  if (!yaAbierta) pilaPush({ hoja: true });
   if (alMontar) alMontar(c);
 }
-function cerrarHoja(){ $('#capa').innerHTML = ''; }
+function cerrarHoja(){
+  $('#capa').innerHTML = '';
+  const top = PILA[PILA.length - 1];
+  if (PILA.length > 1 && top.hoja) PILA[PILA.length - 1] = { hoja: true, muerta: true, v: vista, s: sub };
+}
 
 /* ------------------------------------------------------------ navegación */
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
@@ -498,7 +526,16 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
 });
 function navAbrir(si){ $('#tabs').classList.toggle('abierto', si); try { localStorage.setItem('yerba_nav', si ? '1' : '0'); } catch (e) {} if (D) pintar(); }
 try { if (localStorage.getItem('yerba_nav') === '1') document.getElementById('tabs').classList.add('abierto'); } catch (e) {}
-function ir(v, s){ vista = v; sub = s || null; abierto = null; window.scrollTo(0, 0); pintar(); }
+function ir(v, s){
+  s = s || null;
+  if (v !== vista || s !== sub) pilaPush({ v, s });
+  vista = v; sub = s; abierto = null; window.scrollTo(0, 0); pintar();
+}
+function volverAMas(){
+  const ant = PILA[PILA.length - 2];
+  if (ant && !ant.hoja && ant.v === 'mas' && !ant.s) { try { history.back(); return; } catch (e) {} }
+  ir('mas', null);
+}
 let vistaPintada = null;
 function volarMarca(el, r0){
   if (!el || !el.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -1505,7 +1542,7 @@ async function accion(a, el){
     case 'balMes': balMes = d.m; return pintar();
     case 'balLote': balLote = d.l; return pintar();
     case 'balVista': balVista = d.v; return pintar();
-    case 'sub': sub = d.s || null; window.scrollTo(0, 0); return pintar();
+    case 'sub': return d.s ? ir(vista === 'config' ? 'mas' : vista, d.s) : volverAMas();
     case 'iniVista': return cambiarIniVista(d.v);
     case 'planTab': planTab = d.t; window.scrollTo(0, 0); return pintar();
     case 'planPedir': return hojaPedido();
