@@ -243,7 +243,7 @@ nav.tabs .menos{display:none}
 <script>
 const ENVIVO = typeof google !== 'undefined' && google.script && google.script.run;
 /* Preferencias de este celular (Más → Configuración). */
-const VERSION = '2026.12.01';
+const VERSION = '2026.12.01b';
 const GUIA_URL = 'https://docs.google.com/document/d/152mhs0PQLR-8Q6UzKP-7ugZpGCis1MEtNQQRyEb5wR0/view';
 let PREF = { tema: 'auto', ocultarAlAbrir: true, pinVolver: 0, medio: 'Transferencia' };
 try { Object.assign(PREF, JSON.parse(localStorage.getItem('yerba_pref') || '{}')); } catch (e) {}
@@ -445,6 +445,7 @@ async function recargar(){
     if (!c) throw e;
     D = c.d; D.hoy = hoyLocal(); SIN_RED = true; DATOS_DE = new Date(c.t);
   }
+  separarOcultas();
   await aplicarPendientes();
   pintar();
 }
@@ -467,7 +468,24 @@ function sumarDias(iso, n){ const [y,m,d] = iso.split('-').map(Number); const f 
 function wa(numero, texto){ const n = String(numero || '').replace(/\D/g,''); return 'https://wa.me/' + n + (texto ? '?text=' + encodeURIComponent(texto) : ''); }
 function waElegir(c){ const nom = c ? String(c.nombre).split(' ')[0] : ''; toast('Elegí a ' + (c ? c.nombre : 'la persona') + ' en WhatsApp'); return abrir(wa('', (c && c.mensaje) || ('Hola ' + nom + '!'))); }
 function abrir(url){ window.open(url, '_blank'); }
-function prod(nombre){ return D.productos.find(p => p.nombre === nombre); }
+function prod(nombre){ return (D.productosTodos || D.productos).find(p => p.nombre === nombre); }
+/* Las yerbas que se quitaron desde Precios y stock (marcadas «Oculta» en el Catálogo) no se muestran en la app,
+ * pero se siguen encontrando con prod() para las ventas viejas. */
+function separarOcultas(){ if (!D || !D.productos) return; D.productosTodos = D.productos; D.productos = D.productos.filter(p => !p.oculta); }
+function confirmar(titulo, texto, siTxt){
+  return new Promise(ok => {
+    const d = document.createElement('div'); d.id = 'confirmar'; d.className = 'velo'; d.style.zIndex = '60';
+    d.innerHTML = `<div class="hoja" role="alertdialog" aria-modal="true" style="max-width:420px">
+      <h2 style="margin-top:0">${esc(titulo)}</h2><div class="sub" style="margin-bottom:14px">${esc(texto)}</div>
+      <div class="stack"><button class="btn" data-r="si" style="background:var(--brasa);border-color:var(--brasa)">${esc(siTxt)}</button>
+      <button class="btn sec" data-r="no">Cancelar</button></div></div>`;
+    const fin = r => { d.remove(); ok(r); };
+    d.onclick = ev => { if (ev.target === d) fin(false); };
+    d.querySelector('[data-r="si"]').onclick = () => fin(true);
+    d.querySelector('[data-r="no"]').onclick = () => fin(false);
+    document.body.appendChild(d);
+  });
+}
 function cliente(nombre){ return D.clientes.find(c => norm(c.nombre) === norm(nombre)); }
 function nivelDesc(c){ if (!c) return 0; const m = String(c.nivel || '').match(/(\d+)\s*%/); return m ? Number(m[1]) / 100 : 0; }
 function nivelTxt(c){ return String(c && c.nivel || '').replace(/\s·\s/g, ', '); }
@@ -1479,9 +1497,10 @@ function vPrecios(){
     const marg = p.costo ? (p.precio - p.costo) / p.costo : 0;
     return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center">
       <div><div style="font-weight:600;font-size:16px">${esc(p.nombre)}</div><div class="k">Te cuesta ${p.costo ? pesos(p.costo) : 'sin costo'}${p.costo && p.precio ? ', ganás ' + Math.round(marg * 100) + '%' : ''}${p.sugerido ? ', sugerido ' + pesos(p.sugerido) : ''}</div></div>
-      <button class="chip" data-a="precio" data-p="${esc(p.nombre)}">${p.precio ? pesos(p.precio) : 'Poner precio'}</button></div>
+      <span style="display:flex;gap:6px;align-items:center"><button class="chip" data-a="precio" data-p="${esc(p.nombre)}">${p.precio ? pesos(p.precio) : 'Poner precio'}</button>
+      <button class="chip" data-a="quitarYerba" data-p="${esc(p.nombre)}" aria-label="Eliminar ${esc(corto(p.nombre))}" title="Ya no la vendo"><i class="ti ti-x"></i></button></span></div>
       <div class="k" style="margin-top:6px" class="${p.stock <= 0 ? 'bad' : p.stock <= 5 ? 'warn' : ''}">Stock: ${p.stock <= 0 ? 'sin stock' : cant(p.stock) + ' paquetes'}</div></div>`; }).join('')}</div>
-  <div class="k" style="margin-top:10px">Al cambiar un precio, el anterior queda guardado: las ventas viejas no cambian.</div>`;
+  <div class="k" style="margin-top:10px">Al cambiar un precio, el anterior queda guardado: las ventas viejas no cambian. Con la cruz se elimina una yerba que ya no vendés (si la volvés a traer, cargala en un lote nuevo y vuelve a aparecer).</div>`;
 }
 function hojaPrecio(nombre){
   const p = prod(nombre);
@@ -1580,6 +1599,15 @@ async function accion(a, el){
     case 'balMes': balMes = d.m; return pintar();
     case 'balLote': balLote = d.l; return pintar();
     case 'balVista': balVista = d.v; return pintar();
+    case 'quitarYerba': {
+      const p = prod(d.p); if (!p) return;
+      if (p.stock > 0) return toast('Todavía tiene ' + cant(p.stock) + (p.stock === 1 ? ' paquete' : ' paquetes') + ' en stock: se puede eliminar cuando no quede ninguno.');
+      const si = await confirmar('¿Eliminar ' + corto(p.nombre) + '?', 'Deja de aparecer en la app (Vender, Precios y stock, Armar el próximo lote). Lo que ya vendiste de esta yerba no cambia. Si la volvés a traer, cargala en un lote nuevo y vuelve a aparecer.', 'Sí, eliminar');
+      if (!si) return;
+      try { const r = await llamar('quitarProducto', p.nombre); await recargar(); toast(corto(p.nombre) + (r && r.borrada ? ' eliminada' : ' eliminada de la app')); }
+      catch (e) { error(e); }
+      return;
+    }
     case 'sub': return d.s ? ir(vista === 'config' ? 'mas' : vista, d.s) : volverAMas();
     case 'iniVista': return cambiarIniVista(d.v);
     case 'planTab': planTab = d.t; window.scrollTo(0, 0); return pintar();
