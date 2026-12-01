@@ -246,7 +246,7 @@ nav.tabs .menos{display:none}
 <script>
 const ENVIVO = typeof google !== 'undefined' && google.script && google.script.run;
 /* Preferencias de este celular (Más → Configuración). */
-const VERSION = '2026.12.01d';
+const VERSION = '2026.12.01e';
 const GUIA_URL = 'https://docs.google.com/document/d/152mhs0PQLR-8Q6UzKP-7ugZpGCis1MEtNQQRyEb5wR0/view';
 let PREF = { tema: 'auto', ocultarAlAbrir: true, pinVolver: 0, medio: 'Transferencia' };
 try { Object.assign(PREF, JSON.parse(localStorage.getItem('yerba_pref') || '{}')); } catch (e) {}
@@ -744,7 +744,7 @@ function vInicio(){
   <div class="tablero"><div class="col ca">
   <div class="grid2">
     <div class="card"><div class="k">En caja</div><div class="num">${plata(D.caja.enCaja)}</div></div>
-    <div class="card"><div class="k">Te deben</div><div class="num">${plata(D.caja.teDeben)}</div>${pend ? `<div class="k warn">${pend} ${pend === 1 ? 'venta' : 'ventas'} sin cobrar</div>` : ''}</div>
+    <button class="card" data-a="irDeben" style="text-align:left"><div class="k" style="display:flex;justify-content:space-between">Te deben<i class="ti ti-chevron-right"></i></div><div class="num">${plata(D.caja.teDeben)}</div>${pend ? `<div class="k warn">${pend} ${pend === 1 ? 'venta' : 'ventas'} sin cobrar</div>` : ''}</button>
   </div>
   ${tarjetaMesLote(m, mes)}`;
   const k = D.caja;
@@ -877,6 +877,7 @@ function vVentas(){
         <div class="k">${cant(x.cantidad)} ${esc(corto(x.producto))}, ${fechaTxt(x.fecha)}${x.precioEspecial ? ', precio especial' : ''}</div></span>
       <span style="text-align:right;white-space:nowrap" class="${x.anulada ? 'tachada' : ''}">${plata(totalReciente(x))}${x.estado === 'Pendiente' && !x.anulada ? '<div class="k warn">debe</div>' : ''}${x.estado === 'Reservado' && !x.anulada ? '<div class="k warn">reservada</div>' : ''}${x.anulada ? '<div class="k">anulada</div>' : ''}${x.pendiente ? '<div class="k warn"><i class="ti ti-cloud-off"></i> sin subir</div>' : ''}</span>
     </button>`).join('') : `<div class="row"><span class="sub">${filtroVentas === 'cobrar' ? 'Nadie te debe plata.' : filtroVentas === 'anuladas' ? 'No hay ventas anuladas.' : filtroVentas === 'reservadas' ? 'No hay yerba reservada.' : 'Todavía no hay ventas.'}</span></div>`}</div>
+  ${filtroVentas === 'cobrar' && lista.length ? '<button class="btn sec" data-a="irDeben" style="margin-top:10px"><i class="ti ti-brand-whatsapp"></i> Ver por persona y recordarles por WhatsApp</button>' : ''}
   <div class="k" style="margin-top:8px">Tocá una venta para anularla o marcarla como cobrada.</div>`;
 }
 function editarVenta(x){
@@ -1002,6 +1003,7 @@ function vMas(){
   if (sub === 'lotes') return vLotes();
   if (sub === 'gastos') return vGastos();
   if (sub === 'precios') return vPrecios();
+  if (sub === 'deben') return vDeben();
   const lote = loteAbierto(); const baldo = D.productos[0];
   const item = (s, t, d, ic) => `<button class="card" style="text-align:left;display:flex;gap:12px;align-items:center" data-a="sub" data-s="${s}"><span class="mas-ic"><i class="ti ${ic}"></i></span><span style="flex:1"><span style="font-weight:600;font-size:16px">${t}</span><div class="k">${d}</div></span><i class="ti ti-chevron-right" style="font-size:20px;color:var(--gris)"></i></button>`;
   return `${cabecera('Más')}<div class="stack">
@@ -1501,28 +1503,47 @@ function hojaLote(pre, ed){
     };
   });
 }
+function vDeben(){
+  const pend = D.recientes.filter(r => !r.anulada && r.estado === 'Pendiente');
+  const g = {};
+  pend.forEach(r => { const k = norm(r.cliente); (g[k] = g[k] || { nombre: r.cliente, vs: [] }).vs.push(r); });
+  const grupos = Object.values(g).map(x => Object.assign(x, { total: x.vs.reduce((s, r) => s + totalReciente(r), 0) })).sort((a, b) => b.total - a.total);
+  return `<button class="chip" data-a="atras" style="margin-bottom:6px"><i class="ti ti-chevron-left"></i> Volver</button><h1>Te deben</h1>
+  <div class="card"><div class="k">Total</div><div class="num">${plata(D.caja.teDeben)}</div><div class="k">${grupos.length ? grupos.length + (grupos.length === 1 ? ' persona' : ' personas') : 'Nadie te debe plata'}</div></div>
+  <div class="stack" style="margin-top:12px">${grupos.map(x => `<div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span style="font-weight:600;font-size:16px">${esc(x.nombre)}</span><span style="font-weight:600">${plata(x.total)}</span></div>
+    <div class="list" style="margin:8px 0">${x.vs.map(r => `<button class="row" style="width:100%;text-align:left;padding:8px 0" data-a="venta" data-i="${D.recientes.indexOf(r)}"><span>${cant(r.cantidad)} ${esc(corto(r.producto))}<div class="k">${fechaTxt(r.fecha)}</div></span><span class="k">${plata(totalReciente(r))} <i class="ti ti-chevron-right"></i></span></button>`).join('')}</div>
+    <button class="btn" data-a="recordar" data-c="${esc(x.nombre)}" style="background:#25D366;border-color:#25D366;color:#0B3D1E"><i class="ti ti-brand-whatsapp"></i> Recordarle por WhatsApp</button></div>`).join('')}</div>
+  ${grupos.length ? '<div class="k" style="margin-top:10px">El mensaje se arma solo con lo que debe y el total: lo revisás en WhatsApp antes de mandarlo. Tocá una venta para marcarla como cobrada.</div>' : ''}`;
+}
 function vGastos(){
   const mes = D.hoy.slice(0, 7);
   const delMes = D.gastos.filter(g => mesDe(g.fecha) === mes).reduce((s, g) => s + g.monto, 0);
   return `${volver()}${cabecera('Gastos', '<button class="chip on" data-a="nuevoGasto"><i class="ti ti-plus"></i> Anotar</button>')}
   <div class="card"><div class="k">Este mes</div><div class="num">${plata(delMes)}</div><div class="k">Se restan de la ganancia real del mes.</div></div>
-  <h2>Últimos</h2><div class="list">${D.gastos.slice().reverse().slice(0, 25).map(g => `<div class="row"><span>${esc(g.concepto)}<div class="k">${fechaTxt(g.fecha)}${g.detalle ? ', ' + esc(g.detalle) : ''}</div></span><span style="font-weight:600">${plata(g.monto)}</span></div>`).join('') || '<div class="row"><span class="sub">Todavía no anotaste gastos.</span></div>'}</div>`;
+  <h2>Últimos</h2><div class="list">${D.gastos.slice().reverse().slice(0, 25).map(g => `<div class="row" data-menu="menuGasto" data-g="${g.fila}" style="gap:8px"><span style="flex:1">${esc(g.concepto)}<div class="k">${fechaTxt(g.fecha)}${g.detalle ? ', ' + esc(g.detalle) : ''}</div></span><span style="font-weight:600">${plata(g.monto)}</span>
+    <button class="bico" data-a="editarGasto" data-g="${g.fila}" aria-label="Editar gasto" title="Editar" style="width:30px;height:30px;font-size:15px"><i class="ti ti-pencil"></i></button>
+    <button class="bico rojo" data-a="quitarGasto" data-g="${g.fila}" aria-label="Eliminar gasto" title="Eliminar" style="width:30px;height:30px;font-size:16px"><i class="ti ti-trash"></i></button></div>`).join('') || '<div class="row"><span class="sub">Todavía no anotaste gastos.</span></div>'}</div>
+  ${D.gastos.length ? '<div class="k" style="margin-top:8px">Con el lápiz corregís un gasto y con el tachito lo eliminás. Dejando apretado un gasto aparecen las opciones.</div>' : ''}`;
 }
-function hojaGasto(){
+function hojaGasto(ed){
   const conceptos = ['Nafta / envíos','Bolsas / packaging','Publicidad','Comisión Mercado Pago','Regalos y promociones','Otros'];
-  let conc = conceptos[0];
-  hoja(`<h2>Anotar un gasto</h2><div class="stack">
+  if (ed && ed.concepto && !conceptos.includes(ed.concepto)) conceptos.push(ed.concepto);
+  let conc = ed ? ed.concepto || 'Otros' : conceptos[0];
+  hoja(`<h2>${ed ? 'Editar gasto' : 'Anotar un gasto'}</h2><div class="stack">
     <div class="chips" id="gC">${conceptos.map(c => `<button class="chip ${c === conc ? 'on' : ''}" data-c="${c}">${c}</button>`).join('')}</div>
-    <label class="campo"><span>Monto</span><input id="gMonto" inputmode="numeric" placeholder="3500"></label>
-    <label class="campo"><span>Fecha</span><input id="gFecha" type="date" value="${D.hoy}" max="${D.hoy}"></label>
-    <label class="campo"><span>Detalle (opcional)</span><input id="gDet" placeholder="Viaje a la distribuidora"></label>
-    <button class="btn" id="gOk">Guardar gasto</button><button class="btn sec" onclick="pedirCerrarHoja()">Cancelar</button></div>`, () => {
-    $('#gC').querySelectorAll('button').forEach(b => b.onclick = () => { conc = b.dataset.c; $('#gC').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); });
+    <label class="campo"><span>Monto</span><input id="gMonto" inputmode="numeric" placeholder="3500" value="${ed ? esc(ed.monto) : ''}"></label>
+    <label class="campo"><span>Fecha</span><input id="gFecha" type="date" value="${ed && ed.fecha ? ed.fecha : D.hoy}" max="${D.hoy}"></label>
+    <label class="campo"><span>Detalle (opcional)</span><input id="gDet" placeholder="Viaje a la distribuidora" value="${ed ? esc(ed.detalle || '') : ''}"></label>
+    <button class="btn" id="gOk">${ed ? 'Guardar cambios' : 'Guardar gasto'}</button><button class="btn sec" onclick="pedirCerrarHoja()">Cancelar</button></div>`, () => {
+    $('#gC').querySelectorAll('button').forEach(b => b.onclick = () => { conc = b.dataset.c; if (ed) HOJA_SUCIA = true; $('#gC').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); });
     $('#gOk').onclick = async () => {
       const monto = Number($('#gMonto').value.replace(/\D/g, ''));
       if (!monto) return toast('Poné el monto');
       $('#gOk').disabled = true;
-      try { await llamar('agregarGasto', { concepto: conc, monto, fecha: $('#gFecha').value, detalle: $('#gDet').value }); cerrarHoja(); toast('Gasto guardado'); await recargar(); }
+      const datos = { concepto: conc, monto, fecha: $('#gFecha').value, detalle: $('#gDet').value };
+      try { if (ed) await llamar('editarGasto', ed.fila, datos, { concepto: ed.concepto, monto: ed.monto }); else await llamar('agregarGasto', datos);
+        cerrarHoja(); toast(ed ? 'Gasto actualizado' : 'Gasto guardado'); await recargar(); }
       catch (e) { $('#gOk').disabled = false; error(e); }
     };
   });
@@ -1641,7 +1662,8 @@ async function accion(a, el){
       if (p.stock > 0) return toast('Todavía tiene ' + cant(p.stock) + (p.stock === 1 ? ' paquete' : ' paquetes') + ' en stock: se puede eliminar cuando no quede ninguno.');
       const si = await confirmar('¿Eliminar ' + corto(p.nombre) + '?', 'Deja de aparecer en la app (Vender, Precios y stock, Armar el próximo lote). Lo que ya vendiste de esta yerba no cambia. Si la volvés a traer, cargala en un lote nuevo y vuelve a aparecer.', 'Sí, eliminar');
       if (!si) return;
-      try { await llamar('quitarProducto', p.nombre); await recargar(); toast(corto(p.nombre) + ' eliminada'); }
+      try { await llamar('quitarProducto', p.nombre); await recargar();
+        toast(corto(p.nombre) + ' eliminada', async () => { try { await llamar('mostrarProducto', p.nombre); await recargar(); toast(corto(p.nombre) + ' volvió a la lista'); } catch (e) { error(e); } }); }
       catch (e) { error(e); }
       return;
     }
@@ -1679,6 +1701,31 @@ async function accion(a, el){
     case 'nuevoLote': return hojaLote();
     case 'nuevoGasto': return hojaGasto();
     case 'precio': return hojaPrecio(d.p);
+    case 'menuGasto': { const g = D.gastos.find(x => String(x.fila) === String(d.g)); if (!g) return;
+      return hojaMenu(g.concepto, fechaTxt(g.fecha) + (g.detalle ? ', ' + g.detalle : '') + ' · ' + plata(g.monto), [
+        { a: 'editarGasto', i: 'ti-pencil', t: 'Editar gasto' },
+        { a: 'quitarGasto', i: 'ti-trash', t: 'Eliminar gasto', rojo: true, cerrar: true }], { g: g.fila }); }
+    case 'editarGasto': { const g = D.gastos.find(x => String(x.fila) === String(d.g)); if (!g) return;
+      if (SIN_RED) return toast('Sin conexión: para editar un gasto necesitás internet');
+      return hojaGasto(g); }
+    case 'quitarGasto': { const g = D.gastos.find(x => String(x.fila) === String(d.g)); if (!g) return;
+      if (SIN_RED) return toast('Sin conexión: para eliminar un gasto necesitás internet');
+      const si = await confirmar('¿Eliminar este gasto?', g.concepto + ' de ' + pesos(g.monto) + ' (' + fechaTxt(g.fecha) + (g.detalle ? ', ' + g.detalle : '') + '). Se borra de la app y de la planilla.', 'Sí, eliminar');
+      if (!si) return;
+      try { await llamar('quitarGasto', g.fila, { concepto: g.concepto, monto: g.monto }); await recargar();
+        toast('Gasto eliminado', async () => { try { await llamar('agregarGasto', { concepto: g.concepto, monto: g.monto, fecha: g.fecha, detalle: g.detalle }); await recargar(); toast('Gasto recuperado'); } catch (e) { error(e); } }); }
+      catch (e) { error(e); }
+      return; }
+    case 'irDeben': return ir('mas', 'deben');
+    case 'atras': try { history.back(); } catch (e) { ir('inicio'); } return;
+    case 'recordar': { const pend = D.recientes.filter(r => !r.anulada && r.estado === 'Pendiente' && norm(r.cliente) === norm(d.c)); if (!pend.length) return;
+      const c = cliente(d.c), nom = String(d.c).split(' ')[0], total = pend.reduce((s, r) => s + totalReciente(r), 0);
+      const dm = iso => { const [y, m, dd] = String(iso).slice(0, 10).split('-'); return dd + '/' + m; };
+      const junt = {}; pend.forEach(r => { const k = r.producto + '|' + String(r.fecha).slice(0, 10); junt[k] = junt[k] || { p: r.producto, f: r.fecha, q: 0 }; junt[k].q += Number(r.cantidad) || 0; });
+      const que = Object.values(junt).map(x => cant(x.q) + ' ' + corto(x.p) + ' del ' + dm(x.f)).join(', ');
+      const msg = 'Hola ' + nom + '! ¿Cómo andás? Te escribo por la yerba: ' + que + '. Serían ' + pesos(total) + '. Cuando puedas me avisás. ¡Gracias! 🧉';
+      if (c && c.wa) return abrir(wa(c.wa, msg));
+      toast('Elegí a ' + d.c + ' en WhatsApp'); return abrir(wa('', msg)); }
     case 'menuYerba': { const p = prod(d.p); if (!p) return;
       return hojaMenu(p.nombre, 'Stock: ' + (p.stock > 0 ? cant(p.stock) + ' paquetes' : 'sin stock') + (p.precio ? ' · ' + pesos(p.precio) : ''), [
         { a: 'precio', i: 'ti-tag', t: p.precio ? 'Cambiar precio' : 'Poner precio' },
