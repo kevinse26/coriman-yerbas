@@ -246,7 +246,7 @@ nav.tabs .menos{display:none}
 <script>
 const ENVIVO = typeof google !== 'undefined' && google.script && google.script.run;
 /* Preferencias de este celular (Más → Configuración). */
-const VERSION = '2026.12.02a';
+const VERSION = '2026.12.03a';
 const GUIA_URL = 'https://docs.google.com/document/d/152mhs0PQLR-8Q6UzKP-7ugZpGCis1MEtNQQRyEb5wR0/view';
 let PREF = { tema: 'auto', ocultarAlAbrir: true, pinVolver: 0, medio: 'Transferencia' };
 try { Object.assign(PREF, JSON.parse(localStorage.getItem('yerba_pref') || '{}')); } catch (e) {}
@@ -1164,6 +1164,94 @@ function hojaCambiarPin(){
     };
   });
 }
+/* ------------------------------------------------------------ Personas y accesos
+ * Los accesos viven en el servidor (no en la planilla). Solo quien administra ve la lista y la cambia;
+ * cada cambio pide su PIN otra vez. */
+let ACC = null;
+const EMAIL_OK = /^[^\s@,;]+@[^\s@,;]+\.[a-z]{2,}$/;
+async function hojaAccesos(){
+  hoja('<h2>Personas y accesos</h2><div class="cargando" style="min-height:120px"><div class="mate"></div>Cargando…</div>');
+  try { ACC = await llamar('accesos'); } catch (e) { cerrarHoja(); return error(e); }
+  pintarAccesos();
+}
+function enlazarAcc(){ document.querySelectorAll('#capa [data-acc]').forEach(b => b.onclick = () => accionAcceso(b.dataset.acc, b.dataset.e)); }
+function pintarAccesos(){
+  const a = ACC, yo = String(a.yo || '').toLowerCase();
+  const fila = p => { const esYo = p.email === yo; return `<div class="row" style="align-items:center;gap:10px"><span style="min-width:0;flex:1">
+      <div style="overflow-wrap:anywhere">${esc(p.email)}${esYo ? ' <span class="k">(vos)</span>' : ''}</div>
+      <div class="k">${p.admin ? 'Administra' : 'Usa la app'} · ${p.pinPropio ? 'tiene PIN propio' : 'usa el PIN del negocio'}</div></span>
+      ${esYo ? '' : `<button class="chip" data-acc="menu" data-e="${esc(p.email)}" aria-label="Opciones"><i class="ti ti-dots"></i></button>`}</div>`; };
+  const cuerpo = !a.conGoogle ? `<div class="k">Esta app entra solo con el PIN del negocio, sin cuenta de Google.</div>`
+    : !a.admin ? `<div class="aviso"><i class="ti ti-lock"></i><span>Los accesos los maneja quien administra la app. Si necesitás que entre alguien más, pedíselo.</span></div>`
+    : `<div class="k">Solo estas cuentas de Google pueden entrar. Cada cambio te pide tu PIN.</div>
+       <div class="list" style="margin-top:8px">${a.personas.map(fila).join('')}</div>
+       <button class="btn sec chico" data-acc="agregar" style="margin-top:12px"><i class="ti ti-user-plus"></i> Dar acceso a alguien</button>`;
+  hoja(`<h2>Personas y accesos</h2><div class="stack">${cuerpo}
+    ${a.admin ? `<div style="margin-top:6px"><div class="opcion">PIN del negocio</div><div class="k">Lo usan quienes no tienen PIN propio.</div>
+      <button class="chip" data-acc="pinNeg" style="margin-top:6px"><i class="ti ti-key"></i> Cambiar el PIN del negocio</button></div>` : ''}
+    <button class="btn sec" onclick="cerrarHoja()">Listo</button></div>`, enlazarAcc);
+}
+/** Hoja con los campos de un cambio + "Tu PIN" para confirmarlo. */
+function pedirConPin(o){
+  hoja(`<h2>${o.titulo}</h2><div class="stack">${o.texto ? `<div class="k">${o.texto}</div>` : ''}${o.campos || ''}
+    <label class="campo"><span>Tu PIN, para confirmar</span><input id="accPin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" style="font-size:22px;letter-spacing:.3em"></label>
+    <div id="accErr" class="bad" style="font-size:14px;min-height:20px"></div>
+    <button class="btn" id="accOk" ${o.peligro ? 'style="background:var(--brasa)"' : ''}>${o.boton || 'Confirmar'}</button><button class="btn sec" id="accVolver">Volver</button></div>`, () => {
+    const err = t => { $('#accErr').textContent = t || ''; };
+    $('#accPin').oninput = () => { $('#accPin').value = $('#accPin').value.replace(/\D/g, ''); err(''); };
+    $('#accVolver').onclick = () => pintarAccesos();
+    setTimeout(() => { const f = document.querySelector('#capa input'); if (f) f.focus(); }, 100);
+    $('#accOk').onclick = async () => {
+      const m = o.validar && o.validar(); if (m) return err(m);
+      const pin = $('#accPin').value; if (!pin) return err('Poné tu PIN para confirmar.');
+      $('#accOk').disabled = true; const t = $('#accOk').textContent; $('#accOk').textContent = 'Guardando…';
+      try {
+        await o.hacer(pin);
+        if (o.despues) o.despues();
+        ACC = await llamar('accesos'); pintarAccesos(); toast(o.listo || 'Listo');
+      } catch (e) { $('#accOk').disabled = false; $('#accOk').textContent = t; err(e === ERR_RED ? 'Sin conexión: probá cuando vuelva internet.' : typeof e === 'string' ? e : 'No se pudo guardar. Probá de nuevo.'); }
+    };
+  });
+}
+function pinFacil(n){ return /^(\d)\1+$/.test(n) || '0123456789'.includes(n) || '9876543210'.includes(n); }
+function accionAcceso(tipo, email){
+  const p = email ? ACC.personas.find(x => x.email === email) : null;
+  if (tipo === 'menu') return hoja(`<h2 style="overflow-wrap:anywhere">${esc(email)}</h2><div class="stack">
+      <div class="k">${p.admin ? 'Administra' : 'Usa la app'} · ${p.pinPropio ? 'tiene PIN propio' : 'usa el PIN del negocio'}</div>
+      <button class="btn sec" data-acc="admin" data-e="${esc(email)}"><i class="ti ti-shield"></i> ${p.admin ? 'Que deje de administrar' : 'Que también administre'}</button>
+      ${p.pinPropio ? `<button class="btn sec" data-acc="borrarPin" data-e="${esc(email)}"><i class="ti ti-key-off"></i> Borrar su PIN propio</button>
+        <div class="k">Sirve si se olvidó su PIN: vuelve a entrar con el PIN del negocio y después se pone uno nuevo.</div>` : ''}
+      <button class="btn sec" data-acc="quitar" data-e="${esc(email)}" style="color:var(--brasa)"><i class="ti ti-user-minus"></i> Quitarle el acceso</button>
+      <button class="btn sec" data-acc="volver">Volver</button></div>`, enlazarAcc);
+  if (tipo === 'volver') return pintarAccesos();
+  if (tipo === 'agregar') return pedirConPin({ titulo: 'Dar acceso a alguien',
+    texto: 'Va a poder entrar con esa cuenta de Google y el PIN del negocio. Después, si quiere, se pone un PIN propio.',
+    campos: `<label class="campo"><span>Email de Google</span><input id="aEmail" type="email" autocomplete="off" autocapitalize="off" placeholder="nombre@gmail.com"></label>
+      <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="aAdmin" style="width:20px;height:20px"><span>También administra (puede dar y quitar accesos)</span></label>`,
+    validar: () => { const e = $('#aEmail').value.trim().toLowerCase(); if (!EMAIL_OK.test(e)) return 'Poné un email de Google válido.'; if (ACC.personas.some(x => x.email === e)) return 'Esa persona ya tiene acceso.'; },
+    hacer: pin => llamar('agregarAcceso', $('#aEmail').value.trim().toLowerCase(), $('#aAdmin').checked, pin),
+    boton: 'Dar acceso', listo: 'Listo: ya puede entrar' });
+  if (tipo === 'quitar') return pedirConPin({ titulo: 'Quitarle el acceso', peligro: true,
+    texto: `<b>${esc(email)}</b> ya no va a poder entrar, ni desde el celular donde ya la tenía abierta. Sus ventas cargadas no se tocan.`,
+    hacer: pin => llamar('quitarAcceso', email, pin), boton: 'Quitar acceso', listo: 'Acceso quitado' });
+  if (tipo === 'admin') return pedirConPin({ titulo: p.admin ? 'Que deje de administrar' : 'Que también administre',
+    texto: p.admin ? `<b>${esc(email)}</b> va a poder seguir usando la app, pero no va a poder dar ni quitar accesos.` : `<b>${esc(email)}</b> va a poder dar y quitar accesos y cambiar el PIN del negocio.`,
+    hacer: pin => llamar('cambiarAdmin', email, !p.admin, pin), listo: 'Listo' });
+  if (tipo === 'borrarPin') return pedirConPin({ titulo: 'Borrar su PIN propio',
+    texto: `<b>${esc(email)}</b> va a volver a entrar con el PIN del negocio.`,
+    hacer: pin => llamar('borrarPinDe', email, pin), listo: 'Listo: ahora usa el PIN del negocio' });
+  if (tipo === 'pinNeg') {
+    const campo = (id, t) => `<label class="campo"><span>${t}</span><input id="${id}" type="password" inputmode="numeric" autocomplete="off" maxlength="8" style="font-size:22px;letter-spacing:.3em"></label>`;
+    let nuevo = '';
+    return pedirConPin({ titulo: 'Cambiar el PIN del negocio',
+      texto: 'Quienes no tienen PIN propio van a tener que poner el nuevo la próxima vez que usen la app. Avisales.',
+      campos: campo('nNuevo', 'PIN nuevo del negocio (4 a 8 números)') + campo('nRepite', 'Repetí el PIN nuevo'),
+      validar: () => { nuevo = $('#nNuevo').value.trim(); if (!/^\d{4,8}$/.test(nuevo)) return 'El PIN nuevo tiene que tener de 4 a 8 números.'; if (nuevo !== $('#nRepite').value.trim()) return 'Los dos PIN nuevos no coinciden.'; if (pinFacil(nuevo)) return 'Ese PIN es muy fácil de adivinar. Elegí otro.'; },
+      hacer: pin => llamar('cambiarPinNegocio', nuevo, pin),
+      despues: () => { if (!ACC.pinPropio) { PIN = nuevo; try { localStorage.setItem('yerba_pin', nuevo); } catch (e) {} } },
+      boton: 'Cambiar PIN', listo: 'Listo: el PIN del negocio cambió' });
+  }
+}
 function vConfig(){
   const op = (k, v, t) => `<button class="chip ${String(PREF[k]) === String(v) ? 'on' : ''}" data-a="pref" data-k="${k}" data-v="${v}">${t}</button>`;
   let email = ''; try { email = localStorage.getItem('yerba_email') || ''; } catch (e) {}
@@ -1182,6 +1270,8 @@ function vConfig(){
       <div class="chips">${op('pinVolver', 0, 'Nunca')}${op('pinVolver', 5, 'Después de 5 min')}${op('pinVolver', 30, 'Después de 30 min')}</div></div>
     ${MODO === 'api' ? `<div><div class="opcion">Tu PIN</div><div class="k">Es solo tuyo: si lo cambiás, el de tu socio no cambia.</div>
       <button class="chip" data-a="cambiarPin" style="margin-top:6px"><i class="ti ti-lock"></i> Cambiar mi PIN</button></div>` : ''}
+    ${MODO !== 'gas' ? `<div><div class="opcion">Personas y accesos</div><div class="k">Quién puede entrar a la app y el PIN del negocio.</div>
+      <button class="chip" data-a="accesos" style="margin-top:6px"><i class="ti ti-users"></i> Ver accesos</button></div>` : ''}
   </div>
   <h2>Ventas</h2>
   <div class="card"><div class="opcion">Forma de pago que viene marcada</div>
@@ -2035,6 +2125,7 @@ async function accion(a, el){
     case 'cli': case 'editCli': return hojaCliente(cliente(d.c));
     case 'verVentas': return ir('ventas');
     case 'cambiarPin': return hojaCambiarPin();
+    case 'accesos': return hojaAccesos();
     case 'irBalance': return ir('mas', 'balance');
     case 'verContactar': filtroClientes = 'hoy'; return ir('clientes');
     case 'elegirCli': V.cliente = d.c; return pintar();
