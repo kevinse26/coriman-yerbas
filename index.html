@@ -130,8 +130,6 @@ nav.tabs button.vender.on{background:var(--hoja-osc)}
 .hbar{height:10px;background:var(--hoja-suave);border-radius:0 4px 4px 0;margin-top:5px}
 .hbar>div{height:100%;background:var(--hoja);border-radius:0 4px 4px 0}
 .mas-ic{width:38px;height:38px;border-radius:12px;background:var(--hoja-suave);color:var(--hoja);display:flex;align-items:center;justify-content:center;font-size:20px;flex:none}
-
-/* ---------- pantallas grandes: tablet y compu ---------- */
 @media (min-width: 700px){
   .app{max-width:760px}
   nav.tabs .in{max-width:760px}
@@ -166,8 +164,6 @@ nav.tabs button.vender.on{background:var(--hoja-osc)}
   .toast{left:calc(50% + 108px);bottom:28px}
   .velo{padding-left:236px}
 }
-
-/* ---------- tablero de Inicio y monitores grandes ---------- */
 .solo-grande{display:none}
 @media (min-width: 900px){
   .solo-grande{display:block}
@@ -188,8 +184,6 @@ nav.tabs button.vender.on{background:var(--hoja-osc)}
 @media (min-width: 2300px){
   html{zoom:1.3}
 }
-
-/* ---------- menú lateral con Más desplegado y bloques con gráficos ---------- */
 nav.tabs .subnav{display:none}
 nav.tabs .menos{display:none}
 @media (min-width: 700px){
@@ -206,8 +200,6 @@ nav.tabs .menos{display:none}
   nav.tabs .subnav.on{color:var(--hoja)}
   nav.tabs .in{overflow-y:auto;max-height:100%}
 }
-
-/* ---------- marca: en Inicio arriba del saludo; en las demás pantallas, arriba del menú ---------- */
 .nav-marca{display:none}
 @media (min-width: 1024px){
   .nav-marca{display:flex;padding:0 10px 16px;margin:0;white-space:nowrap;cursor:pointer;border-radius:10px}
@@ -242,11 +234,9 @@ nav.tabs .menos{display:none}
   </div>
 </nav>
 <div id="capa"></div>
-
 <script>
 const ENVIVO = typeof google !== 'undefined' && google.script && google.script.run;
-/* Preferencias de este celular (Más → Configuración). */
-const VERSION = '2026.12.03a';
+const VERSION = '2026.12.03b';
 const GUIA_URL = 'https://docs.google.com/document/d/152mhs0PQLR-8Q6UzKP-7ugZpGCis1MEtNQQRyEb5wR0/view';
 let PREF = { tema: 'auto', ocultarAlAbrir: true, pinVolver: 0, medio: 'Transferencia' };
 try { Object.assign(PREF, JSON.parse(localStorage.getItem('yerba_pref') || '{}')); } catch (e) {}
@@ -267,15 +257,9 @@ let filtroVentas = 'todas', filtroClientes = 'todos', busqueda = '', abierto = n
 let FP = { q: '', cat: '', est: '' }, FV = { q: '', cat: '' }, CT = { vista: 'mes', sel: '' };
 let V = nuevaVenta();
 try { ocultar = PREF.ocultarAlAbrir ? true : localStorage.getItem('yerba_ocultar') !== '0'; } catch (e) {}
-
 const PROPIO = 'Consumo propio';
 const costoDe = p => p ? (Number(p.costo) || Number(p.precio) || 0) : 0;
 function nuevaVenta(){ return {otros:[], cliente:'', producto:'', cantidad:1, especial:'', usarEspecial:false, descuento:0, medio:PREF.medio || 'Transferencia', estado:'Pagado', dia:'hoy', fecha:''}; }
-
-/* ------------------------------------------------------------ sin conexión
- * Cada vez que hay internet se guarda una copia de los datos en el celular. Sin señal, la app abre con esa copia
- * y las ventas quedan en una fila de espera (IndexedDB) que se sube sola cuando vuelve la conexión:
- * desde la app abierta, o desde sw.js (sincronización en segundo plano) aunque la app esté cerrada. */
 const ERR_RED = 'No se pudo conectar. Revisá internet.';
 let SIN_RED = false, PENDIENTES = [], DATOS_DE = null, SUBIENDO = false;
 const PUEDE_OFFLINE = !ENVIVO && 'indexedDB' in window;
@@ -323,8 +307,6 @@ if ('serviceWorker' in navigator && !ENVIVO && (location.protocol === 'https:' |
   navigator.serviceWorker.register('sw.js').catch(() => {});
   navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.tipo === 'subidas') { if (D) recargar().catch(() => {}); toast(e.data.n === 1 ? 'Se subió la venta pendiente' : 'Se subieron ' + e.data.n + ' ventas pendientes'); } });
 }
-
-/* ------------------------------------------------------------ PIN al volver a la app */
 function marcarSalida(){ try { localStorage.setItem('yerba_salida', String(Date.now())); } catch (e) {} }
 function revisarBloqueo(){
   const min = Number(PREF.pinVolver) || 0;
@@ -351,8 +333,6 @@ function bloquear(){
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) marcarSalida(); else revisarBloqueo(); });
 window.addEventListener('pagehide', marcarSalida);
-
-/* ------------------------------------------------------------ servidor */
 let PIN = '';
 try { PIN = localStorage.getItem('yerba_pin') || ''; } catch (e) {}
 const CFG = window.YERBA_CFG || null;
@@ -453,8 +433,6 @@ async function recargar(){
   await aplicarPendientes();
   pintar();
 }
-
-/* ------------------------------------------------------------ utilidades */
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pesos = n => { const v = Math.round(Number(n) || 0); return (v < 0 ? '−' : '') + '$\u00a0' + Math.abs(v).toLocaleString('es-AR'); };
@@ -473,10 +451,7 @@ function wa(numero, texto){ const n = String(numero || '').replace(/\D/g,''); re
 function waElegir(c){ const nom = c ? String(c.nombre).split(' ')[0] : ''; toast('Elegí a ' + (c ? c.nombre : 'la persona') + ' en WhatsApp'); return abrir(wa('', (c && c.mensaje) || ('Hola ' + nom + '!'))); }
 function abrir(url){ window.open(url, '_blank'); }
 function prod(nombre){ return (D.productosTodos || D.productos).find(p => p.nombre === nombre); }
-/* Las yerbas que se quitaron desde Precios y stock (marcadas «Oculta» en el Catálogo) no se muestran en la app,
- * pero se siguen encontrando con prod() para las ventas viejas. */
 function separarOcultas(){ if (!D || !D.productos) return; D.productosTodos = D.productos; D.productos = D.productos.filter(p => !p.oculta); }
-/* Menú de opciones (al dejar apretada una tarjeta). datos: atributos data-* para la acción. */
 function hojaMenu(titulo, sub, ops, datos){
   const attrs = Object.keys(datos || {}).map(k => ` data-${k}="${esc(datos[k])}"`).join('');
   hoja(`<h2 style="margin-bottom:2px">${esc(titulo)}</h2>${sub ? `<div class="k" style="margin-bottom:12px">${esc(sub)}</div>` : ''}<div class="stack">
@@ -513,7 +488,6 @@ function cliente(nombre){ return D.clientes.find(c => norm(c.nombre) === norm(no
 function nivelDesc(c){ if (!c) return 0; const m = String(c.nivel || '').match(/(\d+)\s*%/); return m ? Number(m[1]) / 100 : 0; }
 function nivelTxt(c){ return String(c && c.nivel || '').replace(/\s·\s/g, ', '); }
 function mesDe(iso){ return iso ? iso.slice(0, 7) : ''; }
-
 function toast(msg, deshacer){
   const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role','status');
   t.innerHTML = '<span>' + esc(msg) + '</span>' + (deshacer ? '<button>Deshacer</button>' : '');
@@ -522,12 +496,6 @@ function toast(msg, deshacer){
   document.body.appendChild(t); setTimeout(() => t.remove(), deshacer ? 6000 : 3200);
 }
 function error(e){ toast(e === ERR_RED ? 'Sin conexión: esto se puede hacer cuando vuelva internet.' : typeof e === 'string' ? e : 'No se pudo guardar. Revisá la conexión y probá de nuevo.'); }
-
-/* Botón «atrás» del celular: cada pantalla y cada ventana que se abre queda en el historial del navegador,
- * así «atrás» cierra la ventana o vuelve a la pantalla anterior en vez de salir de la app.
- * PILA copia lo que hay en el historial: { v, s } para una pantalla, { hoja: true } para una ventana abierta. */
-/* Una ventana que se cierra con su propio botón queda marcada «muerta»: la próxima pantalla o ventana ocupa su lugar
- * en el historial, y si se toca «atrás» se la saltea sola. */
 let PILA = [{ v: 'inicio', s: null }];
 try { history.replaceState({ n: 0 }, ''); } catch (e) {}
 function pilaPush(it){
@@ -554,8 +522,6 @@ window.addEventListener('popstate', e => {
   }
   vista = st.v; sub = st.s; abierto = null; window.scrollTo(0, 0); if (D) pintar();
 });
-
-/* «¿Guardar los cambios?»: aparece si se quiere salir de una ventana o de Vender con algo cargado sin guardar. */
 let HOJA_SUCIA = false, PREGUNTA = null;
 function ventaSucia(){ return !!(V && (V.editando || String(V.cliente || '').trim() || V.producto || (V.otros && V.otros.length))); }
 function preguntar(){
@@ -593,8 +559,6 @@ function cerrarHoja(){
   const top = PILA[PILA.length - 1];
   if (PILA.length > 1 && top.hoja) PILA[PILA.length - 1] = { hoja: true, muerta: true, v: vista, s: sub };
 }
-
-/* ------------------------------------------------------------ navegación */
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
   if (b.dataset.nav === 'cerrar') return navAbrir(false);
   if (b.dataset.v === 'mas' && !b.dataset.s && matchMedia('(min-width: 1024px)').matches) return navAbrir(true);
@@ -649,8 +613,6 @@ function pintar(){
   vistaPintada = vista;
   enlazar();
 }
-
-/* ------------------------------------------------------------ cálculos */
 function resumenMes(mes){
   const vs = D.ventas.filter(v => mesDe(v.fecha) === mes);
   const total = vs.reduce((s, v) => s + v.total, 0), gan = vs.reduce((s, v) => s + v.ganancia, 0);
@@ -671,6 +633,100 @@ function avisoLote(l){
   if (ocultar) return 'Lote ' + l.id + ': hay una diferencia ' + lado + ' entre lo que pagaste y lo que llegó. Tocá «Ver» para ver cuánto.';
   return 'Lote ' + l.id + ': pagaste ' + plata(l.pagado) + ' y lo que llegó vale ' + plata(suma) + ': ' + plata(Math.abs(dif)) + ' ' + lado + '.';
 }
+function pendDe(id){ return (D.porLlegar || []).filter(x => x.lote === id && x.estado === 'Por llegar'); }
+function favorDe(id){ return (D.porLlegar || []).filter(x => (id == null || x.lote === id) && x.estado === 'A favor'); }
+function enCamino(){ return (D.porLlegar || []).filter(x => x.estado === 'Por llegar').reduce((a, x) => a + (Number(x.valor) || 0), 0); }
+function aFavor(){ return favorDe().reduce((a, x) => a + (Number(x.monto) || 0), 0); }
+function conPendiente(l){ return pendDe(l.id).length > 0 || favorDe(l.id).length > 0; }
+function faltaTxt(id){ return pendDe(id).map(x => cant(x.paquetes) + ' ' + corto(x.producto)).join(' · '); }
+function partesPlata(k){
+  const p = [['En caja', k.enCaja, '#4E7A2E'], ['En yerba sin vender', k.enStock, '#C08A2E'], ['Te deben', k.teDeben, '#3F78B5']];
+  if (enCamino() > 0) p.push(['Pagado, falta que llegue', enCamino(), '#8A6FB0']);
+  if (aFavor() > 0) p.push(['A favor con el proveedor', aFavor(), '#5B8C8A']);
+  return p;
+}
+function bloquePend(l){
+  const val = pendDe(l.id).reduce((a, x) => a + (Number(x.valor) || 0), 0);
+  return `<div class="aviso sol" style="margin-top:8px;flex-direction:column;align-items:stretch;gap:8px"><span><i class="ti ti-truck-delivery"></i> <b>Falta que llegue:</b> ${esc(faltaTxt(l.id))}${ocultar ? '' : ' (' + pesos(val) + ')'}.</span>
+    <div class="chips"><button class="chip on" data-a="llegoParte" data-l="${esc(l.id)}"><i class="ti ti-package-import"></i> Llegó otra parte</button><button class="chip" data-a="noLlega" data-l="${esc(l.id)}">No va a llegar</button></div></div>`;
+}
+function historialPL(l){
+  const h = (D.porLlegar || []).filter(x => x.lote === l.id && x.estado !== 'Por llegar');
+  if (!h.length) return '';
+  const t = x => x.estado === 'Llegó' ? 'Llegaron ' + cant(x.paquetes) + ' ' + corto(x.producto) + (x.fecha ? ' (' + fechaTxt(x.fecha) + ')' : '')
+    : 'No llegaron ' + cant(x.paquetes) + ' ' + corto(x.producto) + ': ' + (x.estado === 'Devuelto' ? 'te devolvieron ' + plata(x.monto)
+      : x.estado === 'A favor' ? plata(x.monto) + ' a favor con el proveedor' : x.estado === 'Perdido' ? 'no te devolvieron nada'
+      : /^Usado en /.test(x.estado) ? plata(x.monto) + ' a favor, usado en el lote ' + x.estado.slice(9) : x.estado);
+  return `<div class="k" style="margin-top:8px">${h.map(x => esc(t(x)) + (x.nota ? ' <i>(' + esc(x.nota) + ')</i>' : '')).join('<br>')}</div>`;
+}
+function cantIn(v){ return Number(String(v == null ? '' : v).trim().replace(',', '.')) || 0; }
+function hojaLlego(l){
+  const pe = pendDe(l.id);
+  if (!pe.length) return toast('A este lote no le falta nada');
+  hoja(`<h2>Llegó otra parte del lote ${esc(l.id)}</h2><div class="stack">
+    <div class="k">Poné cuántos llegaron de cada una. Lo que quede sin llegar sigue pendiente.</div>
+    ${pe.map((x, i) => `<label class="campo"><span>${esc(x.producto)}: faltan ${cant(x.paquetes)}</span><input data-pi="${i}" inputmode="decimal" value="${cant(x.paquetes)}"></label>`).join('')}
+    <button class="btn" id="llOk">Guardar lo que llegó</button><button class="btn sec" onclick="pedirCerrarHoja()">Cancelar</button></div>`, () => {
+    $('#llOk').onclick = async () => {
+      const pedido = pe.map((x, i) => ({ i, producto: x.producto, paquetes: cantIn($(`[data-pi="${i}"]`).value) }));
+      if (pedido.some(p => p.paquetes < 0 || p.paquetes > pe[p.i].paquetes + 0.001)) return toast('No pueden llegar más de los que faltan');
+      if (!pedido.some(p => p.paquetes > 0)) return toast('Poné cuántos llegaron');
+      if (SIN_RED) return toast('Sin conexión: para esto necesitás internet');
+      $('#llOk').disabled = true; $('#llOk').textContent = 'Guardando…';
+      try { await llamar('llegoParte', l.id, pedido.filter(p => p.paquetes > 0)); }
+      catch (e) { $('#llOk').disabled = false; $('#llOk').textContent = 'Guardar lo que llegó'; return error(e); }
+      try { await recargar(); } catch (e) {}
+      cerrarHoja(); toast(pendDe(l.id).length ? 'Listo. Todavía falta: ' + faltaTxt(l.id) : 'Listo: el lote ' + l.id + ' ya llegó completo');
+    };
+  });
+}
+function hojaNoLlega(l){
+  const pe = pendDe(l.id);
+  if (!pe.length) return toast('A este lote no le falta nada');
+  let op = '', mTocado = false;
+  const qs = () => pe.map((x, i) => cantIn($(`[data-ni="${i}"]`).value));
+  const val = () => Math.round(qs().reduce((a, q, i) => a + (Number(pe[i].valor) || 0) * Math.min(q, pe[i].paquetes) / pe[i].paquetes, 0));
+  const txtOp = { devuelto: 'Si te devolvieron menos de lo que vale, la diferencia queda anotada como gasto (Otros).', favor: 'Cuando cargues el próximo lote te va a preguntar si lo usaste. Si te quedó menos de lo que vale, la diferencia queda anotada como gasto (Otros).', perdido: 'Lo que pagaste por eso queda anotado como gasto (Otros): baja la ganancia, pero no cambia el costo de lo que ya vendiste.' };
+  hoja(`<h2>No va a llegar · lote ${esc(l.id)}</h2><div class="stack">
+    <div class="k">¿Cuántos no van a llegar?</div>
+    ${pe.map((x, i) => `<label class="campo"><span>${esc(x.producto)}: faltan ${cant(x.paquetes)}</span><input data-ni="${i}" inputmode="decimal" value="${cant(x.paquetes)}"></label>`).join('')}
+    <div class="k" id="nlVal"></div>
+    <div style="font-weight:600;margin-top:6px">¿Qué pasó con esa plata?</div>
+    <div class="stack" id="nlOps">
+      <button class="btn sec" data-op="devuelto" style="justify-content:flex-start;gap:10px"><i class="ti ti-cash"></i> Me devolvieron la plata</button>
+      <button class="btn sec" data-op="favor" style="justify-content:flex-start;gap:10px"><i class="ti ti-receipt"></i> Queda a favor para el próximo pedido</button>
+      <button class="btn sec" data-op="perdido" style="justify-content:flex-start;gap:10px"><i class="ti ti-circle-x"></i> No me devuelven nada</button></div>
+    <div id="nlMonto" class="stack"></div>
+    <label class="campo"><span>Nota (opcional)</span><textarea id="nlNota" rows="2" maxlength="300" placeholder="Ej: no tenían Rei, me lo descuentan en el próximo" style="display:block;width:100%;border:0;background:transparent;font-size:15px;outline:none;resize:vertical;font-family:inherit"></textarea></label>
+    <button class="btn" id="nlOk">Guardar</button><button class="btn sec" onclick="pedirCerrarHoja()">Cancelar</button></div>`, () => {
+    const pintarOp = () => {
+      document.querySelectorAll('#nlOps [data-op]').forEach(b => { const si = b.dataset.op === op; b.style.borderColor = si ? 'var(--hoja)' : ''; b.style.background = si ? 'var(--hoja-suave)' : ''; b.setAttribute('aria-pressed', si ? 'true' : 'false'); });
+      $('#nlMonto').innerHTML = !op ? '' : (op === 'perdido' ? '' : `<label class="campo"><span>${op === 'devuelto' ? '¿Cuánto te devolvieron?' : '¿Cuánto te queda a favor?'}</span><input id="nlM" inputmode="numeric" value="${val() || ''}"></label>`) + `<div class="k">${txtOp[op]}</div>`;
+      mTocado = false;
+      if ($('#nlM')) $('#nlM').oninput = () => { mTocado = true; };
+    };
+    const pintarVal = () => { $('#nlVal').textContent = 'Eso vale ' + pesos(val()) + ' de lo que pagaste por el lote.'; if ($('#nlM') && !mTocado) $('#nlM').value = val() || ''; };
+    pe.forEach((x, i) => { $(`[data-ni="${i}"]`).oninput = pintarVal; });
+    document.querySelectorAll('#nlOps [data-op]').forEach(b => b.onclick = () => { op = b.dataset.op; pintarOp(); });
+    pintarVal();
+    $('#nlOk').onclick = async () => {
+      const q = qs();
+      if (q.some((x, i) => x < 0 || x > pe[i].paquetes + 0.001)) return toast('No pueden ser más de los que faltan');
+      const pedido = pe.map((x, i) => ({ i, producto: x.producto, paquetes: q[i] })).filter(p => p.paquetes > 0);
+      if (!pedido.length) return toast('Poné cuántos no van a llegar');
+      if (!op) return toast('Elegí qué pasó con esa plata');
+      const monto = op === 'perdido' ? 0 : Number(String($('#nlM').value).replace(/\D/g, ''));
+      if (op !== 'perdido' && !monto) return toast(op === 'favor' ? 'Poné cuánto te queda a favor' : 'Poné cuánto te devolvieron');
+      if (SIN_RED) return toast('Sin conexión: para esto necesitás internet');
+      $('#nlOk').disabled = true; $('#nlOk').textContent = 'Guardando…';
+      try { await llamar('noLlega', l.id, pedido, { opcion: op, monto, nota: $('#nlNota').value.trim() }); }
+      catch (e) { $('#nlOk').disabled = false; $('#nlOk').textContent = 'Guardar'; return error(e); }
+      try { await recargar(); } catch (e) {}
+      cerrarHoja();
+      toast(op === 'favor' ? 'Listo: te quedan ' + pesos(aFavor()) + ' a favor con el proveedor' : op === 'devuelto' ? 'Listo: el lote quedó con lo que realmente pagaste' : 'Listo: anotado como perdido');
+    };
+  });
+}
 function loteAbierto(){ return D.lotes.find(l => l.estado === 'Abierto'); }
 function proyeccion(){
   let ventas = 0, gan = 0;
@@ -683,11 +739,8 @@ function totalReciente(r){
   if (m) return m.total;
   const p = prod(r.producto); return p ? r.cantidad * p.precio * (1 - (r.descuento || 0)) : 0;
 }
-
 function ojoBtn(){ return `<button class="chip" data-a="ojo" aria-label="${ocultar ? 'Mostrar' : 'Ocultar'} la plata"><i class="ti ${ocultar ? 'ti-eye-off' : 'ti-eye'}"></i> ${ocultar ? 'Ver' : 'Ocultar'}</button>`; }
 const cabecera = (t, extra) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h1>${t}</h1><div style="display:flex;gap:6px">${ojoBtn()}${extra || ''}</div></div>`;
-
-/* ------------------------------------------------------------ INICIO */
 function reservadas(prodNombre){ return D.recientes.filter(r => !r.anulada && r.estado === 'Reservado' && r.producto === prodNombre).reduce((a, r) => a + Number(r.cantidad || 0), 0); }
 let iniVista = (() => { try { return localStorage.getItem('yerba_ini_vista') || 'mes'; } catch (e) { return 'mes'; } })();
 let iniAnim = '';
@@ -735,7 +788,11 @@ function vInicio(){
   const res = D.recientes.filter(r => !r.anulada && r.estado === 'Reservado');
   if (res.length) avisos.push(['sol', 'ti-bookmark', (res.length === 1 ? 'Tenés 1 reserva sin entregar: ' : 'Tenés ' + res.length + ' reservas sin entregar: ') + res.map(r => r.cliente + ' (' + cant(r.cantidad) + ' ' + corto(r.producto) + ')').join(', ') + '. Se entregan desde Ventas → Reservadas.']);
   if (D.caja.control && String(D.caja.control).indexOf('Cuadra') < 0) avisos.push(['sol', 'ti-scale', avisoCaja()]);
-  D.lotes.filter(l => l.control && l.control !== 'Completo').forEach(l => avisos.push(['sol', 'ti-package', avisoLote(l)]));
+  D.lotes.forEach(l => {
+    if (pendDe(l.id).length) avisos.push(['sol', 'ti-truck-delivery', 'Falta que llegue parte del lote ' + l.id + ': ' + faltaTxt(l.id) + '. Cuando llegue (o si no va a llegar): Más → Lotes.']);
+    else if (l.control && l.control !== 'Completo' && !conPendiente(l)) avisos.push(['sol', 'ti-package', avisoLote(l)]);
+  });
+  if (aFavor() > 0) avisos.push(['sol', 'ti-receipt', 'Tenés ' + plata(aFavor()) + ' a favor con el proveedor: cuando cargues el próximo lote te pregunta si lo usaste.']);
   const pend = D.recientes.filter(r => !r.anulada && r.estado === 'Pendiente').length;
   let html = `
   <div style="display:flex;justify-content:space-between;align-items:flex-start">
@@ -792,8 +849,6 @@ function filaContacto(c){
   return `<div class="row"><span>${esc(c.nombre)}<div class="k">${c.ultima ? 'Última compra ' + fechaTxt(c.ultima) : 'Sin compras'}</div></span>
     <button class="chip" data-a="wa" data-c="${esc(c.nombre)}" aria-label="WhatsApp a ${esc(c.nombre)}"><i class="ti ti-brand-whatsapp ok"></i> Escribir</button></div>`;
 }
-
-/* ------------------------------------------------------------ VENDER */
 function textoGuardar(p, total){ const t = V.editando ? 'Guardar cambios' : V.propio ? 'Guardar para mí' : V.estado === 'Reservado' ? 'Guardar reserva' : 'Guardar venta'; return p ? (V.medio === 'Sorteo / regalo' ? (V.editando ? t : 'Guardar regalo') : t + ' · ' + pesos(total)) : t; }
 function precioLinea(nombre, cantidad, especial){
   const pp = prod(nombre); if (!pp) return 0;
@@ -861,8 +916,6 @@ function vVender(){
   <div class="espaciador" style="height:84px"></div>
   <div class="guardar"><button class="btn" data-a="guardarVenta" id="btGuardar">${textoGuardar(p || (V.otros.length ? true : null), total)}</button></div>`;
 }
-
-/* ------------------------------------------------------------ VENTAS */
 function vVentas(){
   const mes = D.hoy.slice(0, 7), r = resumenMes(mes);
   let lista = D.recientes.slice();
@@ -934,8 +987,6 @@ function hojaVenta(i){
     });
   });
 }
-
-/* ------------------------------------------------------------ CLIENTES */
 function iniciales(n){ const w = String(n).trim().split(/\s+/); return ((w[0] || '')[0] || '').toUpperCase() + ((w[1] || '')[0] || '').toUpperCase(); }
 function etiquetaNivel(c){ const m = String(c.nivel || '').match(/VIP|Frecuente/); return m ? `<span class="nivel ${m[0] === 'VIP' ? 'vip' : ''}">${m[0]}</span>` : ''; }
 function vClientes(){
@@ -996,8 +1047,6 @@ function hojaCliente(c){
     };
   });
 }
-
-/* ------------------------------------------------------------ MÁS */
 function vMas(){
   if (sub === 'balance') return vBalance();
   if (sub === 'config') return vConfig();
@@ -1069,7 +1118,7 @@ function graficoLotes(fila){
 function filaBal(t, v, signo, fuerte){ return `<div class="row"><span${fuerte ? ' style="font-weight:600"' : ''}>${t}</span><span style="font-weight:600;white-space:nowrap">${signo ? `<span class="k" style="margin-right:4px">${signo}</span>` : ''}${v}</span></div>`; }
 function bloqueReparto(){
   const k = D.caja;
-  const partes = [['En caja', k.enCaja, '#4E7A2E'], ['En yerba sin vender', k.enStock, '#C08A2E'], ['Te deben', k.teDeben, '#3F78B5']];
+  const partes = partesPlata(k);
   const suma = partes.reduce((a, x) => a + Math.max(0, x[1]), 0) || 1;
   return `<h2 class="solo-grande">Dónde está la plata</h2>
   <div class="card solo-grande"><div class="k">Lo que vale tu negocio hoy</div><div class="num">${plata(k.valeNegocio)}</div>
@@ -1096,7 +1145,7 @@ function soloBarras(h){
 }
 function vBalance(){
   const k = D.caja;
-  const partes = [['En caja', k.enCaja, '#4E7A2E'], ['En yerba sin vender', k.enStock, '#C08A2E'], ['Te deben', k.teDeben, '#3F78B5']];
+  const partes = partesPlata(k);
   const suma = partes.reduce((a, x) => a + Math.max(0, x[1]), 0) || 1;
   const meses = porMes().slice(-6);
   if (!balMes || !meses.some(x => x.mes === balMes)) balMes = meses.length ? meses[meses.length - 1].mes : null;
@@ -1164,9 +1213,6 @@ function hojaCambiarPin(){
     };
   });
 }
-/* ------------------------------------------------------------ Personas y accesos
- * Los accesos viven en el servidor (no en la planilla). Solo quien administra ve la lista y la cambia;
- * cada cambio pide su PIN otra vez. */
 let ACC = null;
 const EMAIL_OK = /^[^\s@,;]+@[^\s@,;]+\.[a-z]{2,}$/;
 async function hojaAccesos(){
@@ -1191,7 +1237,6 @@ function pintarAccesos(){
       <button class="chip" data-acc="pinNeg" style="margin-top:6px"><i class="ti ti-key"></i> Cambiar el PIN del negocio</button></div>` : ''}
     <button class="btn sec" onclick="cerrarHoja()">Listo</button></div>`, enlazarAcc);
 }
-/** Hoja con los campos de un cambio + "Tu PIN" para confirmarlo. */
 function pedirConPin(o){
   hoja(`<h2>${o.titulo}</h2><div class="stack">${o.texto ? `<div class="k">${o.texto}</div>` : ''}${o.campos || ''}
     <label class="campo"><span>Tu PIN, para confirmar</span><input id="accPin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" style="font-size:22px;letter-spacing:.3em"></label>
@@ -1300,7 +1345,7 @@ function vCaja(){
     ${f('Pusiste de tu bolsillo', plata(k.bolsillo))}${f('Ganancia real acumulada', plata(k.gananciaReal))}${f('Sacaste para vos', plata(k.retiros))}${f('Vale tu negocio hoy', plata(k.valeNegocio))}
   </div>
   <h2>Dónde está</h2><div class="list">
-    ${f('En caja', plata(k.enCaja))}${f('En yerba sin vender', plata(k.enStock))}${f('Te deben', plata(k.teDeben))}${f('Control', String(k.control).indexOf('Cuadra') >= 0 ? 'Cuadra' : plata(Math.abs(numDe(k.control))) + (ladoCaja() ? ' ' + ladoCaja() : ' de diferencia'), String(k.control).indexOf('Cuadra') >= 0 ? 'ok' : (ladoCaja() === 'a favor' ? 'ok' : 'warn'))}
+    ${f('En caja', plata(k.enCaja))}${f('En yerba sin vender', plata(k.enStock))}${f('Te deben', plata(k.teDeben))}${enCamino() > 0 ? f('Pagado, falta que llegue', plata(enCamino())) : ''}${aFavor() > 0 ? f('A favor con el proveedor', plata(aFavor())) : ''}${f('Control', String(k.control).indexOf('Cuadra') >= 0 ? 'Cuadra' : plata(Math.abs(numDe(k.control))) + (ladoCaja() ? ' ' + ladoCaja() : ' de diferencia'), String(k.control).indexOf('Cuadra') >= 0 ? 'ok' : (ladoCaja() === 'a favor' ? 'ok' : 'warn'))}
   </div>
   <h2>Fondo para promociones</h2><div class="card"><div style="font-size:14px">${Math.round(k.fondoPct * 100)}% de la ganancia. Disponible: <b>${plata(k.fondoDisponible)}</b>.</div></div>
   <div class="grid2" style="margin-top:18px"><button class="btn sec" data-a="mov" data-t="Aporte">Puse plata</button><button class="btn sec" data-a="mov" data-t="Retiro">Saqué plata</button></div>`;
@@ -1343,7 +1388,6 @@ function planCalc(){
     filas.push({ p: { nombre: String(n.nombre || '').trim() || 'Yerba nueva', peso: pesoPres(n.pres), precio: Number(n.precio) || 0, costo: Number(n.costo) || 0, nueva: true, pres: n.pres || '1kg', j },
       c: Number(n.costo) || 0, fijo, w: 1, q: fijo !== null ? fijo : 0 });
   });
-  // Reparte de a un paquete: siempre a la yerba que más se vende en proporción a lo que ya lleva, mientras alcance la plata.
   for (let i = 0; i < 500; i++) {
     const resto = pres - filas.reduce((a, f) => a + f.q * f.c, 0);
     if (filas.reduce((a, f) => a + f.q, 0) >= meta) break;
@@ -1491,14 +1535,31 @@ function vLotes(){
     <div class="k">${fechaTxt(l.fecha)}${l.hora && l.hora !== '00:00' ? ' ' + l.hora : ''}${l.proveedor ? ', ' + esc(l.proveedor) : ''}, pagaste ${plata(l.pagado)}</div>
     <div class="bar" style="margin:8px 0"><div style="width:${l.paraVender ? Math.round(Math.min(1, l.vendido / l.paraVender) * 100) : 0}%"></div></div>
     <div class="grid2"><div><div class="k">Vendido</div>${cant(l.vendido)} de ${cant(l.paraVender)} ${unidad()}</div><div><div class="k">Ganancia</div>${plata(l.ganancia)}</div></div>
-    ${l.control && l.control !== 'Completo' ? `<div class="aviso sol" style="margin-top:8px"><i class="ti ti-alert-triangle"></i><span>${esc(avisoLote(l))}</span></div>` : ''}
+    ${pendDe(l.id).length ? bloquePend(l) : l.control && l.control !== 'Completo' && !conPendiente(l) ? `<div class="aviso sol" style="margin-top:8px"><i class="ti ti-alert-triangle"></i><span>${esc(avisoLote(l))}</span></div>` : ''}${historialPL(l)}
   </div>`).join('')}</div>
   <div class="k" style="margin-top:10px">Con el lápiz corregís un lote (día, hora, lo que pagaste o lo que traía). Dejando apretado un lote aparecen las opciones.</div>`;
 }
 function hojaLote(pre, ed){
-  let items = ed && ed.items && ed.items.length ? ed.items.map(it => ({ producto: it.producto, paquetes: String(it.paquetes), costoKg: it.costoKg ? String(it.costoKg) : '' }))
+  const pendEd = ed ? pendDe(ed.id) : [];
+  let items = ed && ed.items && ed.items.length ? ed.items.map(it => ({ producto: it.producto, paquetes: String(it.paquetes), costoKg: it.costoKg ? String(it.costoKg) : '', llegaron: String(it.paquetes) }))
+    .concat(pendEd.map(x => ({ producto: x.producto, paquetes: String(x.paquetes), costoKg: x.costoKg ? String(x.costoKg) : '', llegaron: '0' })))
     : pre && pre.items && pre.items.length ? pre.items.map(it => Object.assign({}, it)) : [{ producto: D.productos[0] ? D.productos[0].nombre : '', paquetes: '', costoKg: '' }];
-  // Al editar, una yerba que ya no se muestra (eliminada de la app) igual tiene que poder aparecer en la lista.
+  let parcial = pendEd.length > 0, usarFavor = false;
+  const favor = ed ? 0 : aFavor();
+  const nombreIt = it => it.producto === '__nueva' ? (String(it.nNombre || '').trim() || 'Yerba nueva') : it.producto;
+  const pintarLlego = () => {
+    const con = items.map((it, i) => [it, i]).filter(x => cantIn(x[0].paquetes) > 0);
+    $('#lLlego').innerHTML = `<div class="card" style="padding:10px 12px"><div style="font-weight:600;margin-bottom:6px">¿Llegó todo lo que pediste?</div>
+      <div class="chips"><button class="chip ${parcial ? '' : 'on'}" data-pa="no">Sí, llegó todo</button><button class="chip ${parcial ? 'on' : ''}" data-pa="si">Llegó una parte</button></div>
+      ${parcial ? `<div class="k" style="margin:8px 0 4px">Arriba van los paquetes que pediste. Acá, cuántos llegaron de cada uno: lo que falta queda pendiente en el lote.</div>
+      ${con.map(([it, i]) => `<label class="campo" style="margin-top:6px"><span>${esc(nombreIt(it))}: llegaron (de ${cant(cantIn(it.paquetes))})</span><input data-ll="${i}" inputmode="decimal" value="${esc(it.llegaron != null ? it.llegaron : it.paquetes)}"></label>`).join('')}` : ''}</div>
+      ${favor > 0 ? `<div class="card" style="padding:10px 12px;margin-top:8px"><div style="font-weight:600;margin-bottom:6px">Tenés ${pesos(favor)} a favor con el proveedor. ¿Lo usaste en este pedido?</div>
+      <div class="chips"><button class="chip ${usarFavor ? 'on' : ''}" data-uf="si">Sí, lo usé</button><button class="chip ${usarFavor ? '' : 'on'}" data-uf="no">No</button></div>
+      ${usarFavor ? `<div class="k" style="margin-top:6px">En «Lo que pagaste por todo» poné solo lo que pagaste con plata: el lote queda con eso más los ${pesos(favor)} a favor.</div>` : ''}</div>` : ''}`;
+    $('#lLlego').querySelectorAll('[data-pa]').forEach(b => b.onclick = () => { parcial = b.dataset.pa === 'si'; if (parcial) items.forEach(it => { if (it.llegaron == null) it.llegaron = it.paquetes; }); pintarLlego(); });
+    $('#lLlego').querySelectorAll('[data-uf]').forEach(b => b.onclick = () => { usarFavor = b.dataset.uf === 'si'; pintarLlego(); chequeo(); });
+    $('#lLlego').querySelectorAll('[data-ll]').forEach(el => el.oninput = () => { items[el.dataset.ll].llegaron = el.value; });
+  };
   const nombresLote = () => { const n = D.productos.map(p => p.nombre); (ed ? ed.items : []).forEach(it => { if (it.producto && !n.includes(it.producto)) n.push(it.producto); }); return n; };
   const fila = (it, i) => `<div class="card" style="display:grid;grid-template-columns:1.4fr .8fr 1fr auto;gap:6px;align-items:end;padding:8px 10px">
     <label><span class="k">Yerba</span><select data-i="${i}" data-k="producto" style="width:100%;border:0;background:transparent;font-size:15px">${nombresLote().map(n => `<option ${n === it.producto ? 'selected' : ''}>${esc(n)}</option>`).join('')}<option value="__nueva" ${it.producto === '__nueva' ? 'selected' : ''}>+ Yerba nueva</option></select></label>
@@ -1511,12 +1572,12 @@ function hojaLote(pre, ed){
       <label style="grid-column:1/-1"><span class="k">A cuánto la vas a vender (por paquete, opcional)</span><input data-i="${i}" data-k="nPrecio" inputmode="numeric" placeholder="Si no sabés, dejalo vacío" value="${esc(it.nPrecio || '')}" style="width:100%;border:0;background:transparent;font-size:15px"></label>
       <div class="k" style="grid-column:1/-1">Se agrega sola al catálogo y a la planilla. Después le podés cambiar el precio en Precios y stock.</div></div>` : ''}</div>`;
   const pintarItems = () => {
-    $('#lItems').innerHTML = items.map(fila).join('');
-    $('#lItems').querySelectorAll('[data-k]').forEach(el => { el.oninput = () => { items[el.dataset.i][el.dataset.k] = el.value; chequeo(); }; el.onchange = () => { const cambio = el.dataset.k === 'producto' || el.dataset.k === 'nPres'; items[el.dataset.i][el.dataset.k] = el.value; if (cambio) pintarItems(); chequeo(); }; });
+    $('#lItems').innerHTML = items.map(fila).join(''); pintarLlego();
+    $('#lItems').querySelectorAll('[data-k]').forEach(el => { el.oninput = () => { items[el.dataset.i][el.dataset.k] = el.value; if (el.dataset.k === 'paquetes' || el.dataset.k === 'nNombre') pintarLlego(); chequeo(); }; el.onchange = () => { const cambio = el.dataset.k === 'producto' || el.dataset.k === 'nPres'; items[el.dataset.i][el.dataset.k] = el.value; if (cambio) pintarItems(); chequeo(); }; });
     $('#lItems').querySelectorAll('[data-q]').forEach(b => b.onclick = () => { items.splice(Number(b.dataset.q), 1); if (!items.length) items.push({ producto: D.productos[0].nombre, paquetes: '', costoKg: '' }); pintarItems(); chequeo(); });
   };
   const chequeo = () => {
-    const total = Number($('#lTotal').value.replace(/\D/g, '')) || 0;
+    const total = (Number($('#lTotal').value.replace(/\D/g, '')) || 0) + (usarFavor ? favor : 0);
     const conCosto = items.filter(it => Number(it.paquetes) > 0);
     if (!total || !conCosto.length || conCosto.some(it => !(Number(it.costoKg) > 0))) { $('#lCheck').innerHTML = ''; return; }
     const suma = conCosto.reduce((s, it) => s + Number(it.paquetes) * (it.producto === '__nueva' ? (it.nPres === '500g' ? .5 : 1) : ((prod(it.producto) || {}).peso || 1)) * Number(it.costoKg), 0);
@@ -1536,10 +1597,10 @@ function hojaLote(pre, ed){
     <div class="k">${ed ? 'Cargá solo lo que compraste en ese lote' : 'Cargá solo lo que compraste ahora'}: lo que sobró del lote anterior se suma solo. El costo por kg es opcional, solo si cada yerba tuvo su precio.</div>
     <div id="lItems" class="stack"></div>
     <button class="chip" id="lMas" style="align-self:flex-start"><i class="ti ti-plus"></i> Agregar otra yerba</button>
+    <div id="lLlego"></div>
     <div id="lCheck"></div>
     <button class="btn" id="lOk">${ed ? 'Guardar cambios' : 'Guardar lote'}</button><button class="btn sec" onclick="pedirCerrarHoja()">Cancelar</button></div>`, () => {
     pintarItems();
-    // Si ese día ya hubo ventas, preguntar de qué lote salieron y acomodar la hora de llegada.
     let mdSel = 'anterior';
     const pintarMismoDia = () => {
       const f = $('#lFecha').value;
@@ -1573,8 +1634,9 @@ function hojaLote(pre, ed){
       const total = Number($('#lTotal').value.replace(/\D/g, ''));
       const sinNombre = items.some(it => it.producto === '__nueva' && Number(it.paquetes) > 0 && !String(it.nNombre || '').trim());
       if (sinNombre) return toast('Escribí el nombre de la yerba nueva');
-      const its = items.filter(it => Number(it.paquetes) > 0).map(it => {
+      const its = items.filter(it => Number(String(it.paquetes).replace(',', '.')) > 0).map(it => {
         const base = { producto: it.producto, paquetes: Number(String(it.paquetes).replace(',', '.')), costoKg: Number(String(it.costoKg).replace(/\D/g, '')) || '' };
+        if (parcial) base.llegaron = Math.max(0, cantIn(it.llegaron != null ? it.llegaron : it.paquetes));
         if (it.producto !== '__nueva') return base;
         const pres = it.nPres === '500g' ? '500g' : '1kg';
         let nom = String(it.nNombre).trim().replace(/\s+/g, ' ');
@@ -1587,11 +1649,14 @@ function hojaLote(pre, ed){
       });
       if (!total) return toast('Poné lo que pagaste por el lote');
       if (!its.length) return toast('Agregá cuántos paquetes trajo');
+      if (parcial && its.some(it => it.llegaron > it.paquetes + 0.001)) return toast('No pueden llegar más paquetes de los que pediste');
+      if (parcial && !its.some(it => it.llegaron > 0)) return toast('Si todavía no llegó nada, cargá el lote cuando llegue la primera parte');
       if (ed && !$('#lFecha').value) return toast('Poné el día en que llegó');
       if (ed && SIN_RED) return toast('Sin conexión: para editar un lote necesitás internet');
       $('#lOk').disabled = true;
-      try { const datos = { fecha: $('#lFecha').value + ($('#lHora').value ? 'T' + $('#lHora').value : ed ? 'T' + (ed.hora || '00:00') : ''), proveedor: $('#lProv').value, total, items: its };
-        const r = ed ? await llamar('editarLote', ed.id, datos) : await llamar('nuevoLote', datos); const fLote = $('#lFecha').value; cerrarHoja(); if (pre && pre.alGuardar) await pre.alGuardar(r, fLote); toast('Lote ' + r.id + (ed ? ' actualizado' : ' guardado') + (r.nuevos && r.nuevos.length ? '. Yerba nueva: ' + r.nuevos.join(', ') : '') + (r.control && r.control !== 'Completo' ? '. Revisá los costos' : '')); await recargar();
+      try { const datos = { fecha: $('#lFecha').value + ($('#lHora').value ? 'T' + $('#lHora').value : ed ? 'T' + (ed.hora || '00:00') : ''), proveedor: $('#lProv').value, total, items: its, parcial, usarFavor: usarFavor && favor > 0 };
+        const r = ed ? await llamar('editarLote', ed.id, datos) : await llamar('nuevoLote', datos); const fLote = $('#lFecha').value; cerrarHoja(); if (pre && pre.alGuardar) await pre.alGuardar(r, fLote); toast('Lote ' + r.id + (ed ? ' actualizado' : ' guardado') + (r.nuevos && r.nuevos.length ? '. Yerba nueva: ' + r.nuevos.join(', ') : '') + (r.control && r.control !== 'Completo' && !parcial ? '. Revisá los costos' : '')); await recargar();
+        if (parcial && pendDe(r.id).length) toast('Lote ' + r.id + (ed ? ' actualizado' : ' guardado') + '. Falta que llegue: ' + faltaTxt(r.id));
         const ant = D.lotes.length > 1 ? D.lotes[D.lotes.length - 2] : null;
         if (ant && Number(ant.queda) < -0.01) toast('Ojo: el lote ' + ant.id + ' quedó con ' + cant(-ant.queda) + ' kg vendidos de más. Revisá la hora de llegada del lote nuevo.'); }
       catch (e) { $('#lOk').disabled = false; error(e); }
@@ -1669,8 +1734,6 @@ function vPrecios(){
   ${cuerpo}
   <div class="k" style="margin-top:10px">Al cambiar un precio, el anterior queda guardado: las ventas viejas no cambian. Con el tachito rojo se elimina una yerba que ya no vendés (si la volvés a traer, cargala en un lote nuevo y vuelve a aparecer). Dejando apretado un producto aparecen las opciones: cambiar precio, cambiar categoría o eliminar. Con <b>Importar</b> traés tus productos y precios desde tu propio Excel.</div>`;
 }
-
-/* ------------------------------------------------------------ categorías y filtros */
 const SIN_CAT = 'Sin categoría';
 const catDe = p => (p && p.categoria || '').trim() || SIN_CAT;
 function categorias(){
@@ -1708,8 +1771,6 @@ function hojaCategoria(nombre){
     };
   });
 }
-
-/* ------------------------------------------------------------ archivos: leer Excel / CSV y armar Excel */
 const CAP_PROD = 49, CAP_CLI = 100;
 const clave = s => String(s == null ? '' : s).trim().replace(/\s+/g, ' ').toLowerCase();
 function numAR(v){
@@ -1739,7 +1800,6 @@ function leerCsv(txt){
   return filas.filter(f => f.some(c => String(c).trim() !== ''));
 }
 async function textoDe(file){ const buf = await file.arrayBuffer(); try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (e) { return new TextDecoder('windows-1252').decode(buf); } }
-/** Lee un .xlsx sin librerías: es un zip con XML adentro. Devuelve [{nombre, filas}]. */
 async function leerXlsx(buf){
   const u = new Uint8Array(buf), dv = new DataView(buf), dec = new TextDecoder();
   let e = -1; for (let i = u.length - 22; i >= Math.max(0, u.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
@@ -1813,10 +1873,6 @@ function zipBlob(archivos, tipo){
   fin.setUint32(0, 0x06054b50, true); fin.setUint16(8, archivos.length, true); fin.setUint16(10, archivos.length, true); fin.setUint32(12, tamC, true); fin.setUint32(16, off, true);
   return new Blob([...partes, ...central, new Uint8Array(fin.buffer)], { type: tipo });
 }
-/**
- * Arma un .xlsx. hojas: [{nombre, filas, anchos?, fmt?: por columna 'fecha'|'plata'|'pct'|'txt', negrita?: [n° de fila], congelar?: true}]
- * Una celda puede ser {v, f} para darle otro formato que el de su columna.
- */
 function xlsxBlob(hojas){
   const x = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '');
   const col = j => { let t = ''; j++; while (j) { const m = (j - 1) % 26; t = String.fromCharCode(65 + m) + t; j = Math.floor((j - 1) / 26); } return t; };
@@ -1852,8 +1908,6 @@ async function compartirArchivo(blob, nombre, titulo){
   }
   bajarArchivo(blob, nombre); toast('Se descargó el Excel');
 }
-
-/* ------------------------------------------------------------ importar productos o clientes */
 const CAMPOS_IMP = {
   productos: [
     { k: 'nombre', t: 'Nombre del producto', re: /producto|nombre|articulo|descrip|detalle|item|marca|modelo/, req: true },
@@ -1876,7 +1930,6 @@ function hojaImportar(tipo){
     <div id="iPaso" class="stack"></div></div>`, () => {
     const paso = $('#iPaso');
     const avisoMal = t => `<div class="aviso sol"><i class="ti ti-alert-triangle"></i><span>${t}</span></div>`;
-    // Fila de títulos: la que más títulos conocidos tiene entre las 10 primeras (si empatan, la de más arriba).
     const titulos = filas => {
       let enc = 0, mejor = 0;
       for (let i = 0; i < Math.min(10, filas.length); i++) {
@@ -1993,8 +2046,6 @@ function hojaImportar(tipo){
       : { nombre: 'Clientes', anchos: [28, 20, 18], negrita: [0], congelar: true, filas: [['Nombre', 'WhatsApp', 'Zona'], ['Juan Pérez', '3434123456', 'Centro']] }]), esProd ? 'Modelo productos.xlsx' : 'Modelo clientes.xlsx');
   });
 }
-
-/* ------------------------------------------------------------ para el contador */
 function periodosContador(){
   if (CT.vista === 'lote') return D.lotes.slice().reverse().map(l => ({ v: l.id, t: 'Lote ' + l.id + (l.fecha ? ' (llegó el ' + l.fecha.slice(8, 10) + '/' + l.fecha.slice(5, 7) + ')' : '') }));
   const m = {}; [D.ventas, D.gastos, D.lotes].forEach(a => a.forEach(x => { const k = mesDe(x.fecha); if (k) m[k] = 1; }));
@@ -2078,8 +2129,6 @@ function hojaPrecio(nombre){
     };
   });
 }
-
-/* ------------------------------------------------------------ eventos */
 function enlazar(){
   const app = $('#app');
   app.querySelectorAll('[data-a]').forEach(el => el.onclick = () => accion(el.dataset.a, el));
@@ -2194,7 +2243,6 @@ async function accion(a, el){
           const ped = PL.pedido;
           PL = {}; try { localStorage.removeItem('yerba_plan'); } catch (e) {} planTab = null; sub = 'lotes';
           if (ped && ped.puso > 0) {
-            // El aporte va con la fecha del pedido (siempre antes del lote), así la caja del negocio queda como estaba.
             const fa = ped.fecha < fLote ? ped.fecha : sumarDias(fLote, -1);
             try { await llamar('movimientoCaja', { tipo: 'Aporte', monto: ped.puso, fecha: fa, detalle: 'Puse de mi bolsillo para el lote ' + (r && r.id ? r.id : 'nuevo') }); }
             catch (e) { toast('El lote se guardó, pero no pude anotar lo que pusiste: anotalo en Caja → «Puse plata».'); }
@@ -2248,8 +2296,14 @@ async function accion(a, el){
         { a: 'quitarYerba', i: 'ti-trash', t: 'Eliminar yerba', rojo: true, cerrar: true }], { p: p.nombre }); }
     case 'menuLote': { const l = D.lotes.find(x => x.id === d.l); if (!l) return;
       return hojaMenu('Lote ' + l.id, fechaTxt(l.fecha) + (l.hora && l.hora !== '00:00' ? ' ' + l.hora : '') + ', pagaste ' + plata(l.pagado), [
-        { a: 'editarLote', i: 'ti-pencil', t: 'Editar lote' },
-        { a: 'quitarLote', i: 'ti-trash', t: 'Eliminar lote', rojo: true, cerrar: true }], { l: l.id }); }
+        { a: 'editarLote', i: 'ti-pencil', t: 'Editar lote' }].concat(pendDe(l.id).length ? [{ a: 'llegoParte', i: 'ti-package-import', t: 'Llegó otra parte' }, { a: 'noLlega', i: 'ti-circle-x', t: 'No va a llegar' }] : []).concat([
+        { a: 'quitarLote', i: 'ti-trash', t: 'Eliminar lote', rojo: true, cerrar: true }]), { l: l.id }); }
+    case 'llegoParte': { const l = D.lotes.find(x => x.id === d.l); if (!l) return;
+      if (SIN_RED) return toast('Sin conexión: para esto necesitás internet');
+      return hojaLlego(l); }
+    case 'noLlega': { const l = D.lotes.find(x => x.id === d.l); if (!l) return;
+      if (SIN_RED) return toast('Sin conexión: para esto necesitás internet');
+      return hojaNoLlega(l); }
     case 'editarLote': { const l = D.lotes.find(x => x.id === d.l); if (!l) return;
       if (SIN_RED) return toast('Sin conexión: para editar un lote necesitás internet');
       return hojaLote(null, l); }
@@ -2348,8 +2402,6 @@ async function guardarSinRed(venta){
   V = nuevaVenta(); await recargar(); window.scrollTo(0, 0);
   toast('Sin señal: la venta quedó guardada en el celular y se sube sola cuando vuelva internet.');
 }
-
-/* ------------------------------------------------------------ datos de ejemplo (solo para probar fuera de Google) */
 const Mock = { llamar(){ return Promise.reject(new Error('Sin conexión')); } };
 arrancar();
 </script>
