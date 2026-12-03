@@ -236,7 +236,7 @@ nav.tabs .menos{display:none}
 <div id="capa"></div>
 <script>
 const ENVIVO = typeof google !== 'undefined' && google.script && google.script.run;
-const VERSION = '2026.12.03b';
+const VERSION = '2026.12.03c';
 const GUIA_URL = 'https://docs.google.com/document/d/152mhs0PQLR-8Q6UzKP-7ugZpGCis1MEtNQQRyEb5wR0/view';
 let PREF = { tema: 'auto', ocultarAlAbrir: true, pinVolver: 0, medio: 'Transferencia' };
 try { Object.assign(PREF, JSON.parse(localStorage.getItem('yerba_pref') || '{}')); } catch (e) {}
@@ -431,6 +431,7 @@ async function recargar(){
   }
   separarOcultas();
   await aplicarPendientes();
+  await socSincronizar();
   pintar();
 }
 const $ = s => document.querySelector(s);
@@ -831,7 +832,7 @@ function vInicio(){
       <div class="k" style="margin-top:4px">Para reponer un lote igual necesitás ${plata(D.caja.proximoLote)}. Hoy tenés ${plata(D.caja.enCaja)}${D.caja.teDeben ? ' y, si cobrás lo que te deben, ' + plata(D.caja.enCaja + D.caja.teDeben) : ''}. Podés retirar ${plata(D.caja.podesRetirar)}.</div>
     </div>`;
   }
-  html += `<h2>Stock</h2><div class="list">` + D.productos.map(p => `
+  html += `<h2>Stock</h2><div class="list">` + D.productos.slice().sort((a, b) => (b.stock > 0) - (a.stock > 0)).map(p => `
     <div class="row"><span>${esc(corto(p.nombre))}</span>
     <span class="${p.stock <= 0 ? 'bad' : p.stock <= 5 ? 'warn' : ''}">${p.stock <= 0 ? 'sin stock' : cant(p.stock) + ' paquetes' + (reservadas(p.nombre) ? ' (' + cant(reservadas(p.nombre)) + ' reservada' + (reservadas(p.nombre) === 1 ? '' : 's') + ')' : '') + (p.stock <= 5 ? ', reponer' : '')}</span></div>`).join('') + `</div>`;
   html += bloqueGanancia();
@@ -1368,6 +1369,41 @@ function hojaMov(tipo){
 let PL = (() => { try { return JSON.parse(localStorage.getItem('yerba_plan')) || {}; } catch (e) { return {}; } })();
 function planGuardarLocal(){ try { localStorage.setItem('yerba_plan', JSON.stringify(PL)); } catch (e) {} }
 if (PL.guardado) { const g = PL.guardado; PL = Object.assign({}, g.plan || {}, PL.pedido ? { pedido: PL.pedido } : {}); planGuardarLocal(); }
+let SOC = (() => { try { return JSON.parse(localStorage.getItem('yerba_socios')) || null; } catch (e) { return null; } })() || { t: 0, lista: [{ id: 's1', nombre: '' }] };
+function socGuardarLocal(){ try { localStorage.setItem('yerba_socios', JSON.stringify(SOC)); } catch (e) {} }
+if (PL.socio && !PL.sk) { PL.sk = SOC.lista[0] ? { [SOC.lista[0].id]: PL.socio } : {}; delete PL.socio; planGuardarLocal(); }
+function socNombre(s, j, may){ return s.nombre || (SOC.lista.length === 1 ? (may ? 'Tu socio' : 'tu socio') : 'Socio ' + (j + 1)); }
+async function socSincronizar(){
+  const s = D && D.socios;
+  if (s && Number(s.t) > SOC.t) { SOC = { t: Number(s.t), lista: Array.isArray(s.lista) ? s.lista : [] }; socGuardarLocal(); return; }
+  if (!SOC.pend || SIN_RED) return;
+  try {
+    const r = await llamar('guardarSocios', { t: SOC.t, lista: SOC.lista });
+    const n = r && r.socios;
+    SOC = n && Number(n.t) > SOC.t ? { t: Number(n.t), lista: n.lista || [] } : { t: SOC.t, lista: SOC.lista };
+    if (D) D.socios = { t: SOC.t, lista: SOC.lista };
+    socGuardarLocal();
+  } catch (e) {}
+}
+function hojaSocios(l){
+  l = l || SOC.lista.map(s => Object.assign({}, s));
+  hoja(`<h2>Socios</h2><div class="stack">
+    <div class="k">Cargalos una sola vez: quedan guardados en este celular y también en la app, así los ves en la compu o si cambiás de teléfono. Lo que compra cada uno lo ponés en cada pedido.</div>
+    ${l.map((s, j) => `<div style="display:flex;gap:8px;align-items:flex-end"><label class="campo" style="flex:1"><span>Socio ${j + 1}</span><input data-sn="${j}" placeholder="nombre (opcional)" value="${esc(s.nombre)}"></label><button class="chip" data-sq="${j}" aria-label="Quitar socio ${j + 1}" style="margin-bottom:6px"><i class="ti ti-trash"></i></button></div>`).join('') || '<div class="k">Sin socios: el mínimo de la distribuidora lo juntás vos solo.</div>'}
+    <button class="chip" id="socMas"><i class="ti ti-plus"></i> Agregar socio</button>
+    <button class="btn" id="socOk">Guardar</button><button class="btn sec" onclick="pedirCerrarHoja()">Cancelar</button></div>`, () => {
+    const leer = () => document.querySelectorAll('[data-sn]').forEach(el => { l[Number(el.dataset.sn)].nombre = el.value.trim().slice(0, 40); });
+    $('#socMas').onclick = () => { leer(); l.push({ id: 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), nombre: '' }); hojaSocios(l); HOJA_SUCIA = true; };
+    document.querySelectorAll('[data-sq]').forEach(b => b.onclick = () => { leer(); l.splice(Number(b.dataset.sq), 1); hojaSocios(l); HOJA_SUCIA = true; });
+    $('#socOk').onclick = () => {
+      leer();
+      SOC = { t: Date.now(), lista: l, pend: true }; socGuardarLocal();
+      if (PL.sk) { Object.keys(PL.sk).forEach(k => { if (!l.some(s => s.id === k)) delete PL.sk[k]; }); planGuardarLocal(); }
+      cerrarHoja(); pintar(); toast('Socios guardados');
+      socSincronizar().then(() => { if (!SOC.pend) return; toast('Quedaron en este celular. Se suben a la app cuando haya conexión.'); });
+    };
+  });
+}
 let planTab = null;
 const cuandoPedido = (iso, art) => { const t = fechaTxt(iso); return t === 'hoy' || t === 'ayer' ? (art === 'del' ? 'de ' : '') + t : art + ' ' + t; };
 const textoPago = pd => pd.pago === 'mio' ? 'Lo pagaste con tu plata' : pd.pago === 'parte' ? 'Pusiste ' + plata(pd.puso) + ' de tu plata y el resto salió del negocio' : 'Lo pagaste con la plata del negocio';
@@ -1434,17 +1470,17 @@ function vProximo(){
       <label><span class="k">Quiero sí o sí</span><input data-pl="fijo" data-n="${esc(f.p.nombre)}" inputmode="numeric" placeholder="sugerir" value="${esc((PL.fijo || {})[f.p.nombre] ?? '')}" style="${inp}"></label>
       <div style="text-align:center"><div class="k">Sugerencia</div><div class="num" style="font-size:24px" id="plQ${i}"></div></div>
     </div></div>`;
+  const soc = SOC.lista;
   return `${volver()}${cabecera('Próximo lote', '<button class="chip" data-a="planLimpiar"><i class="ti ti-eraser"></i> Limpiar</button>')}
   ${pestanasPlan()}
   <div class="k" style="margin-bottom:10px">Poné cuánto querés invertir y, si querés, cuántos paquetes querés sí o sí de alguna yerba. Te sugiero el resto para llegar lo más cerca posible a esa plata sin pasarte, según lo que más vendés.</div>
   <label class="campo"><span>Cuánto querés invertir</span><input data-pl="pres" inputmode="numeric" placeholder="${plata(r.def)}" value="${esc(PL.pres || '')}"></label>
   <div class="k" style="margin:6px 2px 10px">Si lo dejás vacío uso lo que tenés si cobrás todo lo que te deben (${plata(r.def)}).</div>
-  <div class="grid2">
-    <label class="campo"><span>Paquetes que comprás vos</span><input data-pl="paq" inputmode="numeric" placeholder="los que alcancen" value="${esc(PL.paq || '')}"></label>
-    <label class="campo"><span>Kilos de tu socio</span><input data-pl="socio" inputmode="numeric" placeholder="si ya sabés" value="${esc(PL.socio || '')}"></label>
-  </div>
-  <label class="campo" style="margin-top:8px"><span>Mínimo de la distribuidora entre los dos (kg)</span><input data-pl="minimo" inputmode="numeric" placeholder="50" value="${esc(PL.minimo || '')}"></label>
-  <div class="k" style="margin:6px 2px 4px">Los 50 kg son el mínimo: entre los dos pueden comprar más. Ej: vos 30 y tu socio 25 = 55 kg.</div>
+  <label class="campo"><span>Paquetes que comprás vos</span><input data-pl="paq" inputmode="numeric" placeholder="los que alcancen" value="${esc(PL.paq || '')}"></label>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:12px 2px 6px"><b>${soc.length === 0 ? 'Sin socios' : soc.length === 1 ? 'Tu socio' : 'Tus socios (' + soc.length + ')'}</b><button class="chip" data-a="socios"><i class="ti ti-users"></i> ${soc.length ? 'Editar socios' : 'Agregar socio'}</button></div>
+  ${soc.length ? `<div class="grid2">${soc.map((s, j) => `<label class="campo"><span>Kilos de ${esc(socNombre(s, j))}</span><input data-pl="sk" data-n="${esc(s.id)}" inputmode="numeric" placeholder="si ya sabés" value="${esc((PL.sk || {})[s.id] || '')}"></label>`).join('')}</div>` : ''}
+  <label class="campo" style="margin-top:8px"><span>Mínimo de la distribuidora${soc.length === 0 ? '' : soc.length === 1 ? ' entre los dos' : ' entre todos'} (kg)</span><input data-pl="minimo" inputmode="numeric" placeholder="50" value="${esc(PL.minimo || '')}"></label>
+  <div class="k" style="margin:6px 2px 4px">${soc.length === 0 ? 'Los 50 kg son el mínimo: podés comprar más.' : soc.length === 1 ? 'Los 50 kg son el mínimo: entre los dos pueden comprar más. Ej: vos 30 y tu socio 25 = 55 kg.' : 'Los 50 kg son el mínimo: entre todos pueden comprar más. Ej: vos 20 y tus socios 20 y 15 = 55 kg.'}</div>
   <h2>Yerbas</h2><div class="stack">${r.filas.map(tarjeta).join('')}</div>
   <button class="chip" data-a="planNueva" style="margin-top:10px"><i class="ti ti-plus"></i> Agregar otra yerba (ej: Canarias)</button>
   <div class="k" style="margin:6px 2px 0">El costo vacío usa el último que pagaste. En «Quiero sí o sí», vacío = que lo sugiera y 0 = no comprar esa yerba. Una yerba nueva se agrega sola al catálogo cuando pasás el lote a Lotes.</div>
@@ -1516,14 +1552,17 @@ function planPintarRes(){
     if (q) q.textContent = f.c > 0 || f.q ? cant(f.q) : '-';
     if (sb) sb.textContent = f.q && f.c ? plata(f.q * f.c) : (f.c > 0 ? '' : 'sin costo: no la sumo');
   });
-  const min = Number(PL.minimo) > 0 ? Number(PL.minimo) : 50, socio = Number(PL.socio) > 0 ? Number(PL.socio) : null;
-  const juntos = socio !== null ? r.kg + socio : null;
-  const lineaSocio = socio !== null
-    ? filaBal('Tu socio', cant(socio) + ' kg') + filaBal('Entre los dos', cant(juntos) + ' kg ' + (juntos >= min ? '✓' : '· faltan ' + cant(min - juntos) + ' kg'), '', true)
-    : filaBal('Tu socio tiene que comprar', r.kg >= min ? 'nada, ya llegás a ' + min + ' kg' : 'al menos ' + cant(min - r.kg) + ' kg');
+  const min = Number(PL.minimo) > 0 ? Number(PL.minimo) : 50, soc = SOC.lista;
+  const kgs = soc.map(s => Number((PL.sk || {})[s.id]) || 0), algun = kgs.some(k => k > 0);
+  const juntos = algun ? r.kg + kgs.reduce((a, b) => a + b, 0) : null, entre = soc.length === 1 ? 'Entre los dos' : 'Entre todos';
+  const lineaSocio = !soc.length
+    ? filaBal('Para el mínimo', r.kg >= min ? 'ya llegás a ' + min + ' kg ✓' : 'te faltan ' + cant(min - r.kg) + ' kg')
+    : algun
+    ? soc.map((s, j) => kgs[j] > 0 ? filaBal(esc(socNombre(s, j, true)), cant(kgs[j]) + ' kg') : '').join('') + filaBal(entre, cant(juntos) + ' kg ' + (juntos >= min ? '✓' : '· faltan ' + cant(min - juntos) + ' kg'), '', true)
+    : filaBal(soc.length === 1 ? 'Tu socio tiene que comprar' : 'Tus socios tienen que comprar', r.kg >= min ? 'nada, ya llegás a ' + min + ' kg' : 'al menos ' + cant(min - r.kg) + ' kg' + (soc.length > 1 ? ' entre todos' : ''));
   $('#plRes').innerHTML = `${filaBal('Paquetes', cant(r.paq))}${filaBal('Total del pedido', plata(r.total), '', true)}${filaBal('Te quedan sin usar', plata(r.pres - r.total))}
     ${filaBal('Kilos tuyos', cant(r.kg) + ' kg')}${lineaSocio}
-    <div class="k" style="margin-top:8px">${r.total > r.pres ? 'Ojo: lo que querés sí o sí ya cuesta más que la plata que querés invertir.' : (r.meta !== Infinity && r.paq < r.meta ? 'Ojo: con esa plata te alcanza para ' + cant(r.paq) + ' de los ' + cant(r.meta) + ' paquetes. ' : '') + (socio !== null && juntos < min ? 'Entre los dos no llegan al mínimo de ' + min + ' kg. ' : '') + 'Si vendés todo a los precios de hoy, ganás unos ' + plata(r.gan) + (r.sinPrecio ? ' (sin contar las yerbas que todavía no tienen precio de venta)' : '') + '. La sugerencia reparte según lo que más vendiste.'}</div>`;
+    <div class="k" style="margin-top:8px">${r.total > r.pres ? 'Ojo: lo que querés sí o sí ya cuesta más que la plata que querés invertir.' : (r.meta !== Infinity && r.paq < r.meta ? 'Ojo: con esa plata te alcanza para ' + cant(r.paq) + ' de los ' + cant(r.meta) + ' paquetes. ' : '') + (juntos !== null && juntos < min ? entre + ' no llegan al mínimo de ' + min + ' kg. ' : '') + 'Si vendés todo a los precios de hoy, ganás unos ' + plata(r.gan) + (r.sinPrecio ? ' (sin contar las yerbas que todavía no tienen precio de venta)' : '') + '. La sugerencia reparte según lo que más vendiste.'}</div>`;
 }
 function vLotes(){
   return `${volver()}${cabecera('Lotes', '<button class="chip on" data-a="nuevoLote"><i class="ti ti-plus"></i> Nuevo</button>')}
@@ -2151,7 +2190,7 @@ function enlazar(){
   }
   app.querySelectorAll('[data-pl]').forEach(el => el.oninput = () => {
     const v = el.value.replace(/\D/g, ''), t = el.dataset.pl;
-    if (t === 'costo' || t === 'fijo') { PL[t] = PL[t] || {}; if (v === '') delete PL[t][el.dataset.n]; else PL[t][el.dataset.n] = v; } else PL[t] = v;
+    if (t === 'costo' || t === 'fijo' || t === 'sk') { PL[t] = PL[t] || {}; if (v === '') delete PL[t][el.dataset.n]; else PL[t][el.dataset.n] = v; } else PL[t] = v;
     planGuardarLocal(); planPintarRes();
   });
   app.querySelectorAll('[data-pn]').forEach(el => { const fn = () => {
@@ -2253,6 +2292,7 @@ async function accion(a, el){
     case 'planBorrarPedido': if (!confirm('¿Borrar el pedido pendiente?')) return; delete PL.pedido; planGuardarLocal(); planTab = 'armar'; return pintar();
     case 'planNueva': PL.nuevas = PL.nuevas || []; PL.nuevas.push({ nombre: '', pres: '1kg', costo: '', precio: '', fijo: '' }); planGuardarLocal(); return pintar();
     case 'planQuitarNueva': (PL.nuevas || []).splice(Number(d.j), 1); planGuardarLocal(); return pintar();
+    case 'socios': return hojaSocios();
     case 'planLimpiar': { const pd = PL.pedido; PL = pd ? { pedido: pd } : {}; planGuardarLocal(); return pintar(); }
     case 'mov': return hojaMov(d.t);
     case 'irCaja': return hojaMov('Aporte');
