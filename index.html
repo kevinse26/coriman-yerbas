@@ -236,7 +236,7 @@ nav.tabs .menos{display:none}
 <div id="capa"></div>
 <script>
 const ENVIVO = typeof google !== 'undefined' && google.script && google.script.run;
-const VERSION = '2026.12.03c';
+const VERSION = '2026.12.03d';
 const GUIA_URL = 'https://docs.google.com/document/d/152mhs0PQLR-8Q6UzKP-7ugZpGCis1MEtNQQRyEb5wR0/view';
 let PREF = { tema: 'auto', ocultarAlAbrir: true, pinVolver: 0, medio: 'Transferencia' };
 try { Object.assign(PREF, JSON.parse(localStorage.getItem('yerba_pref') || '{}')); } catch (e) {}
@@ -432,6 +432,7 @@ async function recargar(){
   separarOcultas();
   await aplicarPendientes();
   await socSincronizar();
+  await avcSincronizar();
   pintar();
 }
 const $ = s => document.querySelector(s);
@@ -785,15 +786,15 @@ function vInicio(){
   const lote = loteAbierto(); const pr = proyeccion();
   const contactar = D.clientes.filter(c => c.estado === 'CONTACTAR HOY' && c.nombre !== PROPIO);
   const avisos = [];
-  if (PL.pedido) avisos.push(['sol', 'ti-truck-delivery', 'Tenés un lote pedido ' + cuandoPedido(PL.pedido.fecha, 'el') + ' esperando que llegue' + (ocultar ? '' : ' (' + plata(PL.pedido.total) + ')') + '. Cuando llegue: Más → Armar el próximo lote → Pendiente de entrega.']);
+  if (PL.pedido) avisos.push(['sol', 'ti-truck-delivery', 'Tenés un lote pedido ' + cuandoPedido(PL.pedido.fecha, 'el') + ' esperando que llegue' + (ocultar ? '' : ' (' + plata(PL.pedido.total) + ')') + '. Tocá para cargarlo cuando llegue.', 'pedido']);
   const res = D.recientes.filter(r => !r.anulada && r.estado === 'Reservado');
-  if (res.length) avisos.push(['sol', 'ti-bookmark', (res.length === 1 ? 'Tenés 1 reserva sin entregar: ' : 'Tenés ' + res.length + ' reservas sin entregar: ') + res.map(r => r.cliente + ' (' + cant(r.cantidad) + ' ' + corto(r.producto) + ')').join(', ') + '. Se entregan desde Ventas → Reservadas.']);
-  if (D.caja.control && String(D.caja.control).indexOf('Cuadra') < 0) avisos.push(['sol', 'ti-scale', avisoCaja()]);
+  if (res.length) avisos.push(['sol', 'ti-bookmark', (res.length === 1 ? 'Tenés 1 reserva sin entregar: ' : 'Tenés ' + res.length + ' reservas sin entregar: ') + res.map(r => r.cliente + ' (' + cant(r.cantidad) + ' ' + corto(r.producto) + ')').join(', ') + '. Tocá para entregarlas.', 'reservas']);
+  if (D.caja.control && String(D.caja.control).indexOf('Cuadra') < 0) { const k = 'caja|' + numDe(D.caja.control); if (!avisoCerrado(k)) avisos.push(['sol', 'ti-scale', avisoCaja(), 'caja', { k, texto: sinOcultar(avisoCaja) }]); }
   D.lotes.forEach(l => {
-    if (pendDe(l.id).length) avisos.push(['sol', 'ti-truck-delivery', 'Falta que llegue parte del lote ' + l.id + ': ' + faltaTxt(l.id) + '. Cuando llegue (o si no va a llegar): Más → Lotes.']);
-    else if (l.control && l.control !== 'Completo' && !conPendiente(l)) avisos.push(['sol', 'ti-package', avisoLote(l)]);
+    if (pendDe(l.id).length) avisos.push(['sol', 'ti-truck-delivery', 'Falta que llegue parte del lote ' + l.id + ': ' + faltaTxt(l.id) + '. Tocá cuando llegue (o si no va a llegar).', 'lotes']);
+    else if (l.control && l.control !== 'Completo' && !conPendiente(l)) { const k = 'lote|' + l.id + '|' + l.control + '|' + l.pagado; if (!avisoCerrado(k)) avisos.push(['sol', 'ti-package', avisoLote(l), 'lotes', { k, texto: sinOcultar(() => avisoLote(l)) }]); }
   });
-  if (aFavor() > 0) avisos.push(['sol', 'ti-receipt', 'Tenés ' + plata(aFavor()) + ' a favor con el proveedor: cuando cargues el próximo lote te pregunta si lo usaste.']);
+  if (aFavor() > 0) avisos.push(['sol', 'ti-receipt', 'Tenés ' + plata(aFavor()) + ' a favor con el proveedor: cuando cargues el próximo lote te pregunta si lo usaste.', 'lotes']);
   const pend = D.recientes.filter(r => !r.anulada && r.estado === 'Pendiente').length;
   let html = `
   <div style="display:flex;justify-content:space-between;align-items:flex-start">
@@ -819,7 +820,8 @@ function vInicio(){
       <button class="chip" data-a="irCaja" style="margin-top:8px">Anotar que puse plata</button>
     </div>`;
   }
-  avisos.forEach(a => html += `<div class="aviso ${a[0]}" style="margin-top:8px"><i class="ti ${a[1]}" style="font-size:18px"></i><span>${esc(a[2])}</span></div>`);
+  AVISOS_INI = avisos;
+  avisos.forEach((a, j) => html += `<div class="aviso ${a[0]}" style="margin-top:8px;padding:0;gap:0;align-items:stretch"><button data-a="aviso" data-d="${a[3]}" style="flex:1;display:flex;gap:10px;align-items:flex-start;padding:10px 12px;text-align:left;font:inherit;color:inherit;background:none;border:0;cursor:pointer"><i class="ti ${a[1]}" style="font-size:18px"></i><span style="flex:1">${esc(a[2])}</span><i class="ti ti-chevron-right" style="font-size:16px;opacity:.7"></i></button>${a[4] ? `<button data-a="cerrarAviso" data-j="${j}" aria-label="Cerrar aviso" title="Cerrar aviso" style="background:none;border:0;border-left:1px solid currentColor;opacity:.7;padding:0 12px;font-size:17px;color:inherit;cursor:pointer"><i class="ti ti-trash"></i></button>` : ''}</div>`);
   html += bloqueReparto();
   html += '</div><div class="col cb">';
   if (lote) {
@@ -1058,6 +1060,7 @@ function vMas(){
   if (sub === 'precios') return vPrecios();
   if (sub === 'deben') return vDeben();
   if (sub === 'contador') return vContador();
+  if (sub === 'avisos') return vAvisos();
   const lote = loteAbierto(); const baldo = D.productos[0];
   const item = (s, t, d, ic) => `<button class="card" style="text-align:left;display:flex;gap:12px;align-items:center" data-a="sub" data-s="${s}"><span class="mas-ic"><i class="ti ${ic}"></i></span><span style="flex:1"><span style="font-weight:600;font-size:16px">${t}</span><div class="k">${d}</div></span><i class="ti ti-chevron-right" style="font-size:20px;color:var(--gris)"></i></button>`;
   return `${cabecera('Más')}<div class="stack">
@@ -1068,6 +1071,7 @@ function vMas(){
     ${item('caja', 'Caja y retiros', 'Podés retirar ' + plata(D.caja.podesRetirar) + ' sin frenar el negocio', 'ti-cash')}
     ${item('balance', 'Balance y ganancias', 'Dónde está la plata y cuánto ganás', 'ti-chart-bar')}
     ${item('contador', 'Para el contador', 'Excel con ventas, compras y gastos del mes o del lote', 'ti-file-spreadsheet')}
+    ${item('avisos', 'Avisos cerrados', AVC.lista.length ? AVC.lista.length + (AVC.lista.length === 1 ? ' aviso guardado' : ' avisos guardados') : 'Los que cierres desde Inicio quedan acá', 'ti-archive')}
   </div>
   <button class="btn sec chico" data-a="recargar" style="margin-top:16px"><i class="ti ti-refresh"></i> Actualizar datos</button>
   <div style="margin-top:28px;text-align:center"><div class="marca" style="justify-content:center"><i></i>Coriman Yerbas</div>
@@ -1384,6 +1388,41 @@ async function socSincronizar(){
     if (D) D.socios = { t: SOC.t, lista: SOC.lista };
     socGuardarLocal();
   } catch (e) {}
+}
+let AVC = (() => { try { return JSON.parse(localStorage.getItem('yerba_avisos')) || null; } catch (e) { return null; } })() || { lista: [], pend: [] };
+let AVISOS_INI = [];
+function avcGuardar(){ try { localStorage.setItem('yerba_avisos', JSON.stringify(AVC)); } catch (e) {} }
+function avisoCerrado(k){ return AVC.lista.some(x => x.k === k); }
+function avcSumar(l){ (l || []).forEach(x => { if (x && x.k && !avisoCerrado(x.k)) AVC.lista.push(x); }); }
+async function avcSincronizar(){
+  if (D && Array.isArray(D.avisosCerrados)) avcSumar(D.avisosCerrados);
+  if (AVC.pend.length && !SIN_RED) {
+    try { const r = await llamar('cerrarAvisos', AVC.pend); AVC.pend = []; avcSumar(r && r.cerrados); if (D && r && r.cerrados) D.avisosCerrados = r.cerrados; } catch (e) {}
+  }
+  avcGuardar();
+}
+function verTexto(t){ return ocultar ? String(t).replace(/[−-]?\$\s?[\d.,]+/g, '••••••') : t; }
+function sinOcultar(fn){ const o = ocultar; ocultar = false; try { return fn(); } finally { ocultar = o; } }
+function hojaCerrarAviso(a){
+  hoja(`<h2>¿Cerrar este aviso?</h2><div class="stack">
+    <div class="aviso sol"><span>${esc(verTexto(a.texto))}</span></div>
+    <div class="k">Cerralo si ya lo revisaste y lo dejás así. Queda guardado en Más → Avisos cerrados, con la fecha y lo que anotes. Si la diferencia cambia, el aviso vuelve a aparecer.</div>
+    <label class="campo"><span>¿Qué pasó? (opcional)</span><input id="avNota" maxlength="300" placeholder="ej: fue un vuelto mal dado"></label>
+    <button class="btn" id="avOk">Sí, cerrarlo</button><button class="btn sec" onclick="pedirCerrarHoja()">Cancelar</button></div>`, () => {
+    $('#avOk').onclick = () => {
+      const x = { k: a.k, texto: a.texto, nota: $('#avNota').value.trim().slice(0, 300), fecha: new Date().toISOString() };
+      avcSumar([x]); AVC.pend.push(x); avcGuardar();
+      cerrarHoja(); pintar(); toast('Aviso cerrado. Lo ves en Más → Avisos cerrados.');
+      avcSincronizar();
+    };
+  });
+}
+function vAvisos(){
+  const l = AVC.lista.slice().reverse();
+  const cuando = f => { const d = new Date(f); return isNaN(d) ? '' : d.toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric' }) + ', ' + d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }); };
+  return `${volver()}${cabecera('Avisos cerrados')}
+  <div class="k" style="margin-bottom:10px">Los avisos de diferencias que cerraste desde Inicio, con lo que anotaste. Si la diferencia cambia, el aviso vuelve a aparecer en Inicio.</div>
+  <div class="list">${l.length ? l.map(x => `<div class="row" style="flex-direction:column;align-items:stretch;gap:4px"><span class="k">${esc(cuando(x.fecha))}</span><span>${esc(verTexto(x.texto))}</span>${x.nota ? `<span class="k">Nota: ${esc(x.nota)}</span>` : ''}</div>`).join('') : '<div class="row"><span class="sub">Todavía no cerraste ningún aviso.</span></div>'}</div>`;
 }
 function hojaSocios(l){
   l = l || SOC.lista.map(s => Object.assign({}, s));
@@ -2320,6 +2359,11 @@ async function accion(a, el){
       catch (e) { error(e); }
       return; }
     case 'irDeben': return ir('mas', 'deben');
+    case 'cerrarAviso': { const a = AVISOS_INI[Number(d.j)]; if (a && a[4]) hojaCerrarAviso(a[4]); return; }
+    case 'aviso':
+      if (d.d === 'pedido') { planTab = 'pendiente'; return ir('mas', 'proximo'); }
+      if (d.d === 'reservas') { filtroVentas = 'reservadas'; return ir('ventas'); }
+      return ir('mas', d.d === 'caja' ? 'caja' : 'lotes');
     case 'atras': try { history.back(); } catch (e) { ir('inicio'); } return;
     case 'recordar': { const pend = D.recientes.filter(r => !r.anulada && r.estado === 'Pendiente' && norm(r.cliente) === norm(d.c)); if (!pend.length) return;
       const c = cliente(d.c), nom = String(d.c).split(' ')[0], total = pend.reduce((s, r) => s + totalReciente(r), 0);
