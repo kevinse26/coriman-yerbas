@@ -66,7 +66,7 @@ label.campo input,label.campo select{display:block;width:100%;border:0;backgroun
 .paquetes{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 .pk{color:#1E2419;position:relative;overflow:hidden;height:112px;border-radius:14px 14px 6px 6px;background:var(--kraft);text-align:left;padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between}
 .pk::before{content:"";position:absolute;left:0;right:0;top:0;height:14px;background:var(--kraft-osc);opacity:.45}
-.pk .lleno{position:absolute;left:0;right:0;bottom:0;background:#5E7A3E;opacity:.5;transition:height .4s ease}
+.pk .lleno{position:absolute;left:0;right:0;bottom:0;background:var(--lleno,#5E7A3E);opacity:.5;transition:height .4s ease}
 .pk>*:not(.lleno){position:relative}
 .pk b{font-family:var(--display);font-weight:600;font-size:18px;line-height:1.1}
 .pk .pie{display:flex;justify-content:space-between;font-size:13px}
@@ -285,9 +285,9 @@ body:has(#capa .velo) #cm,body:has(#pregunta) #cm,body:has(.bloqueo) #cm{display
 <div id="cm"></div>
 <script>
 const ENVIVO = typeof google !== 'undefined' && google.script && google.script.run;
-const VERSION = '2026.12.06a';
+const VERSION = '2026.12.06b';
 const GUIA_URL = 'https://docs.google.com/document/d/152mhs0PQLR-8Q6UzKP-7ugZpGCis1MEtNQQRyEb5wR0/view';
-let PREF = { tema: 'auto', ocultarAlAbrir: true, pinVolver: 0, medio: 'Transferencia' };
+let PREF = { tema: 'auto', paleta: 'original', ocultarAlAbrir: true, pinVolver: 0, medio: 'Transferencia' };
 try { Object.assign(PREF, JSON.parse(localStorage.getItem('yerba_pref') || '{}')); } catch (e) {}
 function guardarPref(){ try { localStorage.setItem('yerba_pref', JSON.stringify(PREF)); } catch (e) {} }
 const mqOscuro = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
@@ -297,6 +297,29 @@ function aplicarTema(){
   const oscuro = PREF.tema === 'oscuro' || (PREF.tema === 'auto' && mqOscuro && mqOscuro.matches);
   const m = document.querySelector('meta[name="theme-color"]');
   if (m) { if (!m.dataset.claro) m.dataset.claro = m.content; m.content = oscuro ? '#121610' : m.dataset.claro; }
+  const tc = aplicarPaleta(oscuro);
+  if (m && tc) m.content = tc;
+}
+const PALETAS = [['original', 'Original'],
+  ['monte', 'Monte', '#2E5141', '#203A2E', '#D5E3DB', '#D9B48F', '#B98E63', '#ECF0EC'],
+  ['calabaza', 'Calabaza', '#6B4A2F', '#4F361F', '#EADFD3', '#E2C792', '#C2A263', '#F3EFE9'],
+  ['tierra', 'Tierra colorada', '#7A4030', '#5C2F23', '#EFDDD5', '#E3C29A', '#C59F6E', '#F4EFEC'],
+  ['rio', 'Río', '#25566A', '#1A4050', '#D6E4EA', '#DCC58F', '#BCA262', '#EDF1F2'],
+  ['grafito', 'Grafito', '#3A3F46', '#282C31', '#DFE1E4', '#D6BE86', '#B59C5E', '#EFEFED']];
+function mezclarColor(a, b, p){
+  const x = n => [1, 3, 5].map(i => parseInt(n.substr(i, 2), 16)), A = x(a), B = x(b);
+  return '#' + A.map((v, i) => Math.round(v * (1 - p) + B[i] * p).toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+function aplicarPaleta(oscuro){
+  let s = document.getElementById('paleta');
+  const p = PALETAS.find(x => x[0] === PREF.paleta && x.length > 2);
+  if (!p) { if (s) s.remove(); return null; }
+  const [, , c, co, cs, a, ao, f] = p, B = '#FFFFFF', N = '#000000', mz = mezclarColor;
+  const claro = `--hoja:${c}; --hoja-osc:${co}; --hoja-suave:${cs}; --kraft:${a}; --kraft-osc:${ao}; --fondo:${f}; --linea:${mz(c, B, .85)}; --borde:${mz(c, B, .75)}; --lleno:${mz(c, B, .2)};`;
+  const osc = `--hoja:${mz(c, B, .45)}; --hoja-osc:${mz(c, B, .35)}; --hoja-suave:${mz(c, N, .62)}; --kraft:${mz(a, B, .05)}; --kraft-osc:${mz(ao, N, .1)}; --fondo:${mz(c, N, .86)}; --papel:${mz(c, N, .8)}; --linea:${mz(c, N, .7)}; --borde:${mz(c, N, .6)};`;
+  if (!s) { s = document.createElement('style'); s.id = 'paleta'; document.head.appendChild(s); }
+  s.textContent = `:root{${claro}}:root[data-tema="oscuro"]{${osc}}@media (prefers-color-scheme: dark){:root:not([data-tema="claro"]){${osc}}}`;
+  return oscuro ? mz(c, N, .86) : c;
 }
 aplicarTema();
 if (mqOscuro && mqOscuro.addEventListener) mqOscuro.addEventListener('change', aplicarTema);
@@ -1362,6 +1385,9 @@ function vConfig(){
   <h2>Apariencia</h2>
   <div class="card"><div class="opcion">Tema</div>
     <div class="chips">${op('tema', 'auto', '<i class="ti ti-device-mobile"></i> Como el celular')}${op('tema', 'claro', '<i class="ti ti-sun"></i> Claro')}${op('tema', 'oscuro', '<i class="ti ti-moon"></i> Oscuro')}</div></div>
+  <div class="card" style="margin-top:8px"><div class="opcion">Colores</div>
+    <div class="chips">${PALETAS.map(p => op('paleta', p[0], `<span style="display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px;margin-right:6px;background:${p[2] || document.querySelector('meta[name="theme-color"]')?.dataset.claro || 'var(--hoja)'};box-shadow:inset 0 0 0 3.5px ${p[5] || 'transparent'}"></span>${p[1]}`)).join('')}</div>
+    <div class="k" style="margin-top:8px">Se guarda en este celular. <b>Original</b> vuelve a los de siempre.</div></div>
   <h2>Privacidad</h2>
   <div class="card stack" style="gap:14px">
     <div><div class="opcion">Al abrir la app, la plata…</div>
@@ -2335,7 +2361,7 @@ async function accion(a, el){
     case 'nuevoCli': return hojaCliente(null);
     case 'venderA': V = nuevaVenta(); V.cliente = d.c; return ir('vender');
     case 'pref': { let v = d.v; if (v === 'true' || v === 'false') v = v === 'true'; else if (/^\d+$/.test(v)) v = Number(v);
-      PREF[d.k] = v; guardarPref(); if (d.k === 'tema') aplicarTema(); if (d.k === 'pinVolver' && v) marcarSalida(); return pintar(); }
+      PREF[d.k] = v; guardarPref(); if (d.k === 'tema' || d.k === 'paleta') aplicarTema(); if (d.k === 'pinVolver' && v) marcarSalida(); return pintar(); }
     case 'guia': return abrir(GUIA_URL);
     case 'config': return ir('config');
     case 'irInicio': return ir('inicio');
@@ -2641,6 +2667,7 @@ const CM_AYUDA = [
   { en: ['config'], p: 'Me bloqueó por poner mal el PIN', r: 'Con 8 PIN incorrectos seguidos se bloquea 15 minutos. Esperá y probá con tu PIN propio o con el del negocio.', k: 'bloqueo bloqueada pin incorrecto intentos' },
   { en: ['config'], p: '¿Cómo cierro la sesión en este celular?', r: 'Configuración → <b>Cerrar sesión en este celular</b>. La próxima vez te pide Google y PIN.', ir: 'config', k: 'cerrar sesion salir' },
   { en: ['config'], p: '¿Cómo pongo el modo oscuro?', r: 'Configuración → Apariencia: Claro, Oscuro o Como el celular.', ir: 'config', k: 'oscuro claro tema color noche' },
+  { en: ['config'], p: '¿Puedo cambiar los colores de la app?', r: 'Sí: Configuración → Apariencia → <b>Colores</b>. Tocás una gama y se ve al instante, en claro y en oscuro. <b>Original</b> vuelve a los de siempre. Se guarda en cada celular.', ir: 'config', k: 'colores color gama paleta cambiar verde marron azul gris rojo' },
   { en: ['config'], p: '¿Puede pedirme el PIN cada vez que vuelvo a la app?', r: 'Sí: Configuración → Privacidad → <b>Pedir el PIN al volver a la app</b> (nunca, a los 5 o a los 30 minutos).', ir: 'config', k: 'pin volver bloquear prestar celular' },
   { en: ['config'], p: '¿Cómo cambio la forma de pago que viene marcada?', r: 'Configuración → Ventas → <b>Forma de pago que viene marcada</b>.', ir: 'config', k: 'forma pago predeterminada marcada defecto' },
   { en: ['config'], p: '¿Cómo le saco el acceso a alguien?', r: 'Quien administra: Configuración → Personas y accesos → <b>⋯</b> de esa persona → quitarle el acceso.', ir: 'config', k: 'quitar sacar acceso persona' },
