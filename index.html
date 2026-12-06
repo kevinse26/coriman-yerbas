@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<script>window.YERBA_CFG = { api: 'https://script.google.com/macros/s/AKfycbwwBvAu5pfubsF_a-Jh5bjgEWhjcdh1XpagbGzc57AlhsDQafhKwwGNA2iB_daYgln8/exec', clientId: '274039419489-vm1uq9vih0aqp6t17df9656at8lrqldf.apps.googleusercontent.com' };</script>
+<script>window.APP_CFG = {"api": "https://script.google.com/macros/s/AKfycbwwBvAu5pfubsF_a-Jh5bjgEWhjcdh1XpagbGzc57AlhsDQafhKwwGNA2iB_daYgln8/exec", "clientId": "274039419489-vm1uq9vih0aqp6t17df9656at8lrqldf.apps.googleusercontent.com"};</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css" rel="stylesheet">
@@ -211,6 +211,54 @@ nav.tabs .menos{display:none}
 @keyframes entraDer{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}
 @keyframes entraIzq{from{transform:translateX(-40px);opacity:0}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion: reduce){.entra-der,.entra-izq{animation:none}}
+#cm{position:fixed;right:14px;bottom:calc(var(--alto-nav,68px) + 12px);z-index:6;display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:none}
+#cm>*{pointer-events:auto}
+#cm:empty{display:none}
+body.cm-vender #cm{bottom:calc(var(--alto-nav,68px) + 82px)}
+#app::after{content:"";display:block;height:72px}
+body:has(#capa .velo) #cm,body:has(#pregunta) #cm,body:has(.bloqueo) #cm{display:none}
+.cm-boton{width:54px;height:54px;border-radius:50%;padding:0;overflow:hidden;touch-action:none;cursor:grab;background:var(--papel);border:2px solid var(--papel);box-shadow:0 6px 18px rgba(20,27,51,.25);transition:transform .2s,width .2s,margin .2s}
+.cm-boton img{width:100%;height:100%;display:block}
+.cm-boton:active{transform:scale(.94)}
+.cm-boton.feliz{animation:cmSalta .6s ease-out}
+.cm-boton.duda img{animation:cmDuda 1s ease-in-out}
+#cm.escondido .cm-boton,body.cm-vender #cm:not(.abierto) .cm-boton{width:30px;height:48px;border-radius:24px 0 0 24px;margin-right:-14px;opacity:.85}
+#cm.escondido .cm-boton img,body.cm-vender #cm:not(.abierto) .cm-boton img{width:48px;height:48px;max-width:none}
+#cm.izq{align-items:flex-start}
+#cm.arriba{flex-direction:column-reverse}
+#cm.izq.escondido .cm-boton,body.cm-vender #cm.izq:not(.abierto) .cm-boton{border-radius:0 24px 24px 0;margin-right:0;margin-left:-14px}
+#cm.izq.escondido .cm-boton img,body.cm-vender #cm.izq:not(.abierto) .cm-boton img{margin-left:-18px}
+#cm.izq .cm-globo{border-radius:20px 20px 20px 6px}
+#cm.izq .cm-tip{border-radius:16px 16px 16px 4px}
+#cm.arriba .cm-globo{border-radius:20px 6px 20px 20px}
+#cm.arriba.izq .cm-globo{border-radius:6px 20px 20px 20px}
+#cm.moviendo .cm-globo,#cm.moviendo .cm-tip{display:none}
+#cm.moviendo .cm-boton,#cm.moviendo .cm-boton img{width:54px!important;height:54px!important;border-radius:50%!important;margin:0!important;opacity:1!important;cursor:grabbing;transform:scale(1.08)}
+.cm-tip{max-width:250px;background:var(--papel);color:var(--tinta);border-radius:16px 16px 4px 16px;padding:10px 13px;font-size:14px;line-height:1.35;box-shadow:0 6px 18px rgba(20,27,51,.2);cursor:pointer;animation:cmEntra .25s ease-out}
+.cm-globo{width:min(360px,calc(100vw - 28px));max-height:min(68vh,560px,var(--cm-max,560px));display:flex;flex-direction:column;background:var(--papel);color:var(--tinta);border-radius:20px 20px 6px 20px;border:1px solid var(--linea);box-shadow:0 14px 40px rgba(20,27,51,.3);overflow:hidden}
+.cm-globo.entra{animation:cmEntra .25s ease-out}
+.cm-cab{display:flex;gap:10px;align-items:center;padding:10px 10px 10px 12px;border-bottom:1px solid var(--linea)}
+.cm-cab img{width:40px;height:40px;border-radius:50%}
+.cm-cab b{font-family:var(--display);font-size:16px}
+.cm-x{width:38px;height:38px;border-radius:12px;font-size:20px;color:var(--gris)}
+.cm-cuerpo{flex:1;overflow:auto;padding:12px}
+.cm-dice{background:var(--fondo);border-radius:14px 14px 14px 4px;padding:10px 12px;font-size:14.5px;line-height:1.45}
+.cm-q{font-weight:600;margin-bottom:4px}
+.cm-preg{display:block;width:100%;text-align:left;padding:10px 12px;margin-top:8px;border:1px solid var(--linea);border-radius:12px;font-size:14px;color:var(--tinta);background:transparent}
+.cm-preg:active{background:var(--fondo)}
+.cm-grupo{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--gris);margin:14px 0 -2px}
+.cm-acc{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+.cm-acc .btn{width:auto}
+.cm-pie{display:flex;gap:8px;padding:10px 12px 6px;border-top:1px solid var(--linea)}
+.cm-pie input{flex:1;min-width:0;border:1px solid var(--borde);border-radius:12px;padding:10px 12px;font-size:16px;background:var(--fondo);color:var(--tinta)}
+.cm-pie button{width:44px;flex:none;border-radius:12px;background:var(--hoja);color:var(--papel);font-size:19px}
+.cm-pie2{text-align:center;font-size:12.5px;color:var(--gris);padding:2px 8px 10px}
+.cm-esconder{font-size:12.5px;color:var(--gris);text-decoration:underline;padding:0 2px}
+@keyframes cmEntra{from{opacity:0;transform:translateY(8px) scale(.97)}}
+@keyframes cmSalta{30%{transform:translateY(-8px)}60%{transform:translateY(0)}80%{transform:translateY(-3px)}}
+@keyframes cmDuda{25%{transform:rotate(-14deg)}50%{transform:rotate(8deg)}75%{transform:rotate(-6deg)}}
+@media (min-width:1024px){#cm,body.cm-vender #cm{right:24px;bottom:24px}}
+@media (prefers-reduced-motion:reduce){.cm-globo,.cm-tip,.cm-boton,.cm-boton img{animation:none!important;transition:none}}
 </style>
 </head>
 <body>
@@ -234,9 +282,10 @@ nav.tabs .menos{display:none}
   </div>
 </nav>
 <div id="capa"></div>
+<div id="cm"></div>
 <script>
 const ENVIVO = typeof google !== 'undefined' && google.script && google.script.run;
-const VERSION = '2026.12.03d';
+const VERSION = '2026.12.06a';
 const GUIA_URL = 'https://docs.google.com/document/d/152mhs0PQLR-8Q6UzKP-7ugZpGCis1MEtNQQRyEb5wR0/view';
 let PREF = { tema: 'auto', ocultarAlAbrir: true, pinVolver: 0, medio: 'Transferencia' };
 try { Object.assign(PREF, JSON.parse(localStorage.getItem('yerba_pref') || '{}')); } catch (e) {}
@@ -335,7 +384,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) marca
 window.addEventListener('pagehide', marcarSalida);
 let PIN = '';
 try { PIN = localStorage.getItem('yerba_pin') || ''; } catch (e) {}
-const CFG = window.YERBA_CFG || null;
+const CFG = window.APP_CFG || null;
 const MODO = ENVIVO ? 'gas' : (CFG && CFG.api ? 'api' : 'mock');
 let TOKEN = '';
 let SESION = '';
@@ -614,6 +663,7 @@ function pintar(){
   if (desde) volarMarca(aInicio ? $('#app .marca.grande') : $('#navMarca'), desde);
   vistaPintada = vista;
   enlazar();
+  cmPintar();
 }
 function resumenMes(mes){
   const vs = D.ventas.filter(v => mesDe(v.fecha) === mes);
@@ -666,7 +716,7 @@ function hojaLlego(l){
   const pe = pendDe(l.id);
   if (!pe.length) return toast('A este lote no le falta nada');
   hoja(`<h2>Llegó otra parte del lote ${esc(l.id)}</h2><div class="stack">
-    <div class="k">Poné cuántos llegaron de cada una. Lo que quede sin llegar sigue pendiente.</div>
+    <div class="k">Poné cuántos llegaron de cada yerba. Lo que quede sin llegar sigue pendiente.</div>
     ${pe.map((x, i) => `<label class="campo"><span>${esc(x.producto)}: faltan ${cant(x.paquetes)}</span><input data-pi="${i}" inputmode="decimal" value="${cant(x.paquetes)}"></label>`).join('')}
     <button class="btn" id="llOk">Guardar lo que llegó</button><button class="btn sec" onclick="pedirCerrarHoja()">Cancelar</button></div>`, () => {
     $('#llOk').onclick = async () => {
@@ -1332,6 +1382,7 @@ function vConfig(){
     ${fila('Datos', SIN_RED ? 'Sin conexión · de ' + horaTxt(DATOS_DE) : 'Al día con la planilla', '<button class="chip" data-a="recargar"><i class="ti ti-refresh"></i> Actualizar</button>')}
     ${fila('Ventas sin subir', n ? n + (n === 1 ? ' venta guardada en el celular' : ' ventas guardadas en el celular') : 'Ninguna', n && !SIN_RED ? '<button class="chip" data-a="subir">Subir ahora</button>' : '')}
     ${GUIA_URL ? fila('Guía rápida', 'Cómo usar la app y la planilla', '<button class="chip" data-a="guia"><i class="ti ti-external-link"></i> Abrir</button>') : ''}
+    ${fila('Cashimiro', CM_ESC ? 'Escondido en el costado' : 'El zorrito que te ayuda con la app', `${CM_POS.y != null || CM_POS.lado === 'izq' ? '<button class="chip" data-cm="lugar">Volver a su lugar</button> ' : ''}<button class="chip" data-cm="${CM_ESC ? 'mostrar' : 'esconder'}">${CM_ESC ? 'Mostrar' : 'Esconder'}</button>`)}
     ${fila('Versión', VERSION)}
   </div>
   <button class="btn sec" data-a="salir" style="color:var(--brasa);margin-top:16px"><i class="ti ti-logout"></i> Cerrar sesión en este celular</button>`;
@@ -1629,7 +1680,7 @@ function hojaLote(pre, ed){
     const con = items.map((it, i) => [it, i]).filter(x => cantIn(x[0].paquetes) > 0);
     $('#lLlego').innerHTML = `<div class="card" style="padding:10px 12px"><div style="font-weight:600;margin-bottom:6px">¿Llegó todo lo que pediste?</div>
       <div class="chips"><button class="chip ${parcial ? '' : 'on'}" data-pa="no">Sí, llegó todo</button><button class="chip ${parcial ? 'on' : ''}" data-pa="si">Llegó una parte</button></div>
-      ${parcial ? `<div class="k" style="margin:8px 0 4px">Arriba van los paquetes que pediste. Acá, cuántos llegaron de cada uno: lo que falta queda pendiente en el lote.</div>
+      ${parcial ? `<div class="k" style="margin:8px 0 4px">Arriba van los paquetes que pediste. Acá, cuántos llegaron de cada yerba: lo que falta queda pendiente en el lote.</div>
       ${con.map(([it, i]) => `<label class="campo" style="margin-top:6px"><span>${esc(nombreIt(it))}: llegaron (de ${cant(cantIn(it.paquetes))})</span><input data-ll="${i}" inputmode="decimal" value="${esc(it.llegaron != null ? it.llegaron : it.paquetes)}"></label>`).join('')}` : ''}</div>
       ${favor > 0 ? `<div class="card" style="padding:10px 12px;margin-top:8px"><div style="font-weight:600;margin-bottom:6px">Tenés ${pesos(favor)} a favor con el proveedor. ¿Lo usaste en este pedido?</div>
       <div class="chips"><button class="chip ${usarFavor ? 'on' : ''}" data-uf="si">Sí, lo usé</button><button class="chip ${usarFavor ? '' : 'on'}" data-uf="no">No</button></div>
@@ -2486,6 +2537,288 @@ async function guardarSinRed(venta){
   V = nuevaVenta(); await recargar(); window.scrollTo(0, 0);
   toast('Sin señal: la venta quedó guardada en el celular y se sube sola cuando vuelva internet.');
 }
+const CM_IMG = 'data:image/webp;base64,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', CM_SOPORTE = '';
+const CM_NOM = { inicio: 'Inicio', vender: 'Vender', ventas: 'Ventas', clientes: 'Clientes', mas: 'Más', config: 'Configuración', 'mas:proximo': 'Próximo lote', 'mas:lotes': 'Lotes',
+  'mas:precios': 'Precios y stock', 'mas:gastos': 'Gastos', 'mas:caja': 'Caja y retiros', 'mas:balance': 'Balance', 'mas:deben': 'Te deben', 'mas:contador': 'Para el contador', 'mas:avisos': 'Avisos cerrados' };
+const CM_AYUDA = [
+  { en: ['inicio', 'mas:caja'], p: '¿Qué es «En caja»?', r: 'Es la plata del negocio: lo cobrado más lo que pusiste, menos los lotes pagados, los gastos y lo que sacaste. El detalle está en Más → <b>Caja y retiros</b>.', ir: 'mas:caja', k: 'caja plata efectivo' },
+  { en: ['inicio', 'mas:balance'], p: '¿Cuánto gané este mes?', r: 'La tarjeta del Inicio muestra el mes y el lote abierto: deslizala para pasar de uno al otro. La <b>ganancia real</b> ya tiene los gastos restados. Más detalle en Más → <b>Balance y ganancias</b>.', ir: 'mas:balance', k: 'ganancia gane ganado mes cuanto' },
+  { en: ['inicio', 'mas:avisos'], p: '¿Puedo borrar un aviso del Inicio?', r: 'Solo los de diferencias (caja que no cuadra o lote con diferencia): tocá el <b>tachito</b> → <b>Sí, cerrarlo</b>. Queda guardado en Más → Avisos cerrados. Los demás se van solos cuando se resuelven. Cerrar un aviso no arregla la diferencia: solo la deja anotada.', k: 'aviso cerrar tachito borrar sacar' },
+  { en: ['inicio'], p: '¿Cómo oculto la plata?', r: 'Con el ojito <b>Ocultar / Ver</b> del Inicio. En Configuración elegís si la app abre siempre con la plata oculta.', k: 'ocultar ojito montos esconder tapar delante vean' },
+  { en: ['inicio', 'mas:caja'], p: 'La caja dice que no cuadra', r: 'Falta anotar algo. Revisá en este orden: que las ventas estén con su fecha y sin anular por error, que no haya ventas repetidas, los gastos, lo que pusiste o sacaste, y los avisos de lotes.', ir: 'mas:caja', k: 'cuadra diferencia control descuadre' },
+  { en: ['inicio', 'mas:avisos'], p: 'Cerré un aviso y volvió a aparecer', r: 'Pasa cuando la diferencia cambia de monto. Si ya lo revisaste, lo podés volver a cerrar.', k: 'aviso volvio aparecio' },
+  { en: ['vender'], p: '¿Cómo cargo una venta?', r: '<b>Vender</b> → cliente → yerba (y otra si lleva más) → cantidad → forma de pago → ¿ya te pagó? → <b>Guardar</b>. Después de guardar aparece <b>Deshacer</b> unos segundos.', ir: 'vender', k: 'vender cargar registrar venta anotar' },
+  { en: ['vender', 'ventas'], p: '¿Qué diferencia hay entre «Me debe» y «La reservó»?', r: '<b>Me debe:</b> se lo llevó y no pagó (cuenta como venta y suma en Te deben). <b>La reservó:</b> lo apartó y no se lo llevó (todavía no cuenta como venta).', k: 'fiado debe reserva reservar apartar' },
+  { en: ['vender'], p: '¿Puedo vender sin señal?', r: 'Sí. La venta queda guardada en el celular y se sube sola cuando vuelve internet. No hay que cargarla de nuevo.', k: 'senal internet conexion offline datos' },
+  { en: ['vender'], p: 'Lleva más de una yerba en la misma compra', r: 'Antes de guardar, agregá otra yerba a la misma venta. Se guarda todo junto.', k: 'varios misma venta agregar otro juntos' },
+  { en: ['vender'], p: '¿Cómo cargo un sorteo o un regalo?', r: 'Vender → el cliente o ganador → yerba → forma de pago <b>Sorteo / regalo</b>. Sale gratis: se descuenta del stock y del fondo para promociones.', k: 'sorteo regalo gratis promo' },
+  { en: ['vender'], p: 'Me llevo algo para mí', r: 'Vender → <b>Es para mí (a costo)</b>. Se carga a lo que te costó y no ensucia la ganancia.', k: 'para mi consumo propio costo llevo' },
+  { en: ['vender'], p: '¿Cómo hago un descuento?', r: 'Al vender usá el precio especial o el botón con el % de Frecuente o VIP. El descuento sugerido cuida que no bajes de la ganancia mínima.', k: 'descuento especial rebaja precio vip frecuente oferta' },
+  { en: ['vender'], p: '¿Puedo vender la mitad?', r: 'Sí: al poner la cantidad tocá el botón <b>Medio paquete</b>.', k: 'medio media mitad fraccion' },
+  { en: ['ventas', 'inicio'], p: '¿Dónde veo el historial de ventas?', r: 'En <b>Ventas</b> (abajo, en la barra): están todas, de la más nueva a la más vieja. Arriba tenés filtros: <b>Todas</b>, <b>A cobrar</b>, <b>Reservadas</b> y <b>Anuladas</b>. Tocando una ves el detalle.', ir: 'ventas', k: 'historial ver lista todas mis ventas anteriores viejas vendi registro' },
+  { en: ['mas:lotes'], p: '¿Dónde veo las compras que le hice al proveedor?', r: 'En Más → <b>Lotes</b>: cada compra es un lote, con la fecha y hora, lo que pagaste, lo que vendiste de él y la ganancia.', ir: 'mas:lotes', k: 'historial compras compre anteriores proveedor pedidos viejos registro' },
+  { en: ['ventas'], p: 'Cargué mal una venta', r: 'Ventas → tocá la venta → <b>Editar venta</b> → corregí → <b>Guardar cambios</b>.', ir: 'ventas', k: 'error mal corregir editar equivoque' },
+  { en: ['ventas'], p: '¿Puedo borrar una venta?', r: 'No se borra: se <b>anula</b> (Ventas → la venta → Anular). Deja de contar en todo y se puede volver a contar. Solo una venta que todavía no se subió se puede borrar.', k: 'borrar eliminar anular' },
+  { en: ['ventas', 'mas:deben'], p: '¿Cómo marco que me pagó?', r: 'Ventas → <b>A cobrar</b> → la venta → <b>Marcar como cobrada</b>.', ir: 'ventas', k: 'pago pagó cobrada cobrar marcar' },
+  { en: ['ventas'], p: '¿Cómo entrego una reserva?', r: 'Ventas → <b>Reservadas</b> → la venta → «Se la entregué y me pagó» o «Se la entregué, me debe». Pasa a ser venta con la fecha de ese día.', k: 'entregar reserva reservada' },
+  { en: ['ventas'], p: 'Una venta aparece dos veces', r: 'Se cargó dos veces: anulá una de las dos.', k: 'duplicada repetida dos veces doble' },
+  { en: ['inicio', 'mas:deben'], p: '¿Dónde veo quién me debe?', r: 'Tocando <b>Te deben</b> en el Inicio. Los que más deben aparecen primero.', ir: 'mas:deben', k: 'deben deuda fiado quien' },
+  { en: ['mas:deben', 'clientes'], p: '¿Cómo le recuerdo a alguien que me debe?', r: 'Te deben → <b>Recordarle por WhatsApp</b>: abre WhatsApp con un mensaje amable ya escrito, con el detalle y el total. Revisalo antes de mandarlo.', ir: 'mas:deben', k: 'recordar cobrar whatsapp mensaje deuda' },
+  { en: ['clientes'], p: '¿A quién le escribo hoy?', r: 'Clientes → filtro <b>Escribir hoy</b> → WhatsApp con el mensaje armado. La app calcula cuándo se le termina a cada cliente lo que compró.', ir: 'clientes', k: 'escribir hoy cliente mensaje recompra volver' },
+  { en: ['clientes'], p: 'Un cliente no tiene el WhatsApp cargado', r: 'Igual le podés escribir: se abre WhatsApp para elegir el contacto. Para cargar el número, entrá a su ficha (en Android, «Elegir de mis contactos»).', k: 'numero telefono whatsapp contacto' },
+  { en: ['clientes'], p: 'Un cliente compró varias veces y no sube de nivel', r: 'Casi siempre está cargado con dos nombres distintos y las compras se reparten. Corregí el cliente en esas ventas con <b>Editar venta</b>.', k: 'nivel vip frecuente sube' },
+  { en: ['clientes'], p: '¿Cómo importo mis clientes de un Excel?', r: 'Clientes → <b>Importar</b> → elegí el archivo o pegá las celdas (con la fila de títulos arriba). Antes de guardar te muestra cuáles son nuevos; no se repiten.', k: 'importar excel lista planilla' },
+  { en: ['mas:proximo', 'mas'], p: '¿Qué compro en el próximo pedido?', r: 'Más → <b>Armar el próximo lote</b>: poné cuánto querés invertir y la app reparte según lo que más se vende, sin pasarse de la plata. Te muestra el total, lo que sobra y la ganancia estimada.', ir: 'mas:proximo', k: 'comprar pedido proximo lote sugerencia invertir reponer' },
+  { en: ['mas:proximo'], p: 'Pagué un pedido que todavía no llegó', r: 'Armar el próximo lote → <b>Hice el pedido</b> (cuánto pagaste, la fecha y cómo). Queda en <b>Pendiente de entrega</b>; cuando llega, tocá <b>Ya llegó</b>.', ir: 'mas:proximo', k: 'pedido pagado llego pendiente entrega hice' },
+  { en: ['mas:proximo', 'mas:caja'], p: 'Pagué el pedido con mi plata', r: 'Al tocar Hice el pedido elegí «Con mi plata» (o «Una parte cada uno»). Al cargarlo se anota solo como aporte. Cuando te devuelvas esa plata, anotala como <b>Saqué plata</b>.', k: 'mi plata bolsillo aporte pague propia' },
+  { en: ['mas:proximo'], p: '¿Cómo agrego o saco un socio?', r: 'Armar el próximo lote → <b>Editar socios</b> → <b>Agregar socio</b> o el tachito. Se guarda una vez y queda igual en todos tus dispositivos.', ir: 'mas:proximo', k: 'socio socios compartir minimo' },
+  { en: ['mas:lotes', 'mas'], p: '¿Cómo cargo un lote nuevo?', r: 'Más → Lotes → <b>Nuevo</b>: día y hora en que llegó, proveedor, lo que pagaste y qué trajo. Las yerbas nuevas quedan en el catálogo.', ir: 'mas:lotes', k: 'cargar lote nuevo compra mercaderia llego proveedor' },
+  { en: ['mas:lotes'], p: 'Me llegó solo una parte del pedido', r: 'Al cargar el lote, en «¿Llegó todo lo que pediste?» elegí <b>Llegó una parte</b> y poné cuánto llegó de cada yerba. Lo que falta queda pendiente en el lote.', ir: 'mas:lotes', k: 'parte incompleto falta llego mitad' },
+  { en: ['mas:lotes', 'inicio'], p: 'Llegó el resto del pedido', r: 'En la tarjeta del lote (o tocando el aviso del Inicio) → <b>Llegó otra parte</b> → cuánto llegó. No hace falta cargar otro lote.', ir: 'mas:lotes', k: 'resto otra parte llego faltaba' },
+  { en: ['mas:lotes'], p: 'El proveedor no me va a mandar lo que falta', r: 'Tarjeta del lote → <b>No va a llegar</b> → elegí si te devolvieron la plata, si queda a favor para el próximo pedido o si no te devuelven nada.', ir: 'mas:lotes', k: 'llega proveedor devolvio favor manda' },
+  { en: ['mas:lotes'], p: 'Cargué mal un lote', r: 'Más → Lotes → <b>lápiz</b> → corregí → <b>Guardar cambios</b>. Las ventas, el stock y la ganancia se recalculan solos.', ir: 'mas:lotes', k: 'error mal corregir editar' },
+  { en: ['mas:lotes'], p: '¿Puedo borrar un lote?', r: 'Solo el último y si todavía no se vendió nada de él. Si ya tiene ventas, corregilo con el lápiz.', k: 'borrar eliminar' },
+  { en: ['mas:lotes'], p: 'Las ventas quedaron en el lote equivocado', r: 'Es por la <b>hora de llegada</b>: las ventas de antes de esa hora quedan en el lote anterior. Editá el lote y poné la hora real en que llegó.', k: 'equivocado hora anterior mismo dia' },
+  { en: ['mas:lotes', 'inicio'], p: 'Un lote dice «a favor» o «en contra»', r: 'Lo que pagaste no coincide con lo que vale lo que llegó. Si fue un error de carga, corregilo con el lápiz. Si faltan cosas, usá <b>Llegó una parte</b>. Si ya lo revisaste y queda así, cerrá el aviso con una nota.', k: 'favor contra diferencia' },
+  { en: ['mas:precios', 'mas'], p: '¿Cómo cambio un precio?', r: 'Más → Precios y stock → tocá el precio → precio nuevo → <b>Guardar</b>. Te muestra un precio sugerido. Las ventas viejas no cambian.', ir: 'mas:precios', k: 'precio cambiar subir aumentar' },
+  { en: ['mas:precios'], p: 'Quiero dejar de vender una yerba', r: 'Más → Precios y stock → <b>tachito</b> (tiene que tener stock en 0). Después aparece <b>Deshacer</b>. Si la volvés a comprar, reaparece sola.', ir: 'mas:precios', k: 'eliminar borrar dejar sacar' },
+  { en: ['mas:precios', 'mas:lotes'], p: '¿Cómo agrego una yerba nueva?', r: 'Se agrega sola al cargarla en un lote. Para cargar una lista entera: Más → Precios y stock → <b>Importar</b>.', k: 'agregar nuevo alta catalogo' },
+  { en: ['mas:precios'], p: 'Ya tengo mis yerbas en un Excel', r: 'Más → Precios y stock → <b>Importar</b>. Te muestra qué va a agregar antes de guardar. El stock no se importa: sale de los lotes.', ir: 'mas:precios', k: 'importar excel planilla lista' },
+  { en: ['mas:precios', 'inicio'], p: 'Me aparece stock negativo', r: 'Se vendió más de lo cargado en lotes. Revisá si hay ventas repetidas o cargá el lote que falta.', k: 'stock negativo menos' },
+  { en: ['mas:gastos', 'mas'], p: '¿Cómo anoto un gasto?', r: 'Más → Gastos → <b>Anotar</b>: concepto, monto, fecha y detalle. Se resta solo de la ganancia real.', ir: 'mas:gastos', k: 'gasto anotar envio nafta bolsas publicidad' },
+  { en: ['mas:caja'], p: '¿Cómo anoto que puse o saqué plata?', r: 'Más → Caja y retiros → <b>Puse plata</b> o <b>Saqué plata</b>. Si no ponés ni sacás plata, no hay que anotar nada.', ir: 'mas:caja', k: 'retiro sacar poner aporte retirar' },
+  { en: ['mas:caja', 'inicio'], p: '¿«Podrías retirar» es lo que gané?', r: 'No. Es lo que podés sacar sin quedarte sin plata para el próximo pedido. Lo que ganaste está en Balance.', k: 'retirar podrias ganancia' },
+  { en: ['mas:caja'], p: '¿Me alcanza para el próximo pedido?', r: 'Más → Caja y retiros → <b>Para el próximo lote</b>: con lo que ya cobraste, si cobrás lo que te deben, y lo que cuesta.', ir: 'mas:caja', k: 'alcanza proximo pedido' },
+  { en: ['mas:caja'], p: 'El fondo para promociones está en $0', r: 'Es a propósito: el fondo nunca usa la plata que hace falta para el próximo pedido.', k: 'fondo promociones cero' },
+  { en: ['mas:balance'], p: '¿Qué yerba me deja más?', r: 'Más → <b>Balance y ganancias</b>: por mes o por lote, con lo que deja cada yerba.', ir: 'mas:balance', k: 'deja rinde mejor conviene' },
+  { en: ['mas:balance'], p: '¿Cómo se calcula el costo de cada venta?', r: 'Lo primero que entra es lo primero que sale: se termina primero lo del lote más viejo, con su costo. Si un pedido salió más caro, cada venta lleva su costo correcto.', k: 'costo fifo calcula' },
+  { en: ['mas:contador', 'mas'], p: 'Mi contador me pide los números', r: 'Más → <b>Para el contador</b> → elegí el mes o el lote → <b>Mandar el Excel</b>. No lleva teléfonos de clientes ni datos de acceso.', ir: 'mas:contador', k: 'contador excel impuestos numeros' },
+  { en: ['config'], p: '¿Cómo cambio mi PIN?', r: 'Configuración → Privacidad → <b>Cambiar mi PIN</b>: el actual, el nuevo y repetirlo.', ir: 'config', k: 'pin cambiar clave' },
+  { en: ['config'], p: 'Me olvidé el PIN', r: 'Si nunca pusiste uno propio, vale el <b>PIN del negocio</b> (lo sabe quien administra). Si pusiste uno propio, quien administra entra a Configuración → Personas y accesos → <b>⋯</b> de tu nombre → <b>Borrar su PIN propio</b>.', k: 'olvide pin clave contrasena' },
+  { en: ['config'], p: 'La app me pide la cuenta de Google cada vez', r: 'La sesión dura 30 días. Abrila desde el ícono instalado, no en modo incógnito, y no borres los datos del navegador.', k: 'google sesion pide cuenta' },
+  { en: ['config'], p: 'La app se ve vieja o no aparece lo nuevo', r: 'Cerrala del todo y volvé a abrirla. Para traer los datos al día: Configuración → <b>Actualizar</b>.', ir: 'config', k: 'vieja actualizar nuevo datos' },
+  { en: ['config'], p: 'Sumar a un socio o ayudante a la app', r: 'Quien administra: Configuración → Personas y accesos → <b>Dar acceso a alguien</b>. Cada uno entra con su cuenta de Google y su PIN.', ir: 'config', k: 'acceso ayudante permiso persona entrar' },
+  { en: ['todas'], p: 'Cambié de celular', r: 'Antes, en el viejo, fijate que <b>Ventas sin subir</b> diga «Ninguna». Instalá la app en el nuevo y entrá con Google y PIN.', k: 'celular nuevo cambiar telefono' },
+  { en: ['todas'], p: '¿Cómo instalo la app?', r: 'Android: abrí el link en Chrome → tres puntitos → <b>Agregar a la pantalla principal</b>. iPhone: Safari → Compartir → <b>Agregar a inicio</b>.', k: 'instalar icono pantalla' },
+  { en: ['todas'], p: '¿La puedo usar en la compu?', r: 'Sí, con el mismo link en el navegador.', k: 'compu computadora pc notebook' },
+  { en: ['todas'], p: 'Me dice «No se pudo guardar»', r: 'Revisá la conexión y probá de nuevo. Si es una venta sin señal, se guarda sola en el celular. Si sigue fallando con internet, esperá un minuto.', k: 'error guardar pudo falla' },
+  { en: ['inicio'], p: '¿Qué es «Lo que sacaste para vos»?', r: 'Es la plata que retiraste del negocio para vos. Te avisa si todavía alcanza para el próximo pedido o si sacaste más de lo que ganó el negocio.', k: 'sacaste retire retiros mio personal sueldo' },
+  { en: ['inicio', 'mas:balance'], p: '¿Por qué la ganancia del mes y la del lote son distintas?', r: 'Un mes puede mezclar ventas de dos lotes y un lote puede tener ventas en dos meses. La ganancia total es la misma: solo cambia cómo se agrupa.', k: 'distinta diferente mes lote no coincide' },
+  { en: ['inicio', 'mas:lotes'], p: '¿Qué quiere decir «a favor» y «en contra»?', r: '<b>A favor:</b> sobra plata o pagaste de menos. <b>En contra:</b> falta plata o pagaste de más.', k: 'favor contra significa quiere decir' },
+  { en: ['inicio', 'mas:caja'], p: '¿Dónde está mi plata?', r: 'En el Inicio, <b>Dónde está la plata</b> muestra cuánto hay en caja, cuánto en stock sin vender y cuánto te deben (y lo pagado que falta que llegue, si hay).', ir: 'mas:caja', k: 'donde esta plata repartida dinero' },
+  { en: ['inicio', 'mas:precios'], p: '¿Me avisa cuando tengo que reponer?', r: 'Sí: en el stock del Inicio aparece «reponer» en los que se están por terminar. Para armar el pedido: Más → Armar el próximo lote.', ir: 'mas:proximo', k: 'reponer avisa terminar falta stock bajo' },
+  { en: ['vender'], p: '¿Cómo agrego un cliente nuevo?', r: 'Escribí su nombre en <b>Cliente</b> al vender: si es nuevo, se agrega solo.', ir: 'vender', k: 'cliente nuevo agregar alta crear' },
+  { en: ['vender'], p: '¿Puedo cargar una venta de otro día?', r: 'Sí: al vender elegí <b>Ayer</b> u <b>Otra fecha</b> en vez de Hoy.', ir: 'vender', k: 'otro dia ayer fecha anterior olvide cargar' },
+  { en: ['vender'], p: '¿Cómo anoto si me pagó en efectivo o con Mercado Pago?', r: 'Al vender elegí la forma de pago: transferencia, efectivo, Mercado Pago… La app no cobra: solo anota cómo te pagaron. La que viene marcada se cambia en Configuración.', k: 'mercado pago efectivo transferencia forma pago cobrar' },
+  { en: ['vender'], p: 'Me equivoqué recién al guardar una venta', r: 'Tocá <b>Deshacer</b>, que aparece abajo unos segundos después de guardar. Si ya se fue: Ventas → la venta → <b>Editar venta</b>.', k: 'deshacer equivoque recien guardar error' },
+  { en: ['vender', 'ventas'], p: 'Vendí sin señal y no se subió', r: 'Se sube sola cuando vuelve internet. Mientras tanto aparece «ventas sin subir» con el botón <b>Subir ahora</b>. No la cargues de nuevo.', k: 'subir sin subir pendiente senal internet' },
+  { en: ['vender'], p: 'No me aparece una yerba para vender', r: 'Primero aparecen los que tienen stock; si tenés muchos, usá el buscador o los botones de categoría. Si no está, cargalo en un lote (Más → Lotes → Nuevo).', ir: 'mas:lotes', k: 'aparece encuentro falta lista vender' },
+  { en: ['ventas'], p: 'Un cliente me devolvió lo que compró', r: 'Si te devolvió todo, anulá la venta: Ventas → la venta → <b>Anular</b>. Deja de contar en todo y, si hace falta, se puede volver a contar.', k: 'devolvio devolucion cambio cancelar' },
+  { en: ['ventas'], p: '¿Puedo volver a contar una venta anulada?', r: 'Sí: Ventas → <b>Anuladas</b> → la venta → <b>Volver a contarla</b>.', ir: 'ventas', k: 'anulada volver recuperar contar' },
+  { en: ['clientes'], p: '¿Qué significan Nuevo, Frecuente y VIP?', r: 'Son niveles por cantidad de compras: por defecto Frecuente desde 3 y VIP desde 5, cada uno con su descuento. Los números se cambian en la planilla.', k: 'nivel nuevo frecuente vip significa' },
+  { en: ['clientes'], p: '¿Cómo cargo el número de un cliente?', r: 'Entrá a su ficha y cargá el WhatsApp. En Android con Chrome podés usar «Elegir de mis contactos» (en iPhone todavía no está).', ir: 'clientes', k: 'numero telefono cargar agenda contactos celular' },
+  { en: ['clientes'], p: '¿Cómo sabe la app cuándo escribirle a un cliente?', r: 'Calcula cuándo se le termina lo que compró, según cuánto llevó. Si esa fecha ya pasó, aparece en <b>Escribir hoy</b>.', k: 'sabe calcula cuando escribir avisa' },
+  { en: ['mas:proximo'], p: '¿Cómo cambio o borro el pedido pendiente?', r: 'Armar el próximo lote → Pendiente de entrega → <b>Cambiarlo</b> o <b>Borrarlo</b>.', ir: 'mas:proximo', k: 'cambiar borrar pedido pendiente modificar' },
+  { en: ['mas:proximo'], p: '¿Qué pongo en «Quiero sí o sí»?', r: 'La cantidad que querés comprar sí o sí de ese yerba. Vacío: lo sugiere la app. 0: no comprar.', k: 'quiero si o si cantidad' },
+  { en: ['mas:proximo'], p: '¿Por qué la app me sugiere comprar eso?', r: 'Reparte según lo que más se vende, sin pasarse de la plata que pusiste. Lo podés cambiar con «Quiero sí o sí».', k: 'sugiere sugerencia porque reparte recomienda' },
+  { en: ['mas:proximo'], p: 'No encuentro el pedido que había armado', r: 'El armado y el pedido pendiente quedan guardados en el celular donde los hiciste. En otro celular hay que volver a armarlo.', k: 'pedido armado perdio desaparecio encuentro' },
+  { en: ['mas:lotes'], p: '¿Por qué me pide la hora de llegada?', r: 'Para saber a qué lote va cada venta: va al último lote que llegó antes de la venta. Poné la hora real.', k: 'hora llegada porque pide' },
+  { en: ['mas:lotes'], p: 'Cada yerba me costó distinto en el pedido', r: 'Al cargar el lote, poné el costo de cada yerba además de lo que pagaste en total.', ir: 'mas:lotes', k: 'costo distinto cada precio compra' },
+  { en: ['mas:lotes'], p: '¿Qué pasa con lo que sobró del lote anterior?', r: 'Pasa solo al lote nuevo, con su costo original.', k: 'sobro sobrante anterior queda resto' },
+  { en: ['mas:lotes'], p: 'Tengo plata a favor con el proveedor', r: 'Cuando cargues el próximo lote, la app te pregunta si la usaste en ese pedido. Si decís que sí, el lote queda con lo que pagaste más ese saldo.', k: 'favor saldo proveedor usar credito' },
+  { en: ['mas:lotes', 'mas:precios'], p: '¿Cómo cargo la mercadería que ya tenía antes de usar la app?', r: 'Cargá un lote con esos yerbas y lo que te costaron (Más → Lotes → Nuevo).', ir: 'mas:lotes', k: 'inicial antes tenia empezar arrancar mercaderia existente' },
+  { en: ['mas:precios'], p: '¿Qué es el precio sugerido?', r: 'Es el precio para llegar a la ganancia que querés, según el costo. Lo ves al tocar el precio en Precios y stock.', k: 'sugerido precio margen' },
+  { en: ['mas:precios'], p: '¿Cómo pongo categorías?', r: 'Más → Precios y stock → dejá apretado el yerba → <b>Ponerle categoría</b>.', ir: 'mas:precios', k: 'categoria categorias agrupar filtrar' },
+  { en: ['mas:precios', 'inicio'], p: '¿Dónde veo cuánto stock me queda?', r: 'En el Inicio, en Stock, o en Más → <b>Precios y stock</b>.', ir: 'mas:precios', k: 'stock queda cuanto tengo inventario' },
+  { en: ['mas:gastos'], p: '¿Qué cuenta como gasto?', r: 'Envíos, packaging, publicidad, comisiones, regalos y promociones u otros. La compra de mercadería no: eso va en Lotes.', k: 'cuenta gasto tipos mercaderia' },
+  { en: ['mas:gastos'], p: 'Anoté mal un gasto', r: 'Más → Gastos → <b>lápiz</b> para corregir o <b>tachito</b> para borrar (con Deshacer).', ir: 'mas:gastos', k: 'gasto mal corregir borrar error' },
+  { en: ['mas:caja'], p: '¿Qué es el fondo para promociones?', r: 'Una parte de la ganancia (por defecto el 15%) que se aparta sola para sorteos, regalos y publicidad, sin tocar la plata para reponer.', k: 'fondo promociones' },
+  { en: ['mas:balance'], p: '¿Cómo veo la ganancia de un lote?', r: 'Más → Balance y ganancias → <b>Por lote</b>. También en la tarjeta del Inicio, deslizándola.', ir: 'mas:balance', k: 'ganancia lote ver' },
+  { en: ['mas:balance'], p: '¿Qué es la ganancia real?', r: 'Lo que ganaste con lo vendido menos los gastos.', k: 'ganancia real significa' },
+  { en: ['mas:contador'], p: '¿Qué tiene el Excel para el contador?', r: 'Cuatro hojas: Resumen, Ventas, Compras y Gastos. Las reservadas y las anuladas no van; el consumo propio y los regalos van marcados.', k: 'excel hojas contiene trae' },
+  { en: ['mas:contador', 'todas'], p: '¿Qué impuestos tengo que pagar?', r: 'Eso no te lo puedo responder: consultalo con tu contador. En Más → Para el contador tenés el Excel con los números que necesita.', ir: 'mas:contador', k: 'impuestos monotributo afip arca pagar iva' },
+  { en: ['mas:avisos'], p: '¿Dónde veo los avisos que cerré?', r: 'Más → <b>Avisos cerrados</b>: con la fecha, el texto y la nota.', ir: 'mas:avisos', k: 'avisos cerrados ver' },
+  { en: ['config'], p: 'Me bloqueó por poner mal el PIN', r: 'Con 8 PIN incorrectos seguidos se bloquea 15 minutos. Esperá y probá con tu PIN propio o con el del negocio.', k: 'bloqueo bloqueada pin incorrecto intentos' },
+  { en: ['config'], p: '¿Cómo cierro la sesión en este celular?', r: 'Configuración → <b>Cerrar sesión en este celular</b>. La próxima vez te pide Google y PIN.', ir: 'config', k: 'cerrar sesion salir' },
+  { en: ['config'], p: '¿Cómo pongo el modo oscuro?', r: 'Configuración → Apariencia: Claro, Oscuro o Como el celular.', ir: 'config', k: 'oscuro claro tema color noche' },
+  { en: ['config'], p: '¿Puede pedirme el PIN cada vez que vuelvo a la app?', r: 'Sí: Configuración → Privacidad → <b>Pedir el PIN al volver a la app</b> (nunca, a los 5 o a los 30 minutos).', ir: 'config', k: 'pin volver bloquear prestar celular' },
+  { en: ['config'], p: '¿Cómo cambio la forma de pago que viene marcada?', r: 'Configuración → Ventas → <b>Forma de pago que viene marcada</b>.', ir: 'config', k: 'forma pago predeterminada marcada defecto' },
+  { en: ['config'], p: '¿Cómo le saco el acceso a alguien?', r: 'Quien administra: Configuración → Personas y accesos → <b>⋯</b> de esa persona → quitarle el acceso.', ir: 'config', k: 'quitar sacar acceso persona' },
+  { en: ['config'], p: '¿Cómo cambio el PIN del negocio?', r: 'Quien administra: Configuración → Personas y accesos → <b>Cambiar el PIN del negocio</b>.', ir: 'config', k: 'pin negocio cambiar' },
+  { en: ['todas'], p: '¿Dónde se guardan mis datos? ¿Están seguros?', r: 'En una planilla de Google en tu propia cuenta. Si un día dejás la app, la planilla queda con toda tu información. Los PIN se guardan cifrados: nadie los puede leer.', k: 'datos seguros guardan planilla google privacidad seguridad' },
+  { en: ['todas'], p: '¿Puedo escribir directo en la planilla?', r: 'Conviene que no: lo de todos los días se hace en la app. La planilla sirve para consultar y como respaldo.', k: 'planilla escribir mano google sheets' },
+  { en: ['todas'], p: 'Google dice que la app «no está verificada»', r: 'Es normal la primera vez: tocá <b>Continuar</b>.', k: 'verificada google aviso advertencia' },
+  { en: ['todas'], p: '¿Funciona en iPhone?', r: 'Sí: abrí el link en Safari → Compartir → <b>Agregar a inicio</b>. Lo único que no anda en iPhone es «Elegir de mis contactos».', k: 'iphone apple ios' },
+  { en: ['todas'], p: '¿Puedo prestar mercadería desde la app?', r: 'Desde la app todavía no está.', k: 'prestar prestamo mercaderia consignacion' },
+  { en: ['todas'], p: '¿Puedo apagar partes de la app que no uso?', r: 'Todavía no está: por ahora todas las pantallas vienen prendidas.', k: 'apagar ocultar desactivar sacar pantallas' },
+  { en: ['todas'], p: '¿Hace factura, cobro con QR o lector de códigos?', r: 'Todavía no está. Por ahora la app no hace factura electrónica, cobro con QR, lector de códigos, combos, comprobante en PDF ni catálogo online.', k: 'factura afip qr codigo barras comprobante pdf combos catalogo tienda online web' }
+];
+let CM = { abierto: false, en: null, resp: null, q: '', res: null, todas: false, tip: '', tipEn: null, tipT: 0, animo: '' };
+let CM_ESC = false, CM_VISTO = {}, CM_POS = { lado: 'der', y: null };
+try { CM_ESC = localStorage.getItem('yerba_cmEsc') === '1'; CM_VISTO = JSON.parse(localStorage.getItem('yerba_cmVisto') || '{}') || {}; Object.assign(CM_POS, JSON.parse(localStorage.getItem('yerba_cmPos') || '{}')); } catch (e) {}
+function cmGuardarEsc(){ try { localStorage.setItem('yerba_cmEsc', CM_ESC ? '1' : '0'); } catch (e) {} }
+function cmClave(){ if (vista === 'config' || sub === 'config') return 'config'; return vista === 'mas' && sub ? 'mas:' + sub : vista; }
+function cmNorm(t){ return String(t).replace(/<[^>]+>/g, ' ').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); }
+const CM_NO = new Set('que como donde cuando cual para por con sin los las del una uno unos unas mis tus esta este esto eso hay hace hago puedo quiero tengo tiene app aplicacion algo pero porque esa ese'.split(' '));
+function cmBuscar(q){
+  const ws = cmNorm(q).split(' ').filter(w => w.length > 2 && !CM_NO.has(w));
+  if (!ws.length) return [];
+  const raiz = w => w.length > 4 ? w.slice(0, Math.max(4, w.length - 2)) : w;
+  const pega = (lista, w) => lista.some(x => x === w || (w.length > 3 && x.length > 3 && (x.startsWith(raiz(w)) || w.startsWith(raiz(x)))));
+  const puntos = CM_AYUDA.map(it => {
+    const a = cmNorm(it.p + ' ' + (it.k || '')).split(' '), b = cmNorm(it.r).split(' ');
+    return { it, s: ws.reduce((s, w) => s + (pega(a, w) ? 3 : pega(b, w) ? 1 : 0), 0) };
+  }).filter(x => x.s > 0).sort((x, y) => y.s - x.s);
+  if (!puntos.length) return [];
+  const tope = puntos[0].s;
+  return puntos.filter(x => x.s >= Math.max(2, tope / 2)).slice(0, 4).map(x => x.it);
+}
+function cmPregs(k){ return CM_AYUDA.filter(it => it.en.includes(k)); }
+function cmCuerpo(){
+  const k = CM.en, boton = it => `<button class="cm-preg" data-cmp="${CM_AYUDA.indexOf(it)}">${it.p}</button>`;
+  if (CM.resp) {
+    const it = CM.resp, dest = it.ir && it.ir !== k;
+    return `<div class="cm-dice"><div class="cm-q">${it.p}</div>${it.r}</div><div class="cm-acc">
+      ${dest ? `<button class="btn chico" data-cmx="ir"><i class="ti ti-arrow-right"></i> Llevame a ${CM_NOM[it.ir]}</button>` : ''}
+      <button class="chip" data-cmx="volver"><i class="ti ti-chevron-left"></i> Otra pregunta</button></div>`;
+  }
+  if (CM.res) {
+    if (CM.res.length) return `<div class="cm-dice">Esto es lo que encontré:</div>${CM.res.map(boton).join('')}`;
+    return `<div class="cm-dice">Eso todavía no lo sé. Probá con otras palabras${CM_SOPORTE ? ' o escribile a soporte.' : ' o preguntale a quien te instaló la app.'}</div>
+      ${CM_SOPORTE ? `<a class="btn sec chico" style="margin-top:10px" target="_blank" rel="noopener" href="https://wa.me/${CM_SOPORTE}?text=${encodeURIComponent('Hola, tengo una duda con la app: ' + CM.q)}"><i class="ti ti-brand-whatsapp"></i> Escribirle a soporte</a>` : ''}
+      <button class="chip" data-cmx="todas" style="margin-top:10px">Ver todas las preguntas</button>`;
+  }
+  if (CM.todas) {
+    const g = {}; CM_AYUDA.forEach(it => { const n = CM_NOM[it.en[0]] || 'En general'; (g[n] = g[n] || []).push(it); });
+    return `<button class="chip" data-cmx="volver"><i class="ti ti-chevron-left"></i> Volver</button>` + Object.keys(g).map(n => `<div class="cm-grupo">${n}</div>${g[n].map(boton).join('')}`).join('');
+  }
+  const ps = cmPregs(k).slice(0, 5);
+  return `<div class="cm-dice">¿En qué te doy una mano${ps.length && CM_NOM[k] ? ' en <b>' + CM_NOM[k] + '</b>' : ''}? Tocá una pregunta o escribí tu duda.</div>${ps.map(boton).join('')}
+    <button class="chip" data-cmx="todas" style="margin-top:10px">Ver todas las preguntas</button>`;
+}
+function cmRender(){
+  const c = $('#cm'); if (!c) return;
+  c.classList.toggle('escondido', CM_ESC && !CM.abierto);
+  c.classList.toggle('abierto', CM.abierto);
+  c.innerHTML = (CM.abierto ? `<div class="cm-globo ${CM.entra ? 'entra' : ''}" role="dialog" aria-label="Ayuda de Cashimiro">
+      <div class="cm-cab"><img src="${CM_IMG}" alt=""><div style="flex:1"><b>Cashimiro</b><div class="k">Te doy una mano con la app</div></div>
+      <button class="cm-x" data-cmx="cerrar" aria-label="Cerrar la ayuda"><i class="ti ti-x"></i></button></div>
+      <div class="cm-cuerpo" id="cmCuerpo">${cmCuerpo()}</div>
+      <form class="cm-pie" id="cmForm"><input id="cmIn" type="search" enterkeyhint="search" placeholder="Escribí tu duda…" autocomplete="off" value="${esc(CM.q)}"><button aria-label="Buscar"><i class="ti ti-search"></i></button></form>
+      <div class="cm-pie2">Arrastrá al zorrito para cambiarlo de lugar · <button class="cm-esconder" data-cmx="esconder">Esconderlo</button></div></div>`
+    : CM.tip ? `<div class="cm-tip" data-cmx="abrir">${CM.tip}</div>` : '')
+    + `<button class="cm-boton ${CM.animo}" data-cmx="${CM.abierto ? 'cerrar' : 'abrir'}" aria-label="${CM.abierto ? 'Cerrar la ayuda' : 'Pedile ayuda a Cashimiro'}"><img src="${CM_IMG}" alt=""></button>`;
+  CM.animo = ''; CM.entra = false;
+  cmEnlazar(c);
+  cmArrastre(c.querySelector('.cm-boton'));
+  cmUbicar();
+  const f = $('#cmForm'), i = $('#cmIn');
+  if (f) f.onsubmit = e => {
+    e.preventDefault(); CM.q = i.value; CM.resp = null; CM.todas = false;
+    CM.res = i.value.trim() ? cmBuscar(i.value) : null;
+    if (CM.res && !CM.res.length) CM.animo = 'duda';
+    cmRender();
+  };
+  if (i) i.oninput = () => {
+    CM.q = i.value; CM.resp = null; CM.todas = false; CM.res = i.value.trim() ? cmBuscar(i.value) : null;
+    const cu = $('#cmCuerpo'); cu.innerHTML = cmCuerpo(); cmEnlazar(cu);
+  };
+}
+function cmEnlazar(c){
+  c.querySelectorAll('[data-cmx]').forEach(b => b.onclick = e => { e.preventDefault(); if (!CM.arrastro) cmAccion(b.dataset.cmx); });
+  c.querySelectorAll('[data-cmp]').forEach(b => b.onclick = () => { CM.resp = CM_AYUDA[+b.dataset.cmp]; CM.animo = 'feliz'; cmRender(); const cu = $('#cmCuerpo'); if (cu) cu.scrollTop = 0; });
+}
+function cmUbicar(){
+  const c = $('#cm'); if (!c || c.classList.contains('moviendo')) return;
+  const ancho = matchMedia('(min-width: 1024px)').matches, nav = $('#tabs');
+  const navAlto = ancho ? 0 : (nav ? nav.offsetHeight : 68), lado = ancho ? 24 : 14, boton = 54;
+  const piso = navAlto + (ancho ? 24 : vista === 'vender' ? 82 : 12), techo = Math.max(piso, innerHeight - boton - 12);
+  const y = CM_POS.y == null ? piso : Math.min(Math.max(CM_POS.y, piso), techo);
+  const izq = CM_POS.lado === 'izq', arriba = y + boton / 2 > innerHeight / 2;
+  c.classList.toggle('izq', izq); c.classList.toggle('arriba', arriba);
+  c.style.left = izq ? (ancho ? 216 + lado : lado) + 'px' : 'auto';
+  c.style.right = izq ? 'auto' : lado + 'px';
+  c.style.top = arriba ? (innerHeight - y - boton) + 'px' : 'auto';
+  c.style.bottom = arriba ? 'auto' : y + 'px';
+  c.style.setProperty('--cm-max', Math.max(200, (arriba ? y - navAlto : innerHeight - y - boton) - 24) + 'px');
+}
+function cmGuardarPos(){ try { localStorage.setItem('yerba_cmPos', JSON.stringify(CM_POS)); } catch (e) {} }
+function cmArrastre(b){
+  if (!b) return;
+  b.onpointerdown = e => {
+    if (e.button > 0) return;
+    const c = $('#cm'), x0 = e.clientX, y0 = e.clientY;
+    let mov = false;
+    try { b.setPointerCapture(e.pointerId); } catch (er) {}
+    b.onpointermove = ev => {
+      if (!mov && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 8) return;
+      if (!mov) { mov = true; clearTimeout(CM.tipT); c.classList.add('moviendo'); }
+      const r = 27, x = Math.min(Math.max(ev.clientX, r), innerWidth - r), y = Math.min(Math.max(ev.clientY, r), innerHeight - r);
+      Object.assign(c.style, { left: (x - r) + 'px', right: 'auto', top: (y - r) + 'px', bottom: 'auto' });
+    };
+    b.onpointerup = b.onpointercancel = ev => {
+      b.onpointermove = b.onpointerup = b.onpointercancel = null;
+      if (!mov) return;
+      CM.arrastro = true; setTimeout(() => { CM.arrastro = false; }, 350);
+      c.classList.remove('moviendo');
+      CM_POS = { lado: ev.clientX < innerWidth / 2 ? 'izq' : 'der', y: Math.round(innerHeight - ev.clientY - 27) };
+      cmGuardarPos(); CM.tip = '';
+      if (CM.abierto) cmCerrar(); else cmRender();
+    };
+  };
+}
+window.addEventListener('resize', () => cmUbicar());
+function cmAbrir(){
+  if (CM_ESC) { CM_ESC = false; cmGuardarEsc(); }
+  clearTimeout(CM.tipT); CM.tip = '';
+  Object.assign(CM, { abierto: true, en: cmClave(), resp: null, res: null, todas: false, q: '', animo: 'feliz', entra: true });
+  pilaPush({ hoja: true, cm: true });
+  cmRender();
+}
+function cmCerrar(){
+  if (!CM.abierto) return;
+  CM.abierto = false;
+  const t = PILA.length - 1;
+  if (t > 0 && PILA[t].cm && !PILA[t].muerta) PILA[t] = { hoja: true, muerta: true, v: vista, s: sub };
+  cmRender();
+}
+function cmAccion(a){
+  if (a === 'abrir') return cmAbrir();
+  if (a === 'cerrar') return cmCerrar();
+  if (a === 'volver') { Object.assign(CM, { resp: null, res: null, todas: false, q: '' }); return cmRender(); }
+  if (a === 'todas') { Object.assign(CM, { resp: null, res: null, todas: true }); return cmRender(); }
+  if (a === 'ir') { const d = CM.resp.ir.split(':'); cmCerrar(); return ir(d[0], d[1] || null); }
+  if (a === 'esconder') { CM_ESC = true; cmGuardarEsc(); cmCerrar(); return toast('Cashimiro queda en el costado, por si lo necesitás.'); }
+}
+function cmTip(k){
+  if (CM.tip && CM.tipEn !== k) { clearTimeout(CM.tipT); CM.tip = ''; cmRender(); }
+  if (CM_ESC || CM.abierto || k === 'vender' || CM_VISTO[k] || !cmPregs(k).length) return;
+  const primera = !Object.keys(CM_VISTO).length;
+  CM_VISTO[k] = 1; try { localStorage.setItem('yerba_cmVisto', JSON.stringify(CM_VISTO)); } catch (e) {}
+  clearTimeout(CM.tipT);
+  CM.tipT = setTimeout(() => {
+    if (CM.abierto || CM_ESC || cmClave() !== k) return;
+    CM.tip = primera ? '¡Hola! Soy <b>Cashimiro</b>. Si tenés alguna duda con la app, preguntame acá.' : '¿Primera vez en <b>' + CM_NOM[k] + '</b>? Si tenés dudas, preguntame.';
+    CM.tipEn = k; CM.animo = 'feliz'; cmRender();
+    CM.tipT = setTimeout(() => { CM.tip = ''; if (!CM.abierto) cmRender(); }, 6500);
+  }, 900);
+}
+function cmPintar(){
+  const c = $('#cm'); if (!c) return;
+  document.body.classList.toggle('cm-vender', vista === 'vender');
+  const k = cmClave();
+  if (CM.abierto && CM.en !== k) cmCerrar();
+  if (!c.dataset.listo) { c.dataset.listo = '1'; cmRender(); }
+  $('#app').querySelectorAll('[data-cm]').forEach(b => b.onclick = () => {
+    if (b.dataset.cm === 'lugar') { CM_POS = { lado: 'der', y: null }; cmGuardarPos(); }
+    else { CM_ESC = b.dataset.cm === 'esconder'; cmGuardarEsc(); }
+    cmRender(); pintar();
+  });
+  cmUbicar();
+  cmTip(k);
+}
+window.addEventListener('popstate', () => { if (CM.abierto && !(PILA[PILA.length - 1] || {}).cm) { CM.abierto = false; cmRender(); } });
+document.addEventListener('pointerdown', e => { if (CM.abierto && !e.target.closest('#cm')) cmCerrar(); }, true);
 const Mock = { llamar(){ return Promise.reject(new Error('Sin conexión')); } };
 arrancar();
 </script>
