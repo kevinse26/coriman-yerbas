@@ -34,6 +34,7 @@ button{cursor:pointer;border:0;background:none;padding:0}
 :focus-visible{outline:2.5px solid var(--hoja);outline-offset:2px}
 .app{max-width:520px;margin:0 auto;min-height:100vh;padding:16px 16px 96px}
 h1{font-family:var(--display);font-weight:600;font-size:30px;line-height:1.05;letter-spacing:-.015em;margin:4px 0 14px}
+.animo{color:var(--hoja);font-size:14.5px;font-weight:600;line-height:1.35;margin:0 0 14px}
 h2{font-family:var(--display);font-weight:500;font-size:19px;margin:22px 0 8px}
 .sub{color:var(--gris);font-size:13px}
 .card{background:var(--papel);border-radius:16px;padding:12px 14px}
@@ -97,6 +98,9 @@ nav.tabs button.vender.on{background:var(--hoja-osc)}
 .mate{width:46px;height:46px;border-radius:50% 50% 45% 45%;background:var(--kraft);position:relative;animation:latir 1.2s ease-in-out infinite}
 .mate::after{content:"";position:absolute;width:5px;height:30px;background:#9AA19A;border-radius:3px;top:-16px;left:27px;transform:rotate(18deg)}
 @keyframes latir{50%{transform:scale(.92)}}
+.al-dia{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top));z-index:29;display:flex;gap:7px;align-items:center;background:var(--tinta);color:var(--papel);opacity:.88;border-radius:99px;padding:6px 13px;font-size:12.5px;box-shadow:0 4px 14px rgba(0,0,0,.14);pointer-events:none}
+.al-dia i{animation:girar 1s linear infinite}
+@keyframes girar{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.mate{animation:none}.pk .lleno{transition:none}}
 .oculto{display:none!important}
 .bloqueo{position:fixed;inset:0;z-index:60;background:var(--fondo);overflow:auto}
@@ -285,9 +289,9 @@ body:has(#capa .velo) #cm,body:has(#pregunta) #cm,body:has(.bloqueo) #cm{display
 <div id="cm"></div>
 <script>
 const ENVIVO = typeof google !== 'undefined' && google.script && google.script.run;
-const VERSION = '2026.12.06b';
+const VERSION = '2026.12.06g';
 const GUIA_URL = 'https://docs.google.com/document/d/152mhs0PQLR-8Q6UzKP-7ugZpGCis1MEtNQQRyEb5wR0/view';
-let PREF = { tema: 'auto', paleta: 'original', ocultarAlAbrir: true, pinVolver: 0, medio: 'Transferencia' };
+let PREF = { tema: 'auto', paleta: 'original', ocultarAlAbrir: true, pinVolver: 0, medio: 'Transferencia', vista: 'simple' };
 try { Object.assign(PREF, JSON.parse(localStorage.getItem('yerba_pref') || '{}')); } catch (e) {}
 function guardarPref(){ try { localStorage.setItem('yerba_pref', JSON.stringify(PREF)); } catch (e) {} }
 const mqOscuro = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
@@ -333,7 +337,18 @@ const PROPIO = 'Consumo propio';
 const costoDe = p => p ? (Number(p.costo) || Number(p.precio) || 0) : 0;
 function nuevaVenta(){ return {otros:[], cliente:'', producto:'', cantidad:1, especial:'', usarEspecial:false, descuento:0, medio:PREF.medio || 'Transferencia', estado:'Pagado', dia:'hoy', fecha:''}; }
 const ERR_RED = 'No se pudo conectar. Revisá internet.';
-let SIN_RED = false, PENDIENTES = [], DATOS_DE = null, SUBIENDO = false;
+let SIN_RED = false, PENDIENTES = [], DATOS_DE = null, SUBIENDO = false, RECARGA = 0, PINTAR_LUEGO = false;
+function marcaAlDia(si){
+  let m = document.getElementById('alDia');
+  if (!si) { if (m) m.remove(); return; }
+  if (m) return;
+  m = document.createElement('div'); m.id = 'alDia'; m.className = 'al-dia'; m.setAttribute('role', 'status');
+  m.innerHTML = '<i class="ti ti-refresh"></i> Poniendo al día los datos…';
+  document.body.appendChild(m);
+}
+function escribiendo(){ const a = document.activeElement; return !!(a && a.matches && a.matches('input, textarea, select') && a.closest('#app')); }
+function pintarSinMolestar(){ if (escribiendo()) { PINTAR_LUEGO = true; return; } PINTAR_LUEGO = false; pintar(); }
+document.addEventListener('focusout', () => setTimeout(() => { if (PINTAR_LUEGO && !escribiendo()) { PINTAR_LUEGO = false; pintar(); } }, 0));
 const PUEDE_OFFLINE = !ENVIVO && 'indexedDB' in window;
 function hoyLocal(){ const f = new Date(); return f.getFullYear() + '-' + String(f.getMonth() + 1).padStart(2, '0') + '-' + String(f.getDate()).padStart(2, '0'); }
 function bd(){ return new Promise((ok, mal) => { const r = indexedDB.open('coriman', 1); r.onupgradeneeded = () => { r.result.createObjectStore('cola', { keyPath: 'id' }); r.result.createObjectStore('cfg'); }; r.onsuccess = () => ok(r.result); r.onerror = () => mal(r.error); }); }
@@ -463,10 +478,12 @@ function pedirGoogle(msg){
   document.head.appendChild(sc);
 }
 async function arrancar(){
-  const conCopia = MODO === 'api' && !navigator.onLine && leerCopia();
+  const copia = MODO === 'api' ? leerCopia() : null;
+  const conCopia = copia && !navigator.onLine;
   if (!conCopia && MODO === 'api' && CFG.clientId && !SESION && !tokenValido()) return pedirGoogle();
   if (!conCopia && MODO !== 'mock' && !PIN) return pedirPin();
   $('#tabs').classList.remove('oculto');
+  if (copia && navigator.onLine) return arrancarConCopia(copia);
   $('#app').innerHTML = '<div class="cargando"><div class="mate"></div>Cargando la planilla…</div>';
   try { if (navigator.onLine) await subirPendientes(); await recargar(); }
   catch (e) { if (/PIN_|AUTH_/.test(String(e))) return; $('#app').innerHTML = '<div class="cargando"><i class="ti ti-plug-connected-x" style="font-size:36px"></i><div>No se pudo abrir la planilla.</div><div class="k">' + esc(e) + '</div><button class="btn chico" style="width:auto;padding:10px 18px" onclick="location.reload()">Probar de nuevo</button></div>'; }
@@ -492,11 +509,31 @@ function pedirPin(msg){
   $('#inPin').onkeydown = e => { if (e.key === 'Enter') entrar(); };
   setTimeout(() => $('#inPin') && $('#inPin').focus(), 100);
 }
-async function recargar(){
+async function arrancarConCopia(c){
+  D = c.d; D.hoy = hoyLocal(); DATOS_DE = new Date(c.t);
+  separarOcultas();
+  await aplicarPendientes();
+  pintar();
+  marcaAlDia(true);
+  try { await subirPendientes(); await recargar(true); }
+  catch (e) {
+    if (/PIN_|AUTH_/.test(String(e))) return;
+    const ultima = leerCopia() || c;
+    D = ultima.d; D.hoy = hoyLocal(); SIN_RED = true; DATOS_DE = new Date(ultima.t);
+    separarOcultas(); await aplicarPendientes(); pintarSinMolestar();
+    toast('No pude ponerme al día con la planilla. Te muestro los datos de ' + horaTxt(DATOS_DE) + '.');
+  } finally { marcaAlDia(false); }
+}
+async function recargar(fondo){
+  const n = ++RECARGA;
+  let nuevo;
   try {
     if (MODO === 'api' && !navigator.onLine) throw ERR_RED;
-    D = await llamar('getDatos'); SIN_RED = false; DATOS_DE = null; guardarCopia(); guardarCfgSW();
+    nuevo = await llamar('getDatos');
+    if (n !== RECARGA) return;
+    D = nuevo; SIN_RED = false; DATOS_DE = null; guardarCopia(); guardarCfgSW();
   } catch (e) {
+    if (n !== RECARGA) return;
     const c = e === ERR_RED && leerCopia();
     if (!c) throw e;
     D = c.d; D.hoy = hoyLocal(); SIN_RED = true; DATOS_DE = new Date(c.t);
@@ -504,8 +541,10 @@ async function recargar(){
   separarOcultas();
   await aplicarPendientes();
   await socSincronizar();
+  await metSincronizar();
   await avcSincronizar();
-  pintar();
+  if (n !== RECARGA) return;
+  if (fondo) pintarSinMolestar(); else pintar();
 }
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -850,6 +889,31 @@ function cambiarIniVista(v){
   try { localStorage.setItem('yerba_ini_vista', v); } catch (e) {}
   pintar(); iniAnim = '';
 }
+const VUELTA = (() => { let u = 0; try { u = Number(localStorage.getItem('yerba_ultVez')) || 0; localStorage.setItem('yerba_ultVez', String(Date.now())); } catch (e) {} return u; })();
+let FRASE = '';
+function fraseAnimo(){
+  if (FRASE) return FRASE;
+  const dias = VUELTA ? (Date.now() - VUELTA) / 864e5 : -1;
+  const [y, m, d] = D.hoy.split('-').map(Number), f = new Date(y, m - 1, d), dia = f.getDay(), n = Math.floor(f.getTime() / 864e5);
+  const hoyV = D.ventas.filter(v => String(v.fecha).slice(0, 10) === D.hoy).length;
+  let racha = 0, bien = false;
+  try { racha = rachaSemanas(); } catch (e) {}
+  try { bien = estadoLote().estado === 'bien'; } catch (e) {}
+  const varias = ['¡Un gusto verte! Hoy también suma.', 'Paso a paso, tu negocio crece.', 'Cada venta cuenta. ¡A darle!', 'Hoy es un buen día para vender.', 'Tu constancia se nota. ¡Seguí así!', '¡Hola de nuevo! Vamos por un gran día.'];
+  if (dia === 1) varias.push('Arranca la semana: ¡a darle con todo!');
+  if (dia === 5) varias.push('Último empujón de la semana. ¡Vos podés!');
+  const ctx = [];
+  if (hoyV) ctx.push(hoyV === 1 ? 'Ya hiciste tu primera venta de hoy. ¡Vamos por más!' : 'Ya llevás ' + hoyV + ' ventas hoy. ¡Vas con todo!');
+  if (racha >= 2) ctx.push('Llevás ' + racha + ' semanas seguidas vendiendo. ¡Imparable!');
+  if (bien) ctx.push('Tu lote viene bien. ¡Seguí así!');
+  if (dias < 0) FRASE = '¡Qué bueno tenerte por acá! Vamos a hacer crecer tu negocio.';
+  else if (dias >= 7) FRASE = '¡Qué bueno que volviste! Un gusto verte de nuevo.';
+  else if (dias >= 2) FRASE = '¡Qué bueno verte de nuevo! Sigamos sumando.';
+  else if (hoyV) FRASE = ctx[0];
+  else if (ctx.length && n % 2) FRASE = ctx[n % ctx.length];
+  else FRASE = varias[n % varias.length];
+  return FRASE;
+}
 function vInicio(){
   const h = new Date().getHours();
   const saludo = h < 13 ? 'Buen día' : h < 20 ? 'Buenas tardes' : 'Buenas noches';
@@ -871,7 +935,7 @@ function vInicio(){
   const pend = D.recientes.filter(r => !r.anulada && r.estado === 'Pendiente').length;
   let html = `
   <div style="display:flex;justify-content:space-between;align-items:flex-start">
-    <div><div class="marca grande"><i></i>Coriman Yerbas</div><div class="sub">${fecha.charAt(0).toUpperCase() + fecha.slice(1)}</div><h1>${saludo}${nombreUsuario() ? ', ' + esc(nombreUsuario()) : ''}</h1></div>
+    <div><div class="marca grande"><i></i>Coriman Yerbas</div><div class="sub">${fecha.charAt(0).toUpperCase() + fecha.slice(1)}</div><h1 style="margin-bottom:4px">${saludo}${nombreUsuario() ? ', ' + esc(nombreUsuario()) : ''}</h1><div class="animo">${esc(fraseAnimo())}</div></div>
     <span style="margin-top:6px;display:flex;gap:6px">${ojoBtn()}<button class="chip" data-a="config" aria-label="Configuración" title="Configuración"><i class="ti ti-settings" style="font-size:17px"></i></button></span>
   </div>
   <div class="tablero"><div class="col ca">
@@ -880,31 +944,21 @@ function vInicio(){
     <button class="card" data-a="irDeben" style="text-align:left"><div class="k" style="display:flex;justify-content:space-between">Te deben<i class="ti ti-chevron-right"></i></div><div class="num">${plata(D.caja.teDeben)}</div>${pend ? `<div class="k warn">${pend} ${pend === 1 ? 'venta' : 'ventas'} sin cobrar</div>` : ''}</button>
   </div>
   ${tarjetaMesLote(m, mes)}`;
-  const k = D.caja;
-  if (k.retiros > 0 || k.reinvertida < 0) {
-    const deMas = Math.max(0, -k.reinvertida);
-    const faltaLote = Math.max(0, k.proximoLote - (k.enCaja + k.teDeben + pr.ventas));
-    html += `<div class="card" style="margin-top:8px;border:1.5px solid ${deMas || faltaLote ? 'var(--aviso-borde)' : 'var(--hoja-suave)'}">
-      <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-weight:600">Lo que sacaste para vos</span><span class="num" style="font-size:20px">${plata(k.retiros)}</span></div>
-      ${ocultar ? `<div class="k" style="margin-top:4px">${deMas ? 'Sacaste más de lo que ganó el negocio. Tocá «Ver» para ver cuánto poner.' : 'Todo salió de la ganancia: el negocio sigue entero.'}</div>` : `
-      ${deMas ? `<div style="font-size:14px;margin-top:6px">Sacaste <b>${plata(deMas)}</b> más de lo que ganó el negocio. Para volver a estar en camino, poné <b>${plata(deMas)}</b>.</div>`
-        : `<div class="k" style="margin-top:4px">Todo salió de la ganancia: el negocio sigue entero.</div>`}
-      <div class="k" style="margin-top:6px">${faltaLote ? 'Aunque vendas todo lo que queda, para el próximo lote te faltarían ' + plata(faltaLote) + '.' : 'Si vendés lo que queda, te alcanza para el próximo lote (' + plata(k.proximoLote) + ').'}</div>`}
-      <button class="chip" data-a="irCaja" style="margin-top:8px">Anotar que puse plata</button>
-    </div>`;
-  }
+  html += tarjetaLote();
+  if (PREF.vista === 'completa' || retAbierto) html += tarjetaRetiro();
   AVISOS_INI = avisos;
   avisos.forEach((a, j) => html += `<div class="aviso ${a[0]}" style="margin-top:8px;padding:0;gap:0;align-items:stretch"><button data-a="aviso" data-d="${a[3]}" style="flex:1;display:flex;gap:10px;align-items:flex-start;padding:10px 12px;text-align:left;font:inherit;color:inherit;background:none;border:0;cursor:pointer"><i class="ti ${a[1]}" style="font-size:18px"></i><span style="flex:1">${esc(a[2])}</span><i class="ti ti-chevron-right" style="font-size:16px;opacity:.7"></i></button>${a[4] ? `<button data-a="cerrarAviso" data-j="${j}" aria-label="Cerrar aviso" title="Cerrar aviso" style="background:none;border:0;border-left:1px solid currentColor;opacity:.7;padding:0 12px;font-size:17px;color:inherit;cursor:pointer"><i class="ti ti-trash"></i></button>` : ''}</div>`);
   html += bloqueReparto();
   html += '</div><div class="col cb">';
-  if (lote) {
-    const pct = lote.paraVender ? Math.min(1, lote.vendido / lote.paraVender) : 0;
+  if (lote && PREF.vista === 'completa') {
+    const falt = pendDe(lote.id).reduce((a, x) => a + (Number(x.paquetes) || 0), 0), totL = Number(lote.paraVender) + falt;
+    const pct = totL ? Math.min(1, lote.vendido / totL) : 0;
     html += `<h2>Lote ${esc(lote.id)}</h2>
     <div class="card">
-      <div style="display:flex;justify-content:space-between" class="k"><span>Vendiste ${cant(lote.vendido)} de ${cant(lote.paraVender)} ${unidad()}</span><span>${Math.round(pct * 100)}%</span></div>
+      <div style="display:flex;justify-content:space-between" class="k"><span>${falt ? 'Llegaron ' + cant(lote.paraVender) + ' de ' + cant(totL) + ' ' + unidad() + ' · vendiste ' + cant(lote.vendido) : 'Vendiste ' + cant(lote.vendido) + ' de ' + cant(lote.paraVender) + ' ' + unidad()}</span><span>${Math.round(pct * 100)}%</span></div>
       <div class="bar" style="margin:8px 0 10px"><div style="width:${Math.round(pct * 100)}%"></div></div>
       <div style="font-size:14px">Si vendés lo que queda: <b>${plata(pr.ventas)}</b>, y ganás <b>${plata(pr.gan)}</b>.</div>
-      <div class="k" style="margin-top:4px">Para reponer un lote igual necesitás ${plata(D.caja.proximoLote)}. Hoy tenés ${plata(D.caja.enCaja)}${D.caja.teDeben ? ' y, si cobrás lo que te deben, ' + plata(D.caja.enCaja + D.caja.teDeben) : ''}. Podés retirar ${plata(D.caja.podesRetirar)}.</div>
+      <div class="k" style="margin-top:4px">Para reponer un lote igual necesitás ${plata(D.caja.proximoLote)}. Hoy tenés ${plata(D.caja.enCaja)}${D.caja.teDeben ? ' y, si cobrás lo que te deben, ' + plata(D.caja.enCaja + D.caja.teDeben) : ''}. Hoy podés sacar ${plata(plataLibre().libre)}.</div>
     </div>`;
   }
   html += `<h2>Stock</h2><div class="list">` + D.productos.slice().sort((a, b) => (b.stock > 0) - (a.stock > 0)).map(p => `
@@ -1141,7 +1195,7 @@ function vMas(){
     ${item('lotes', 'Lotes', lote ? 'Lote ' + lote.id + ' abierto · cargar uno nuevo' : 'Cargar un lote nuevo', 'ti-package')}
     ${item('precios', 'Precios y stock', baldo ? corto(baldo.nombre) + ' a ' + pesos(baldo.precio) : 'Cambiar precios', 'ti-tag')}
     ${item('gastos', 'Gastos', 'Nafta, bolsas, publicidad y otros', 'ti-receipt-2')}
-    ${item('caja', 'Caja y retiros', 'Podés retirar ' + plata(D.caja.podesRetirar) + ' sin frenar el negocio', 'ti-cash')}
+    ${item('caja', 'Caja y retiros', 'Hoy podés sacar ' + plata(plataLibre().libre) + ' sin frenar el negocio', 'ti-cash')}
     ${item('balance', 'Balance y ganancias', 'Dónde está la plata y cuánto ganás', 'ti-chart-bar')}
     ${item('contador', 'Para el contador', 'Excel con ventas, compras y gastos del mes o del lote', 'ti-file-spreadsheet')}
     ${item('avisos', 'Avisos cerrados', AVC.lista.length ? AVC.lista.length + (AVC.lista.length === 1 ? ' aviso guardado' : ' avisos guardados') : 'Los que cierres desde Inicio quedan acá', 'ti-archive')}
@@ -1388,6 +1442,9 @@ function vConfig(){
   <div class="card" style="margin-top:8px"><div class="opcion">Colores</div>
     <div class="chips">${PALETAS.map(p => op('paleta', p[0], `<span style="display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px;margin-right:6px;background:${p[2] || document.querySelector('meta[name="theme-color"]')?.dataset.claro || 'var(--hoja)'};box-shadow:inset 0 0 0 3.5px ${p[5] || 'transparent'}"></span>${p[1]}`)).join('')}</div>
     <div class="k" style="margin-top:8px">Se guarda en este celular. <b>Original</b> vuelve a los de siempre.</div></div>
+  <div class="card" style="margin-top:8px"><div class="opcion">Inicio</div>
+    <div class="chips">${op('vista', 'simple', '<i class="ti ti-sparkles"></i> Simple')}${op('vista', 'completa', '<i class="ti ti-list-details"></i> Completo')}</div>
+    <div class="k" style="margin-top:8px"><b>Simple:</b> cómo viene tu lote y cuánto podés sacar, con el detalle a un toque. <b>Completo:</b> todos los números a la vista.</div></div>
   <h2>Privacidad</h2>
   <div class="card stack" style="gap:14px">
     <div><div class="opcion">Al abrir la app, la plata…</div>
@@ -1418,7 +1475,7 @@ function vCaja(){
   const k = D.caja, f = (t, v, cls) => `<div class="row"><span>${t}</span><span class="${cls || ''}" style="font-weight:600">${v}</span></div>`;
   return `${volver()}${cabecera('Caja')}
   <div class="card"><div class="k">Plata en caja</div><div class="num">${plata(k.enCaja)}</div>
-  <div class="k" style="margin-top:4px">Podés retirar ${plata(k.podesRetirar)}.</div></div>
+  <div class="k" style="margin-top:4px">Hoy podés sacar ${plata(plataLibre().libre)} sin frenar el negocio.</div></div>
   <h2>Para el próximo lote</h2><div class="list">
     ${f('Con lo que ya cobraste', plata(k.enCaja), k.enCaja >= k.proximoLote ? 'ok' : '')}${f('Si cobrás lo que te deben', plata(k.enCaja + k.teDeben), k.enCaja + k.teDeben >= k.proximoLote ? 'ok' : 'warn')}${f('Lo que cuesta (igual al último)', plata(k.proximoLote))}
   </div>
@@ -1432,12 +1489,13 @@ function vCaja(){
   <h2>Fondo para promociones</h2><div class="card"><div style="font-size:14px">${Math.round(k.fondoPct * 100)}% de la ganancia. Disponible: <b>${plata(k.fondoDisponible)}</b>.</div></div>
   <div class="grid2" style="margin-top:18px"><button class="btn sec" data-a="mov" data-t="Aporte">Puse plata</button><button class="btn sec" data-a="mov" data-t="Retiro">Saqué plata</button></div>`;
 }
-function hojaMov(tipo){
+function hojaMov(tipo, montoIni){
   hoja(`<h2>${tipo === 'Aporte' ? 'Plata que pusiste' : 'Plata que sacaste para vos'}</h2><div class="stack">
-    <label class="campo"><span>Monto</span><input id="mMonto" inputmode="numeric" placeholder="20000"></label>
+    <label class="campo"><span>Monto</span><input id="mMonto" inputmode="numeric" placeholder="20000" value="${Number(montoIni) > 0 ? Math.round(montoIni) : ''}"></label>${tipo === 'Retiro' ? '<div id="mSem"></div>' : ''}
     <label class="campo"><span>Fecha</span><input id="mFecha" type="date" value="${D.hoy}" max="${D.hoy}"></label>
     <label class="campo"><span>Detalle (opcional)</span><input id="mDet" placeholder="${tipo === 'Aporte' ? 'Para completar el lote' : 'Gastos personales'}"></label>
     <button class="btn" id="mOk">Guardar</button><button class="btn sec" onclick="pedirCerrarHoja()">Cancelar</button></div>`, () => {
+    if (tipo === 'Retiro') { const r = plataLibre(), ver = () => { $('#mSem').innerHTML = semHtml(semRetiro(Number($('#mMonto').value.replace(/\D/g, '')), r)); }; $('#mMonto').oninput = ver; ver(); }
     $('#mOk').onclick = async () => {
       const monto = Number($('#mMonto').value.replace(/\D/g, ''));
       if (!monto) return toast('Poné el monto');
@@ -1468,6 +1526,246 @@ async function socSincronizar(){
 }
 let AVC = (() => { try { return JSON.parse(localStorage.getItem('yerba_avisos')) || null; } catch (e) { return null; } })() || { lista: [], pend: [] };
 let AVISOS_INI = [];
+let MET = (() => { try { return JSON.parse(localStorage.getItem('yerba_metas')) || null; } catch (e) { return null; } })() || { t: 0, sueldo: 0, crecer: 10 };
+let retAbierto = false;
+function metGuardarLocal(){ try { localStorage.setItem('yerba_metas', JSON.stringify(MET)); } catch (e) {} }
+function metDe(n){ return { t: Number(n.t) || 0, sueldo: Number(n.sueldo) || 0, crecer: Number(n.crecer) || 0 }; }
+async function metSincronizar(){
+  const s = D && D.metas;
+  if (s && Number(s.t) > MET.t) { MET = metDe(s); metGuardarLocal(); return; }
+  if (!MET.pend || SIN_RED) return;
+  try {
+    const r = await llamar('guardarMetas', { t: MET.t, sueldo: MET.sueldo, crecer: MET.crecer });
+    const n = r && r.metas;
+    MET = n && Number(n.t) > MET.t ? metDe(n) : metDe(MET);
+    if (D) D.metas = Object.assign({}, MET);
+    metGuardarLocal();
+  } catch (e) {}
+}
+function plataLibre(){
+  const k = D.caja, hoyMes = D.hoy.slice(0, 7), pm = porMes();
+  const prev = pm.filter(x => x.mes < hoyMes).slice(-3), act = pm.find(x => x.mes === hoyMes) || { gastos: 0, gan: 0, paq: 0 };
+  const gastosMes = Math.round(prev.length ? prev.reduce((a, x) => a + x.gastos, 0) / prev.length : act.gastos);
+  const base = prev.concat([act]).filter(x => x.paq > 0);
+  let margen = base.reduce((a, x) => a + x.gan, 0) / (base.reduce((a, x) => a + x.paq, 0) || 1);
+  if (!(margen > 0)) { const ps = D.productos.filter(p => p.precio > 0 && p.costo > 0); margen = ps.length ? ps.reduce((a, p) => a + p.precio - p.costo, 0) / ps.length : 0; }
+  const lote = Number(k.proximoLote) || 0, pie = lote + gastosMes, crecer = Math.round(lote * (MET.crecer || 0) / 100);
+  const enCaja = Number(k.enCaja) || 0;
+  const sobra = Math.round(enCaja + (Number(k.teDeben) || 0) + proyeccion().ventas + enCamino() + aFavor() - pie);
+  const deMas = Math.max(0, -(Number(k.reinvertida) || 0));
+  const neto = deMas > 0 ? Math.min(sobra, -deMas) : sobra;
+  const libre = Math.max(0, Math.min(enCaja, neto - crecer));
+  const recuperar = Math.max(0, -neto);
+  const faltaCrecer = recuperar ? 0 : Math.max(0, crecer - neto);
+  const minimo = margen > 0 ? Math.ceil((gastosMes + (MET.sueldo || 0)) / margen) : 0;
+  return { enCaja, lote, gastosMes, pie, crecer, libre, porLiberar: Math.max(0, neto - crecer - libre), sobra, neto, deMas, recuperar, faltaCrecer, margen, minimo, llevas: act.paq,
+    estado: recuperar > 0 ? 'fuerte' : faltaCrecer > 0 ? 'crecer' : 'bien' };
+}
+function semRetiro(x, r){
+  r = r || plataLibre(); x = Number(x) || 0;
+  if (!x) return null;
+  const queda = r.neto - x;
+  if (x > r.enCaja) return ['bad', 'ti-alert-octagon', 'En caja hay ' + plata(r.enCaja) + ': no alcanza para sacar ' + plata(x) + '.'];
+  if (queda >= r.crecer) return ['ok', 'ti-circle-check', 'Tranquilo: sale de lo que ganó y el negocio sigue creciendo.'];
+  if (queda >= 0) return ['warn', 'ti-alert-triangle', 'Ojo: te comés ' + plata(r.crecer - queda) + ' de lo que era para crecer. El próximo pedido sale igual, pero no más grande.'];
+  if (r.deMas > 0 && r.sobra >= 0) return ['bad', 'ti-alert-octagon', 'Frená: ya sacaste más de lo que ganó el negocio. Con esto serían ' + plata(-queda) + ' de más, que después vas a tener que poner.'];
+  return ['bad', 'ti-alert-octagon', 'Frená: para el próximo pedido y los gastos del mes faltarían ' + plata(-queda) + '. Si lo sacás, después vas a tener que ponerlo.'];
+}
+function semHtml(s){
+  if (!s) return '';
+  const c = { ok: ['var(--hoja-suave)', 'var(--hoja)'], warn: ['var(--sol-suave)', 'var(--sol-texto)'], bad: ['var(--brasa-suave)', 'var(--brasa-texto)'] }[s[0]];
+  return `<div style="background:${c[0]};color:${c[1]};border-radius:12px;padding:9px 11px;font-size:13.5px;line-height:1.45"><i class="ti ${s[1]}"></i> ${s[2]}</div>`;
+}
+function retAvisoClave(r){ return r.estado + '|' + Math.round((r.estado === 'fuerte' ? r.recuperar : r.faltaCrecer) / 1000); }
+function retAvisoVisto(r){ try { return localStorage.getItem('yerba_retVisto') === retAvisoClave(r); } catch (e) { return false; } }
+function retAviso(r, completo){
+  const nom = nombreUsuario(), n = nom ? esc(nom) : '', unid = q => cant(q) + ' ' + (q === 1 ? 'paquete' : 'paquetes');
+  const crece = MET.crecer > 0 ? ' el ' + MET.crecer + '% que te propusiste' : '';
+  if (r.estado === 'bien') {
+    if (!completo) return '';
+    const t = MET.sueldo ? (r.libre >= MET.sueldo ? 'Tu retiro del mes (' + plata(MET.sueldo) + ') entra' + (crece ? ' y el negocio sigue creciendo' + crece : ' sin frenar el negocio') + '.'
+      : 'Hoy podés sacar ' + plata(r.libre) + ' de tus ' + plata(MET.sueldo) + ' del mes. El resto se libera a medida que vendas y cobres.')
+      : crece ? 'El negocio está entero y sigue creciendo' + crece + '.' : 'El negocio está entero.';
+    return `<div style="background:var(--hoja-suave);color:var(--hoja);border-radius:12px;padding:10px 12px;font-size:13.5px;line-height:1.5;margin-top:10px"><i class="ti ti-plant-2"></i> <b>Vas muy bien${n ? ', ' + n : ''}.</b> ${t}</div>`;
+  }
+  if (!completo && retAvisoVisto(r)) return '';
+  const despues = `<button class="chip" data-a="retVisto">Lo veo después</button>`;
+  if (r.estado === 'crecer') return `<div style="background:var(--sol-suave);color:var(--sol-texto);border-radius:12px;padding:10px 12px;font-size:13.5px;line-height:1.5;margin-top:10px"><i class="ti ti-bulb"></i> <b>${n ? n + ', una' : 'Una'} sugerencia:</b> para llegar al ${MET.crecer}% de crecimiento que te propusiste te faltan <b>${plata(r.faltaCrecer)}</b>. Si podés, sumalos antes del próximo pedido. Si no, tranqui: el pedido sale igual, solo que del mismo tamaño.
+    <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap"><button class="chip" data-a="mov" data-t="Aporte" data-m="${r.faltaCrecer}">Anotar que puse ${plata(r.faltaCrecer)}</button>${despues}</div></div>`;
+  const conCrecer = r.recuperar + r.crecer, faltan = Math.max(0, -r.sobra);
+  const txt = faltan >= r.deMas ? `para el próximo pedido y los gastos del mes faltarían <b>${plata(r.recuperar)}</b>. Te sugiero poner esa plata para volver al ruedo.`
+    : `sacaste <b>${plata(r.recuperar)}</b> más de lo que ganó el negocio. Te sugiero ponerlos para volver al ruedo.`;
+  const nv = r.margen > 0 ? Math.ceil(r.recuperar / r.margen) : 0;
+  return `<div style="background:var(--brasa-suave);color:var(--brasa-texto);border-radius:12px;padding:10px 12px;font-size:13.5px;line-height:1.5;margin-top:10px"><i class="ti ti-heart-handshake"></i> <b>${n ? n + ', una' : 'Una'} sugerencia:</b> ${txt}
+    ${r.crecer > 0 ? `<div style="margin-top:6px">Si además querés crecer el ${MET.crecer}%, serían <b>${plata(conCrecer)}</b> en total.</div>` : ''}
+    <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap"><button class="chip" data-a="mov" data-t="Aporte" data-m="${r.recuperar}">Poner ${plata(r.recuperar)}</button>${r.crecer > 0 ? `<button class="chip" data-a="mov" data-t="Aporte" data-m="${conCrecer}">Poner ${plata(conCrecer)} y crecer</button>` : ''}${despues}</div>
+    ${nv ? `<div style="font-size:12.5px;margin-top:8px">También podés ir vendiendo: con ${unid(nv)} más lo recuperás.</div>` : ''}</div>`;
+}
+function tarjetaRetiro(){
+  if (!D.caja || !(Number(D.caja.proximoLote) > 0 || D.ventas.length)) return '';
+  const r = plataLibre(), tot = Math.max(1, r.pie + r.crecer + r.libre);
+  const barra = `<div style="display:flex;height:12px;border-radius:6px;overflow:hidden;gap:2px;margin-top:4px" aria-hidden="true"><div style="flex:${r.pie / tot};background:var(--hoja-osc)"></div>${r.crecer ? `<div style="flex:${r.crecer / tot};background:var(--kraft-osc)"></div>` : ''}<div style="flex:${Math.max(r.libre, tot * .02) / tot};background:var(--hoja-suave)"></div></div>`;
+  const filas = `<div style="display:grid;grid-template-columns:1fr auto;gap:4px 8px;font-size:13.5px;margin-top:10px;text-align:left">
+    <span><i class="ti ti-shield" style="color:var(--hoja-osc)"></i> Para seguir en pie</span><b>${plata(r.pie)}</b>
+    ${retAbierto ? `<span class="k" style="grid-column:1/3;margin:-3px 0 2px 20px">próximo lote ${plata(r.lote)} + gastos del mes ${plata(r.gastosMes)}</span>` : ''}
+    <span><i class="ti ti-trending-up" style="color:var(--kraft-osc)"></i> Para crecer (${MET.crecer}%)</span><b>${plata(r.crecer)}</b>
+    <span><i class="ti ti-wallet" style="color:var(--hoja)"></i> Libre para vos</span><b>${plata(r.libre)}</b></div>
+    ${r.porLiberar > 0 ? `<div class="k" style="margin-top:6px">${r.libre ? 'Y a medida que vendas y cobres' : 'Hoy la plata está en yerba y en lo que te deben. A medida que vendas y cobres'}, se liberan hasta ${plata(r.porLiberar)} más.</div>` : ''}`;
+  const pct = r.minimo ? Math.min(100, r.llevas / r.minimo * 100) : 0, llega = r.llevas >= r.minimo;
+  const mini = r.minimo ? `<span class="${llega ? 'ok' : 'warn'}">${llega ? '<i class="ti ti-circle-check"></i> ' : ''}${cant(r.llevas)} de ${cant(r.minimo)} paquetes</span>` : '';
+  const cab = `<div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-weight:600">¿Cuánto podés sacar?</span><span class="k" style="font-size:12px">${retAbierto ? 'con lo cobrado' : 'tocá para ver más <i class="ti ti-chevron-down"></i>'}</span></div>
+    <div class="num" style="margin:2px 0 8px">${plata(r.libre)}</div>${barra}${filas}`;
+  if (!retAbierto) return `<div class="card" style="margin-top:8px"><button data-a="retAbrir" style="display:block;width:100%;text-align:left;font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer">${cab}</button>
+    ${retAviso(r, false)}
+    ${MET.t ? (r.minimo ? `<div style="display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--linea);margin-top:10px;padding-top:8px;font-size:13.5px"><span>Para no perder este mes</span>${mini}</div>` : '')
+      : `<button class="ok" data-a="retAbrir" style="font-weight:600;margin-top:10px">Contame tus metas para afinar la cuenta</button>`}</div>`;
+  return `<div class="card" style="margin-top:8px">${cab}${retAviso(r, true)}
+    <div style="border-top:1px solid var(--linea);margin-top:12px;padding-top:10px">
+      <div style="font-weight:600;margin-bottom:6px">Tus metas</div>
+      <label class="campo"><span>¿Cuánto querés sacar por mes para vos?</span><input id="metSueldo" inputmode="numeric" placeholder="60000" value="${MET.sueldo || ''}"></label>
+      <div class="k" style="margin-top:8px">¿Cuánto querés crecer? (el próximo pedido más grande)</div>
+      <div style="display:flex;align-items:center;gap:10px"><input id="metCrecer" type="range" min="0" max="50" step="5" value="${MET.crecer}" style="flex:1"><b id="metCrecerTxt" style="min-width:42px;text-align:right">${MET.crecer}%</b></div>
+      <button class="btn chico" data-a="metGuardar" style="margin-top:8px">Guardar metas</button>
+    </div>
+    ${r.minimo ? `<div style="border-top:1px solid var(--linea);margin-top:12px;padding-top:10px">
+      <div class="k">Para no perder este mes tenés que vender</div>
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="num" style="font-size:22px">${cant(r.minimo)} paquetes</span><span class="k">llevás ${cant(r.llevas)}</span></div>
+      <div style="height:8px;border-radius:4px;background:var(--vacio);overflow:hidden;margin:6px 0 4px"><div style="height:100%;width:${pct}%;background:${llega ? 'var(--hoja)' : 'var(--kraft-osc)'}"></div></div>
+      <div class="k" style="font-size:12px">cubre los gastos del mes (${plata(r.gastosMes)})${MET.sueldo ? ' y tu retiro (' + plata(MET.sueldo) + ')' : ''}</div></div>` : ''}
+    <div style="border-top:1px solid var(--linea);margin-top:12px;padding-top:10px">
+      <div class="k">Si sacás hoy</div>
+      <div style="display:flex;align-items:center;gap:10px"><input id="retSim" type="range" min="0" max="${Math.max(10000, Math.ceil(r.enCaja / 5000) * 5000)}" step="1000" value="${r.libre}" style="flex:1"><b id="retSimTxt" style="min-width:80px;text-align:right">${plata(r.libre)}</b></div>
+      <div id="retSimSem" style="margin-top:8px">${semHtml(semRetiro(r.libre, r))}</div>
+      <button class="btn sec chico" data-a="mov" data-t="Retiro" style="margin-top:8px">¿Retiraste dinero? Anotalo aquí</button>
+    </div>
+    <button class="chip" data-a="retCerrar" style="margin-top:12px"><i class="ti ti-chevron-up"></i> Cerrar</button></div>`;
+}
+function unos(x){ x = Math.max(0, Math.round(Number(x) || 0)); return plata(x >= 5000 ? Math.round(x / 1000) * 1000 : x); }
+function lsLeer(k, def){ try { const v = localStorage.getItem('yerba_' + k); return v === null ? def : JSON.parse(v); } catch (e) { return def; } }
+function lsGuardar(k, v){ try { localStorage.setItem('yerba_' + k, JSON.stringify(v)); } catch (e) {} }
+function enumerar(l){ return l.length < 2 ? (l[0] || '') : l.slice(0, -1).join(', ') + ' y ' + l[l.length - 1]; }
+function ritmoVenta(){
+  const dia = s => Math.round(new Date(s + 'T12:00:00').getTime() / 864e5), hoy = dia(D.hoy);
+  const fechas = D.ventas.map(v => v.fecha).filter(f => f && f <= D.hoy).sort();
+  if (!fechas.length) return 0;
+  const desde = Math.max(hoy - 27, dia(fechas[0])), dias = Math.max(7, hoy - desde + 1);
+  return D.ventas.filter(v => v.fecha && dia(v.fecha) >= desde && v.fecha <= D.hoy).reduce((a, v) => a + (Number(v.cantidad) || 0), 0) / dias * 7;
+}
+function estadoLote(){
+  const r = plataLibre(), k = D.caja;
+  const lote = loteAbierto() || (D.lotes.length ? D.lotes[D.lotes.length - 1] : null);
+  const faltan = lote ? pendDe(lote.id).reduce((a, x) => a + (Number(x.paquetes) || 0), 0) : 0;
+  const pend = (D.porLlegar || []).filter(x => x.estado === 'Por llegar');
+  const caminoVenta = pend.reduce((a, x) => { const p = prod(x.producto); return a + (p && p.precio > 0 ? (Number(x.paquetes) || 0) * p.precio : Number(x.valor) || 0); }, 0);
+  const tenes = Math.max(0, (Number(k.enCaja) || 0) + (Number(k.teDeben) || 0) + aFavor());
+  const porVender = proyeccion().ventas + caminoVenta, junta = tenes + porVender;
+  const sueldo = Number(MET.sueldo) || 0, conSueldo = r.pie + sueldo, meta = conSueldo + r.crecer;
+  const estado = junta >= meta ? 'bien' : junta >= r.pie ? 'casi' : 'ojo';
+  const despues = Math.max(0, junta - meta - r.libre);
+  const puede = r.lote > 0 ? Math.max(0, Math.min(50, Math.floor((junta - conSueldo) / r.lote * 20) * 5)) : 0;
+  const resto = D.productos.reduce((a, p) => a + Math.max(0, Number(p.stock) || 0), 0) + pend.reduce((a, x) => a + (Number(x.paquetes) || 0), 0);
+  const semana = ritmoVenta();
+  return { r, lote, faltan, tenes, porVender, junta, sueldo, conSueldo, meta, estado, despues, puede, resto, semana };
+}
+function rachaSemanas(){
+  const sem = s => Math.floor((Math.round(new Date(s + 'T12:00:00').getTime() / 864e5) + 3) / 7);
+  const con = new Set(D.ventas.filter(v => v.fecha && v.fecha <= D.hoy).map(v => sem(v.fecha)));
+  let w = sem(D.hoy); if (!con.has(w)) w--;
+  let n = 0; while (con.has(w)) { n++; w--; }
+  return n;
+}
+function medallas(){
+  const m = [], tot = D.ventas.reduce((a, v) => a + (Number(v.cantidad) || 0), 0);
+  const cli = D.clientes.filter(c => c.nombre !== PROPIO && (Number(c.compras) || 0) > 0).length;
+  const L = D.lotes, racha = rachaSemanas();
+  const escalon = (id, ic, val, pasos, t, msg, falta) => {
+    pasos.filter(p => val >= p).forEach(p => m.push({ id: id + '-' + p, ic, t: t(p), msg: msg(p), ok: true }));
+    const sig = pasos.find(p => val < p); if (sig) m.push({ id: id + '-' + sig, ic, t: t(sig), ok: false, falta: falta(sig - val), pct: val / sig });
+  };
+  escalon('paq', 'ti-package', tot, [10, 50, 100, 250, 500, 1000], p => cant(p) + ' paquetes vendidos', p => '¡Ya vendiste ' + cant(p) + ' paquetes! Cada venta suma.', f => 'Te faltan ' + cant(f));
+  escalon('cli', 'ti-users', cli, [5, 10, 25, 50, 100], p => p + ' clientes', p => '¡Ya son ' + p + ' clientes! La gente te elige.', f => 'Te faltan ' + f);
+  escalon('lot', 'ti-truck', L.length, [1, 3, 5, 10, 20], p => p === 1 ? 'Primer lote' : p + ' lotes', p => p === 1 ? '¡Arrancaste con tu primer lote!' : '¡Ya van ' + p + ' lotes! El negocio está en marcha.', f => 'Te faltan ' + f);
+  escalon('rac', 'ti-flame', racha, [2, 4, 8, 12], p => p + ' semanas seguidas', p => '¡' + p + ' semanas seguidas vendiendo! Esa constancia hace crecer el negocio.', f => 'Seguí ' + f + ' más');
+  L.forEach((l, i) => {
+    if (Number(l.pagado) > 0 && Number(l.ventas) >= Number(l.pagado)) m.push({ id: 'rec-' + l.id, ic: 'ti-coin', t: 'Recuperaste el ' + l.id, msg: '¡Recuperaste lo que pagaste por el ' + l.id + '! De acá en adelante, todo es ganancia.', ok: true });
+    else if (l.estado === 'Abierto' && Number(l.pagado) > 0) m.unshift({ id: 'rec-' + l.id, ic: 'ti-coin', t: 'Recuperar el ' + l.id, ok: false, falta: 'Te faltan ' + plata(l.pagado - (Number(l.ventas) || 0)) + ' en ventas', pct: (Number(l.ventas) || 0) / l.pagado });
+    const ant = L[i - 1];
+    if (ant && Number(ant.pagado) > 0 && Number(l.pagado) >= Number(ant.pagado) * 1.05) { const pc = Math.round((l.pagado / ant.pagado - 1) * 100); m.push({ id: 'cre-' + l.id, ic: 'ti-trending-up', t: 'Creciste con el ' + l.id, msg: '¡Creciste! El ' + l.id + ' es un ' + pc + '% más grande que el anterior.', ok: true }); }
+  });
+  return m;
+}
+function medNueva(m){
+  const vistas = lsLeer('medallas', null), ok = m.filter(x => x.ok);
+  if (vistas === null) return ok.length ? { id: '*', ic: 'ti-award', msg: '¡Ya ganaste ' + ok.length + (ok.length === 1 ? ' medalla' : ' medallas') + '! Tocá «Tus medallas» para verlas y ver cuál sigue.' } : null;
+  return ok.find(x => vistas.indexOf(x.id) < 0) || null;
+}
+function hojaMedallas(){
+  const m = medallas(), ok = m.filter(x => x.ok), sig = m.filter(x => !x.ok);
+  const fila = x => `<div class="row" style="align-items:center"><span style="display:flex;gap:10px;align-items:center"><span style="width:34px;height:34px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:${x.ok ? 'var(--kraft)' : 'var(--vacio)'};color:${x.ok ? '#1E2419' : 'var(--gris)'}"><i class="ti ${x.ic}" style="font-size:18px"></i></span><span>${esc(x.t)}${x.falta ? `<div class="k">${esc(x.falta)}</div>` : ''}${!x.ok && x.pct > 0 ? `<div style="height:5px;width:140px;border-radius:3px;background:var(--vacio);margin-top:4px;overflow:hidden"><div style="height:100%;width:${Math.min(100, Math.round(x.pct * 100))}%;background:var(--kraft-osc)"></div></div>` : ''}</span></span>${x.ok ? '<i class="ti ti-circle-check ok"></i>' : ''}</div>`;
+  hoja(`<h2><i class="ti ti-award"></i> Tus medallas</h2>
+    <div class="k" style="margin-bottom:8px">${ok.length ? 'Ganaste ' + ok.length + (ok.length === 1 ? ' medalla' : ' medallas') + '. ¡Seguí así!' : 'Todavía no ganaste ninguna: la primera está cerca.'}</div>
+    ${sig.length ? `<div class="opcion">Las que siguen</div><div class="list">${sig.map(fila).join('')}</div>` : ''}
+    ${ok.length ? `<div class="opcion" style="margin-top:12px">Ganadas</div><div class="list">${ok.slice().reverse().map(fila).join('')}</div>` : ''}
+    <button class="btn sec" data-a="medCerrar" style="margin-top:12px">Listo</button>`);
+}
+function metaChip(t){ return retAbierto ? `<button class="chip on" data-a="retCerrar"><i class="ti ti-chevron-up"></i> Ocultar mis metas</button>` : `<button class="chip" data-a="retAbrir"><i class="ti ti-target-arrow"></i> ${t}</button>`; }
+function tarjetaLote(){
+  if (!D.caja || !(Number(D.caja.proximoLote) > 0 || D.ventas.length)) return '';
+  const e = estadoLote(), r = e.r, l = e.lote, nom = nombreUsuario(), n = nom ? esc(nom) : '';
+  const c = { bien: ['var(--hoja-suave)', 'var(--hoja)', 'var(--hoja-osc)', 'ti-circle-check', 'Viene bien'], casi: ['var(--sol-suave)', 'var(--sol-texto)', 'var(--kraft-osc)', 'ti-trending-up', 'Casi'], ojo: ['var(--brasa-suave)', 'var(--brasa-texto)', 'var(--brasa)', 'ti-heart-handshake', 'Más justo'] }[e.estado];
+  const cubre = ['el próximo lote'].concat(e.sueldo ? ['tu sueldo'] : [], MET.crecer > 0 ? ['crecer un ' + MET.crecer + '%'] : []);
+  const ayuda = f => `<button class="chip" data-a="mov" data-t="Aporte" data-m="${Math.round(f)}">Anotar que puse plata</button><button class="chip" data-a="ganTodos">Ver la ganancia</button>`;
+  let frase, empuje = '', chips = '';
+  if (e.estado === 'bien') {
+    frase = `${n ? '¡Bien, ' + n + '!' : '¡Bien!'} Cuando lo vendas todo, te alcanza para ${enumerar(cubre)}.`;
+    const clave = (l ? l.id : '') + '|' + e.puede, visto = lsLeer('empuje', '') === clave;
+    if (!visto && !MET.crecer && e.puede >= 5) { empuje = `¿Te animás a ponerte una meta para crecer? Con lo que viene, el próximo lote podría ser hasta un ${e.puede}% más grande.`; chips = metaChip('Ponerme una meta'); }
+    else if (!visto && e.puede > MET.crecer) { empuje = `¿Vamos por más? Con lo que viene, el próximo lote podría ser hasta un ${e.puede}% más grande.`; chips = metaChip('Subir mi meta'); }
+    if (empuje && !retAbierto) chips += `<button class="chip" data-a="empujeVisto" data-k="${esc(clave)}">Lo veo después</button>`;
+  } else if (e.estado === 'casi') {
+    if (e.junta < e.conSueldo) {
+      const f = e.conSueldo - e.junta;
+      frase = `Vas bien${n ? ', ' + n : ''}: el próximo lote ya está cubierto. Para tu sueldo de ${plata(e.sueldo)} te faltan unos ${unos(f)}${r.crecer ? ', y para crecer, unos ' + unos(r.crecer) + ' más' : ''}. Se puede: sumalos de a poco o ajustá un poco la ganancia.`;
+      chips = ayuda(f);
+    } else {
+      const f = e.meta - e.junta;
+      frase = `Vas bien${n ? ', ' + n : ''}: el próximo lote${e.sueldo ? ' y tu sueldo ya están cubiertos' : ' ya está cubierto'}. Para crecer un ${MET.crecer}% te faltan unos ${unos(f)}. Se puede: sumalos de a poco o ajustá un poco la ganancia.`;
+      chips = ayuda(f);
+    }
+  } else {
+    const f = r.pie - e.junta;
+    frase = `${n ? n + ', este' : 'Este'} lote viene más justo: aunque lo vendas todo, para reponerlo te faltan unos ${unos(f)}. Tiene arreglo: sumá esa plata cuando puedas o revisá la ganancia. Vamos de a poco.`;
+    chips = ayuda(f);
+  }
+  const max = Math.max(1, e.meta, e.junta), w = x => Math.max(0, Math.min(100, x / max * 100)).toFixed(1);
+  const punto = (col, op) => `<i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${col};opacity:${op};vertical-align:0;margin-right:4px"></i>`;
+  const barra = `<div style="position:relative;height:14px;border-radius:7px;background:var(--vacio);margin:14px 0 6px" aria-hidden="true">
+    <div style="position:absolute;left:0;top:0;height:14px;width:${w(e.tenes)}%;background:${c[2]};border-radius:7px 0 0 7px"></div>
+    <div style="position:absolute;left:${w(e.tenes)}%;top:0;height:14px;width:${w(e.porVender)}%;background:${c[2]};opacity:.35;border-radius:0 7px 7px 0"></div>
+    <div style="position:absolute;left:calc(${w(e.meta)}% - 1px);top:-5px;width:2px;height:24px;background:var(--tinta)"></div></div>
+    <div class="k" style="display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px"><span>${punto(c[2], 1)}Ya tenés</span><span>${punto(c[2], .35)}Te falta vender</span><span><i style="display:inline-block;width:2px;height:11px;background:var(--tinta);vertical-align:-1px;margin-right:5px"></i>Meta</span></div>`;
+  const paq = l ? (e.faltan ? `Llegaron ${cant(l.paraVender)} de ${cant(Number(l.paraVender) + e.faltan)} paquetes · vendiste ${cant(l.vendido)}` : `Vendiste ${cant(l.vendido)} de ${cant(l.paraVender)} paquetes`) : '';
+  const sem = Math.round(e.semana), cuando = e.semana > 0 ? Math.ceil(e.resto / e.semana) : 0;
+  const ritmo = !e.resto ? '' : sem >= 1 ? `Vendés unos ${cant(sem)} ${sem === 1 ? 'paquete' : 'paquetes'} por semana: a este ritmo lo terminás ${cuando <= 1 ? 'esta semana' : 'en unas ' + cuando + ' semanas'}.` : 'Las ventas vienen tranquilas: un mensaje a tus clientes puede darles un empujón.';
+  const sub = e.estado === 'bien' ? (e.despues >= 1000 ? (e.sueldo ? `Cuando vendas todo, sale tu sueldo y te sobran unos ${unos(e.despues)}.` : `Cuando vendas todo, se liberan unos ${unos(e.despues)} más.`) : r.libre ? '' : 'Hoy la plata está en yerba y en lo que te deben.') : r.libre ? 'Si podés, dejala en el negocio: te acerca a tu meta.' : 'Mejor esperar a vender un poco más.';
+  const ms = medallas(), nueva = medNueva(ms), ganadas = ms.filter(x => x.ok).length, prox = ms.find(x => !x.ok);
+  const festejo = nueva ? `<div style="display:flex;gap:10px;align-items:flex-start;background:var(--kraft);color:#1E2419;border-radius:12px;padding:10px 12px;margin-bottom:10px"><i class="ti ${nueva.ic}" style="font-size:22px"></i><span style="flex:1;font-size:14px;line-height:1.45"><b>${esc(nueva.msg)}</b></span><button class="chip" data-a="medVista" data-id="${esc(nueva.id)}" style="background:#1E2419;color:#F4ECD8;border-color:#1E2419">¡Genial!</button></div>` : '';
+  const simple = PREF.vista !== 'completa';
+  return `<div class="card" style="margin-top:8px">${festejo}
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="font-weight:600">${l ? 'Tu lote ' + esc(l.id) : 'Tu negocio'}</span>
+      <span style="display:inline-flex;align-items:center;gap:4px;font-size:12.5px;padding:3px 10px;border-radius:999px;background:${c[0]};color:${c[1]}"><i class="ti ${c[3]}"></i>${c[4]}</span></div>
+    <div style="margin-top:8px;font-size:15px;line-height:1.5">${frase}</div>
+    ${barra}
+    ${paq ? `<div class="k" style="margin-top:6px"><i class="ti ti-package"></i> ${paq}</div>` : ''}
+    ${ritmo ? `<div class="k" style="margin-top:4px"><i class="ti ti-clock"></i> ${ritmo}</div>` : ''}
+    ${empuje ? `<div style="margin-top:10px;font-size:13.5px;line-height:1.45;color:var(--hoja)"><i class="ti ti-rocket"></i> ${empuje}</div>` : ''}
+    ${chips ? `<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">${chips}</div>` : ''}
+    <div style="border-top:1px solid var(--linea);margin-top:12px;padding-top:10px;display:flex;justify-content:space-between;align-items:baseline"><span>Hoy podés sacar</span><span class="num" style="font-size:22px">${plata(r.libre)}</span></div>
+    ${sub ? `<div class="k" style="margin-top:2px">${sub}</div>` : ''}
+    <button data-a="medallas" style="display:flex;width:100%;gap:10px;align-items:center;text-align:left;font:inherit;color:inherit;background:none;border:0;border-top:1px solid var(--linea);margin-top:12px;padding:10px 0 0;cursor:pointer"><i class="ti ti-award" style="font-size:20px;color:var(--kraft-osc)"></i><span style="flex:1"><span style="font-weight:600">Tus medallas: ${ganadas}</span>${prox ? `<div class="k">Próxima: ${esc(prox.t)} · ${esc(prox.falta)}</div>` : ''}</span><i class="ti ti-chevron-right" style="opacity:.6"></i></button>
+    ${simple ? `<button class="ok" data-a="${retAbierto ? 'retCerrar' : 'retAbrir'}" style="font-weight:600;margin-top:10px">${retAbierto ? 'Ocultar el detalle <i class="ti ti-chevron-up"></i>' : 'Ver el detalle <i class="ti ti-chevron-down"></i>'}</button>` : ''}
+  </div>`;
+}
 function avcGuardar(){ try { localStorage.setItem('yerba_avisos', JSON.stringify(AVC)); } catch (e) {} }
 function avisoCerrado(k){ return AVC.lista.some(x => x.k === k); }
 function avcSumar(l){ (l || []).forEach(x => { if (x && x.k && !avisoCerrado(x.k)) AVC.lista.push(x); }); }
@@ -1882,7 +2180,7 @@ function vPrecios(){
   else if (agrupar) cuerpo = cats.map(x => { const l = lista.filter(p => catDe(p) === x.c); return l.length ? `<h2>${esc(x.c)} <span class="k" style="font-weight:400">${l.length}</span></h2><div class="stack">${l.map(tarjeta).join('')}</div>` : ''; }).join('');
   else cuerpo = `<div class="stack">${lista.map(tarjeta).join('')}</div>`;
   const est = [['', 'Todos'], ['con', 'Con stock'], ['sin', 'Sin stock'], ['precio', 'Sin precio']];
-  return `${volver()}<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h1>Precios y stock</h1><button class="chip" data-a="importar" data-t="productos"><i class="ti ti-file-import"></i> Importar</button></div>
+  return `${volver()}<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h1>Precios y stock</h1><span style="display:flex;gap:6px"><button class="chip" data-a="ganTodos" aria-label="Ganancia para todos los productos"><i class="ti ti-percentage"></i> Ganancia</button><button class="chip" data-a="importar" data-t="productos"><i class="ti ti-file-import"></i> Importar</button></span></div>
   <label class="campo"><span>Buscar</span><input id="fPrecio" type="search" placeholder="Nombre o categoría" value="${esc(FP.q)}" autocomplete="off"></label>
   ${chipsCat(FP, 'fP')}
   <div class="chips" style="margin:8px 0 12px">${est.map(x => `<button class="chip ${FP.est === x[0] ? 'on' : ''}" data-a="fP" data-k="est" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>
@@ -2268,21 +2566,105 @@ function vContador(){
   <div class="k" style="margin-top:10px">Tiene 4 hojas: Resumen, Ventas, Compras y Gastos. Solo van los datos de ese período: no van los teléfonos de los clientes ni tus datos de acceso.</div>`
   : '<div class="card sub" style="margin-top:12px">Todavía no hay ventas, compras ni gastos.</div>'}`;
 }
+const sugDe = (costo, g) => costo > 0 ? Math.ceil(costo * (1 + g / 100) / 50) * 50 : 0;
+function pctTxt(precio, costo, g){
+  if (!(precio > 0) || !(costo > 0)) return '';
+  const pc = Math.round((precio - costo) / costo * 100);
+  if (precio <= costo) return `<span class="bad"><i class="ti ti-alert-octagon"></i> Con ${pesos(precio)} perdés ${pesos(costo - precio)} por paquete.</span>`;
+  if (pc < g) return `<span class="warn"><i class="ti ti-alert-triangle"></i> Ganás ${pc}% (${pesos(precio - costo)}), menos del ${g}% que querés.</span>`;
+  return `<span class="ok"><i class="ti ti-circle-check"></i> Ganás ${pc}% (${pesos(precio - costo)} por paquete).</span>`;
+}
 function hojaPrecio(nombre){
-  const p = prod(nombre);
+  const p = prod(nombre), g0 = Math.round((p.gananciaDeseada || 0) * 100);
+  let modo = p.costo > 0 ? 'sug' : 'man';
+  const gAct = () => { const e = $('#pG'); if (!e) return g0; const v = Number(e.value); return e.value === '' || isNaN(v) ? g0 : v; };
+  const manAct = () => Number((($('#pPrecio') || {}).value || '').replace(/\D/g, ''));
+  const op = (m, t, cuerpo) => `<div class="card" data-pm="${m}" style="display:flex;gap:10px;align-items:flex-start;cursor:pointer;border:${modo === m ? '2px solid var(--hoja)' : '1px solid var(--borde)'}"><i class="ti ${modo === m ? 'ti-circle-dot' : 'ti-circle'}" style="font-size:20px;color:${modo === m ? 'var(--hoja)' : 'var(--gris)'}"></i><div style="flex:1">${t}${cuerpo}</div></div>`;
+  const cuerpo = man => {
+    const gg = gAct(), s = sugDe(p.costo, gg);
+    return (p.costo > 0 ? op('sug', 'Usar el precio sugerido', `<div class="num" style="font-size:22px">${pesos(s)}</div><div class="k">Ganás ${pesos(s - p.costo)} por paquete (${Math.round((s - p.costo) / p.costo * 100)}%)</div>`) : '')
+      + op('man', p.costo > 0 ? 'Lo pongo a mano' : 'Precio de venta', `<label class="campo" style="margin-top:6px"><input id="pPrecio" inputmode="numeric" placeholder="${p.precio || ''}" value="${man || ''}"></label><div id="pPct" style="font-size:13px;margin-top:6px">${man ? pctTxt(man, p.costo, gg) : p.costo > 0 ? '<span class="k">Te muestro cuánto ganás con ese precio.</span>' : ''}</div>`);
+  };
   hoja(`<h2>${esc(nombre)}</h2><div class="stack">
-    <label class="campo"><span>Precio de venta nuevo</span><input id="pPrecio" inputmode="numeric" value="${p.precio || ''}"></label>
-    ${p.sugerido ? `<div class="k">Para ganar el ${Math.round(p.gananciaDeseada * 100)}% que querés, el sugerido es ${pesos(p.sugerido)}.</div>` : ''}
+    <div class="k">Te cuesta ${p.costo ? pesos(p.costo) : 'sin costo cargado'}${p.precio ? ' · hoy la vendés a ' + pesos(p.precio) + (p.costo ? ' (' + Math.round((p.precio - p.costo) / p.costo * 100) + '%)' : '') : ''}</div>
+    ${p.costo > 0 ? `<label style="display:flex;align-items:center;gap:8px;font-size:14px">Ganancia que querés <input id="pG" inputmode="numeric" value="${g0}" style="width:70px;padding:8px;border:1px solid var(--borde);border-radius:10px;background:var(--papel);color:inherit"> %</label>` : ''}
+    <div id="pOps" class="stack">${cuerpo(0)}</div>
     <button class="btn" id="pOk">Guardar precio</button><button class="btn sec" onclick="pedirCerrarHoja()">Cancelar</button></div>`, () => {
+    const repintar = foco => { const v = manAct(); $('#pOps').innerHTML = cuerpo(v); enlazarOps(); if (foco) { const n = $('#pPrecio'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); } };
+    const enlazarOps = () => {
+      document.querySelectorAll('[data-pm]').forEach(el => el.onclick = e => { if (e.target.id === 'pPrecio' || modo === el.dataset.pm) return; modo = el.dataset.pm; repintar(modo === 'man'); });
+      const ip = $('#pPrecio');
+      if (!ip) return;
+      ip.onfocus = () => { if (modo !== 'man') { modo = 'man'; repintar(true); } };
+      ip.oninput = () => { const v = manAct(); $('#pPct').innerHTML = v ? pctTxt(v, p.costo, gAct()) : ''; };
+    };
+    enlazarOps();
+    if ($('#pG')) $('#pG').oninput = () => repintar(false);
     $('#pOk').onclick = async () => {
-      const precio = Number($('#pPrecio').value.replace(/\D/g, ''));
-      if (!precio) return toast('Poné un precio');
+      const g = gAct();
+      if (p.costo > 0 && (g < 0 || g > 300)) return toast('La ganancia tiene que estar entre 0% y 300%');
+      const precio = modo === 'sug' ? sugDe(p.costo, g) : manAct();
+      if (!precio) return toast(modo === 'man' && p.costo > 0 ? 'Poné el precio a mano o elegí el sugerido' : 'Poné un precio');
       if (p.precio && (precio > p.precio * 3 || precio < p.precio / 3) && !confirm('El precio nuevo es muy distinto al de antes (' + pesos(p.precio) + '). ¿Es correcto ' + pesos(precio) + '?')) return;
       $('#pOk').disabled = true;
-      try { await llamar('cambiarPrecio', nombre, precio); cerrarHoja(); toast('Precio guardado'); await recargar(); }
-      catch (e) { $('#pOk').disabled = false; error(e); }
+      try {
+        if (p.costo > 0 && g !== g0) await llamar('cambiarGanancias', [{ producto: nombre, pct: g / 100, precio }]);
+        else await llamar('cambiarPrecio', nombre, precio);
+        cerrarHoja(); toast('Precio guardado'); await recargar();
+      } catch (e) { $('#pOk').disabled = false; error(e); }
     };
   });
+}
+function hojaGananciaTodos(){
+  const cats = categorias(), cuenta = {};
+  D.productos.forEach(p => { if (!(p.costo > 0)) return; const g = Math.round((p.gananciaDeseada || 0) * 100); cuenta[g] = (cuenta[g] || 0) + 1; });
+  const claves = Object.keys(cuenta);
+  const general = claves.length ? Number(claves.sort((a, b) => cuenta[b] - cuenta[a])[0]) : 30;
+  const S = { cat: FP.cat || '', pct: String(general), incluir: true, man: {}, abierto: null };
+  const pinta = () => {
+    const g = Number(S.pct) || 0;
+    const enCat = D.productos.filter(p => !S.cat || catDe(p) === S.cat), sinCosto = enCat.filter(p => !(p.costo > 0));
+    const conCosto = enCat.filter(p => p.costo > 0), gDe = p => Math.round((p.gananciaDeseada || 0) * 100), distinto = p => gDe(p) !== general;
+    const dist = conCosto.filter(p => distinto(p) && gDe(p) !== g);
+    const sel = conCosto.filter(p => S.incluir || !distinto(p));
+    const precioDe = p => S.man[p.nombre] > 0 ? S.man[p.nombre] : sugDe(p.costo, g);
+    const fila = p => {
+      const s = sugDe(p.costo, g), m = S.man[p.nombre];
+      if (S.abierto === p.nombre) return `<div class="row" style="flex-direction:column;align-items:stretch"><div style="display:flex;justify-content:space-between;gap:8px"><span>${esc(p.nombre)}</span><span class="k">sugerido ${pesos(s)}</span></div>
+        <div style="display:flex;gap:6px;align-items:center;margin-top:6px"><input data-gm="${esc(p.nombre)}" inputmode="numeric" value="${m || ''}" placeholder="${s}" style="flex:1;padding:9px;border:1px solid var(--borde);border-radius:10px;background:var(--papel);color:inherit"><button class="chip" data-gs="${esc(p.nombre)}">Sugerido</button></div>
+        <div data-gp style="font-size:12.5px;margin-top:4px">${m ? pctTxt(m, p.costo, g) : ''}</div></div>`;
+      return `<button class="row" data-go="${esc(p.nombre)}" style="width:100%;text-align:left;font:inherit;color:inherit;background:none;border:0;border-bottom:1px solid var(--linea);cursor:pointer"><span>${esc(p.nombre)}<div class="k">${m ? 'a mano · ' + Math.round((m - p.costo) / p.costo * 100) + '%' : 'sugerido · ' + g + '%'}</div></span><span style="white-space:nowrap">${p.precio ? pesos(p.precio) + ' → ' : ''}<b>${pesos(precioDe(p))}</b></span></button>`;
+    };
+    $('#gtCuerpo').innerHTML = `${cats.length > 1 ? `<div class="k" style="margin-top:10px">Aplicar a</div><div class="chips" style="margin-top:4px">${[{ c: '' }].concat(cats).map(x => `<button class="chip ${S.cat === x.c ? 'on' : ''}" data-gc="${esc(x.c)}">${x.c ? esc(x.c) : 'Todos'}</button>`).join('')}</div>` : ''}
+      <label style="display:flex;align-items:center;gap:8px;font-size:14px;margin-top:12px"><input id="gtPct" inputmode="numeric" value="${esc(S.pct)}" style="width:70px;padding:8px;border:1px solid var(--borde);border-radius:10px;background:var(--papel);color:inherit"> % de ganancia</label>
+      <div class="k" style="margin-top:8px">Cambia${sel.length === 1 ? '' : 'n'} ${sel.length} ${sel.length === 1 ? 'producto' : 'productos'}${S.cat ? ' de ' + esc(S.cat) : ''}.${S.cat ? ' Los demás quedan como están.' : ''}${sinCosto.length ? ' ' + sinCosto.length + ' sin costo cargado no cambia' + (sinCosto.length === 1 ? '' : 'n') + '.' : ''}</div>
+      ${dist.length ? `<div class="aviso sol" style="margin-top:8px;flex-direction:column;align-items:stretch"><span>${dist.length === 1 ? 'Este tenía' : 'Estos tenían'} otro %: ${dist.slice(0, 3).map(p => esc(corto(p.nombre)) + ' (' + gDe(p) + '%)').join(', ')}${dist.length > 3 ? ' y ' + (dist.length - 3) + ' más' : ''}. ¿También ${dist.length === 1 ? 'lo' : 'los'} cambio?</span>
+        <div class="chips"><button class="chip ${S.incluir ? 'on' : ''}" data-gi="1">Sí, también</button><button class="chip ${S.incluir ? '' : 'on'}" data-gi="0">Dejar${dist.length === 1 ? 'lo' : 'los'} como está${dist.length === 1 ? '' : 'n'}</button></div></div>` : ''}
+      ${sel.length ? `<h2 style="margin-top:14px">¿Actualizo también los precios de venta?</h2><div class="k">Tocá un precio para ponerlo a mano.</div><div class="list" style="margin-top:6px">${sel.map(fila).join('')}</div>
+      <button class="btn" id="gtPrecios" style="margin-top:12px">Guardar ${sel.length} ${sel.length === 1 ? 'precio' : 'precios'}</button>
+      <button class="btn sec" id="gtSolo" style="margin-top:8px">Solo cambiar el %, dejar los precios</button>` : ''}`;
+    document.querySelectorAll('[data-gc]').forEach(el => el.onclick = () => { S.cat = el.dataset.gc; S.abierto = null; pinta(); });
+    document.querySelectorAll('[data-gi]').forEach(el => el.onclick = () => { S.incluir = el.dataset.gi === '1'; pinta(); });
+    document.querySelectorAll('[data-go]').forEach(el => el.onclick = () => { S.abierto = el.dataset.go; pinta(); const i = document.querySelector('[data-gm]'); if (i) i.focus(); });
+    document.querySelectorAll('[data-gs]').forEach(el => el.onclick = () => { delete S.man[el.dataset.gs]; S.abierto = null; pinta(); });
+    document.querySelectorAll('[data-gm]').forEach(el => { const p = prod(el.dataset.gm); el.oninput = () => { const v = Number(el.value.replace(/\D/g, '')); if (v) S.man[p.nombre] = v; else delete S.man[p.nombre]; document.querySelector('[data-gp]').innerHTML = v ? pctTxt(v, p.costo, g) : ''; }; });
+    const ip = $('#gtPct');
+    ip.oninput = () => { S.pct = ip.value.replace(/\D/g, ''); clearTimeout(pinta.t); pinta.t = setTimeout(() => { if (S.pct === '' || Number(S.pct) > 300) return; pinta(); const n = $('#gtPct'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 600); };
+    const guardar = async conPrecio => {
+      if (S.pct === '' || g > 300) return toast('Poné un % entre 0 y 300');
+      const lista = sel.map(p => ({ producto: p.nombre, pct: g / 100, precio: conPrecio ? precioDe(p) : 0 }));
+      const malos = conPrecio ? sel.filter(p => precioDe(p) <= p.costo) : [];
+      if (malos.length && !confirm(malos.length === 1 ? corto(malos[0].nombre) + ' quedaría a pérdida. ¿Guardar igual?' : malos.length + ' productos quedarían a pérdida. ¿Guardar igual?')) return;
+      document.querySelectorAll('#gtPrecios,#gtSolo').forEach(b => b.disabled = true);
+      try {
+        await llamar('cambiarGanancias', lista); cerrarHoja();
+        toast(conPrecio ? 'Listo: ' + lista.length + (lista.length === 1 ? ' precio nuevo' : ' precios nuevos') : 'Listo: ganancia del ' + g + '% en ' + lista.length + (lista.length === 1 ? ' producto' : ' productos'));
+        await recargar();
+      } catch (e) { document.querySelectorAll('#gtPrecios,#gtSolo').forEach(b => b.disabled = false); error(e); }
+    };
+    if ($('#gtPrecios')) { $('#gtPrecios').onclick = () => guardar(true); $('#gtSolo').onclick = () => guardar(false); }
+  };
+  hoja(`<h2>Ganancia para todos los productos</h2><div class="k">Ponés un mismo % y la app calcula el precio sugerido de cada uno.</div><div id="gtCuerpo"></div><button class="btn sec" style="margin-top:8px;width:100%" onclick="pedirCerrarHoja()">Cancelar</button>`, pinta);
 }
 function enlazar(){
   const app = $('#app');
@@ -2293,6 +2675,8 @@ function enlazar(){
   const ie = $('#inEspecial');
   if (ie) ie.oninput = () => { V.especial = ie.value.replace(/\D/g, ''); const bt = $('#btGuardar'); const p = prod(V.producto); if (bt && p) bt.textContent = textoGuardar(p, (Number(V.especial) || p.precio) * V.cantidad + totalOtros()); };
   const ifch = $('#inFecha'); if (ifch) ifch.onchange = () => V.fecha = ifch.value;
+  const mc = $('#metCrecer'); if (mc) mc.oninput = () => { $('#metCrecerTxt').textContent = mc.value + '%'; };
+  const rs = $('#retSim'); if (rs) { const r = plataLibre(); rs.oninput = () => { $('#retSimTxt').textContent = plata(Number(rs.value)); $('#retSimSem').innerHTML = semHtml(semRetiro(Number(rs.value), r)); }; }
   const tml = $('#tarjetaMesLote');
   if (tml) {
     let x0 = null, y0 = 0;
@@ -2410,7 +2794,21 @@ async function accion(a, el){
     case 'planQuitarNueva': (PL.nuevas || []).splice(Number(d.j), 1); planGuardarLocal(); return pintar();
     case 'socios': return hojaSocios();
     case 'planLimpiar': { const pd = PL.pedido; PL = pd ? { pedido: pd } : {}; planGuardarLocal(); return pintar(); }
-    case 'mov': return hojaMov(d.t);
+    case 'mov': return hojaMov(d.t, d.m);
+    case 'retAbrir': retAbierto = true; return pintar();
+    case 'retCerrar': retAbierto = false; return pintar();
+    case 'empujeVisto': lsGuardar('empuje', d.k); retAbierto = false; return pintar();
+    case 'medVista': { const v = lsLeer('medallas', null); lsGuardar('medallas', d.id === '*' || v === null ? medallas().filter(x => x.ok).map(x => x.id) : v.concat([d.id])); return pintar(); }
+    case 'medallas': return hojaMedallas();
+    case 'medCerrar': return pedirCerrarHoja();
+    case 'retVisto': { try { localStorage.setItem('yerba_retVisto', retAvisoClave(plataLibre())); } catch (e) {} retAbierto = false; return pintar(); }
+    case 'metGuardar': {
+      MET = { t: Date.now(), sueldo: Number(($('#metSueldo').value || '').replace(/\D/g, '')) || 0, crecer: Number($('#metCrecer').value) || 0, pend: true }; metGuardarLocal();
+      pintar(); toast('Metas guardadas');
+      metSincronizar().then(() => { if (MET.pend) toast('Quedaron en este celular. Se suben cuando haya conexión.'); });
+      return;
+    }
+    case 'ganTodos': return hojaGananciaTodos();
     case 'irCaja': return hojaMov('Aporte');
     case 'salir': if (!confirm('¿Cerrar sesión en este celular? Vas a tener que entrar con Google y poner el PIN de nuevo.')) return;
       if (MODO === 'api' && SESION) llamar('cerrarSesion').catch(() => {});
@@ -2612,9 +3010,9 @@ const CM_AYUDA = [
   { en: ['mas:precios'], p: 'Ya tengo mis yerbas en un Excel', r: 'Más → Precios y stock → <b>Importar</b>. Te muestra qué va a agregar antes de guardar. El stock no se importa: sale de los lotes.', ir: 'mas:precios', k: 'importar excel planilla lista' },
   { en: ['mas:precios', 'inicio'], p: 'Me aparece stock negativo', r: 'Se vendió más de lo cargado en lotes. Revisá si hay ventas repetidas o cargá el lote que falta.', k: 'stock negativo menos' },
   { en: ['mas:gastos', 'mas'], p: '¿Cómo anoto un gasto?', r: 'Más → Gastos → <b>Anotar</b>: concepto, monto, fecha y detalle. Se resta solo de la ganancia real.', ir: 'mas:gastos', k: 'gasto anotar envio nafta bolsas publicidad' },
-  { en: ['mas:caja'], p: '¿Cómo anoto que puse o saqué plata?', r: 'Más → Caja y retiros → <b>Puse plata</b> o <b>Saqué plata</b>. Si no ponés ni sacás plata, no hay que anotar nada.', ir: 'mas:caja', k: 'retiro sacar poner aporte retirar' },
-  { en: ['mas:caja', 'inicio'], p: '¿«Podrías retirar» es lo que gané?', r: 'No. Es lo que podés sacar sin quedarte sin plata para el próximo pedido. Lo que ganaste está en Balance.', k: 'retirar podrias ganancia' },
-  { en: ['mas:caja'], p: '¿Me alcanza para el próximo pedido?', r: 'Más → Caja y retiros → <b>Para el próximo lote</b>: con lo que ya cobraste, si cobrás lo que te deben, y lo que cuesta.', ir: 'mas:caja', k: 'alcanza proximo pedido' },
+  { en: ['mas:caja', 'inicio'], p: '¿Cómo anoto que puse o saqué plata?', r: 'Más → Caja y retiros → <b>Puse plata</b> o <b>Saqué plata</b>. Para un retiro también podés usar, en el Inicio, <b>¿Cuánto podés sacar?</b> → <b>¿Retiraste dinero? Anotalo aquí</b>. Si no ponés ni sacás plata, no hay que anotar nada.', ir: 'mas:caja', k: 'retiro sacar poner aporte retirar retiraste anotar' },
+  { en: ['mas:caja', 'inicio'], p: '¿«Hoy podés sacar» es lo que gané?', r: 'No. Es lo que podés sacar hoy sin frenar el negocio: ya deja aparte el próximo lote, los gastos del mes y lo que te propusiste crecer. Lo que ganaste está en Balance.', k: 'retirar podrias podes sacar hoy ganancia gane' },
+  { en: ['mas:caja', 'inicio'], p: '¿Me alcanza para el próximo pedido?', r: 'Mirá la tarjeta <b>Tu lote</b> del Inicio: te lo dice en una palabra (<b>Viene bien</b>, <b>Casi</b> o <b>Más justo</b>) contando lo que ya tenés y lo que te falta vender. La cuenta con lo cobrado está en Más → Caja y retiros → <b>Para el próximo lote</b>.', ir: 'mas:caja', k: 'alcanza proximo pedido lote reponer' },
   { en: ['mas:caja'], p: 'El fondo para promociones está en $0', r: 'Es a propósito: el fondo nunca usa la plata que hace falta para el próximo pedido.', k: 'fondo promociones cero' },
   { en: ['mas:balance'], p: '¿Qué yerba me deja más?', r: 'Más → <b>Balance y ganancias</b>: por mes o por lote, con lo que deja cada yerba.', ir: 'mas:balance', k: 'deja rinde mejor conviene' },
   { en: ['mas:balance'], p: '¿Cómo se calcula el costo de cada venta?', r: 'Lo primero que entra es lo primero que sale: se termina primero lo del lote más viejo, con su costo. Si un pedido salió más caro, cada venta lleva su costo correcto.', k: 'costo fifo calcula' },
@@ -2628,7 +3026,19 @@ const CM_AYUDA = [
   { en: ['todas'], p: '¿Cómo instalo la app?', r: 'Android: abrí el link en Chrome → tres puntitos → <b>Agregar a la pantalla principal</b>. iPhone: Safari → Compartir → <b>Agregar a inicio</b>.', k: 'instalar icono pantalla' },
   { en: ['todas'], p: '¿La puedo usar en la compu?', r: 'Sí, con el mismo link en el navegador.', k: 'compu computadora pc notebook' },
   { en: ['todas'], p: 'Me dice «No se pudo guardar»', r: 'Revisá la conexión y probá de nuevo. Si es una venta sin señal, se guarda sola en el celular. Si sigue fallando con internet, esperá un minuto.', k: 'error guardar pudo falla' },
-  { en: ['inicio'], p: '¿Qué es «Lo que sacaste para vos»?', r: 'Es la plata que retiraste del negocio para vos. Te avisa si todavía alcanza para el próximo pedido o si sacaste más de lo que ganó el negocio.', k: 'sacaste retire retiros mio personal sueldo' },
+  { en: ['inicio'], p: '¿Qué es la tarjeta «Tu lote»?', r: 'Te dice en una frase cómo viene el lote: si cuando lo vendas todo te alcanza para comprar el próximo y para crecer lo que te propusiste. <b>Viene bien</b>: alcanza para las dos cosas. <b>Casi</b>: el próximo lote está cubierto y falta un poco para crecer. <b>Más justo</b>: falta para reponerlo. La barra muestra lo que ya tenés (caja, lo que te deben y lo que tenés a favor), lo que te falta vender (lo que tenés y lo que falta que llegue, a precio de venta) y la raya de la meta. Si pusiste un sueldo en <b>Tus metas</b>, también lo cuenta. Abajo dice a qué ritmo venís vendiendo y en cuánto terminás el lote.', k: 'lote tarjeta viene bien casi justo meta alcanza proximo crecer barra ritmo semana sueldo' },
+  { en: ['inicio'], p: '¿Qué son las medallas?', r: 'Son premios por lo que vas logrando: paquetes vendidos, clientes, lotes, semanas seguidas vendiendo, recuperar lo que pagaste por un lote y comprar un lote más grande que el anterior. Cuando ganás una, aparece un festejo en <b>Tu lote</b>. Tocá <b>Tus medallas</b> para ver las que ganaste y cuánto te falta para la próxima. Se calculan solas con tus datos.', k: 'medallas logros premios metas festejo racha' },
+  { en: ['config', 'inicio'], p: '¿Puedo ver todos los números en el Inicio?', r: 'Sí: Configuración → Apariencia → Inicio → <b>Completo</b>. Se ven la cuenta de cuánto podés sacar y la tarjeta del lote con todos los números. <b>Simple</b> deja lo esencial y el detalle a un toque. Se guarda en cada celular.', k: 'simple completo vista inicio numeros detalle resumen' },
+  { en: ['inicio', 'mas:caja'], p: '¿Cuánto puedo sacar para mí?', r: 'Mirá la tarjeta <b>Tu lote</b> del Inicio: abajo dice <b>Hoy podés sacar</b>. Tocá <b>Ver el detalle</b> para ver la cuenta completa (<b>¿Cuánto podés sacar?</b>): separa lo que hace falta para seguir en pie (el próximo lote y los gastos del mes), lo que guardás para crecer y lo libre para vos. Tocala para ver el detalle y probar un monto antes de sacarlo.', k: 'sacar retirar retiro cuanto puedo mio sueldo libre sacaste' },
+  { en: ['inicio'], p: '¿Qué son «Tus metas»?', r: 'Dos preguntas que afinan la cuenta: <b>cuánto querés sacar por mes</b> para vos y <b>cuánto querés crecer</b> (que el próximo pedido sea un % más grande). Se cambian en la tarjeta ¿Cuánto podés sacar? y quedan iguales en todos tus dispositivos.', k: 'metas sueldo crecer crecimiento retiro mensual' },
+  { en: ['inicio'], p: '¿Qué es «Para no perder este mes»?', r: 'Cuántos paquetes tenés que vender en el mes para cubrir los gastos y lo que querés sacar para vos, según lo que te deja cada paquete en promedio.', k: 'perder minimo equilibrio vender mes' },
+  { en: ['inicio'], p: '¿Cuándo termino de vender el lote?', r: 'Lo dice la tarjeta <b>Tu lote</b>: cuántos paquetes vendés por semana (con las últimas 4 semanas) y en cuántas semanas lo terminás a ese ritmo. Si vas más lento, es un buen momento para escribirles a tus clientes desde <b>Clientes → Escribir hoy</b>.', k: 'ritmo terminar cuando semanas lento rapido vendo semana' },
+  { en: ['inicio'], p: 'La app me propone un lote más grande', r: 'Es el <b>¿Vamos por más?</b>: con lo que tenés y lo que falta vender, te alcanzaría para un próximo lote más grande. Es una propuesta, no una obligación: tocá <b>Subir mi meta</b> para animarte o <b>Lo veo después</b> para dejarlo para otro momento. Crecer de a poco también es crecer.', k: 'mas grande crecer vamos subir meta propone propuesta animarme' },
+  { en: ['inicio'], p: '¿Cómo subo o cambio mi meta?', r: 'En el Inicio tocá <b>Subir mi meta</b> (o, en la vista Completa, la tarjeta <b>¿Cuánto podés sacar?</b>) → <b>Tus metas</b>: cuánto querés sacar por mes y cuánto querés crecer → <b>Guardar metas</b>. Con <b>Ocultar mis metas</b> se vuelven a cerrar.', k: 'cambiar subir meta metas modificar objetivo' },
+  { en: ['inicio'], p: '¿Qué es «Si sacás hoy»?', r: 'Una barrita en <b>¿Cuánto podés sacar?</b> para probar un monto antes de sacarlo. Te dice si está tranquilo, si te comés lo que era para crecer o si frenás el próximo pedido. Si lo sacás, anotalo con <b>¿Retiraste dinero? Anotalo aquí</b>.', k: 'simular probar sacar hoy semaforo barrita' },
+  { en: ['inicio'], p: 'El cartel de la medalla no se va', r: 'Se va al tocar <b>¡Genial!</b>. Vuelve a aparecer solo cuando ganás una medalla nueva. ¡Que sean muchas!', k: 'cartel medalla festejo no se va sacar genial' },
+  { en: ['inicio', 'todas'], p: 'Arriba dice «Poniendo al día los datos…»', r: 'La app abrió al instante con lo último que viste y está trayendo lo nuevo de la planilla. En unos segundos los números se actualizan solos y el cartelito se va. Si estabas escribiendo, espera a que termines.', k: 'poniendo dia actualizando cargando cambian numeros solos lento tarda abrir' },
+  { en: ['inicio', 'config'], p: 'Me mareo con tantos números', r: 'Usá la vista <b>Simple</b> (Configuración → Apariencia → Inicio): te muestra lo importante con una palabra, una barra y una frase. Los números quedan a un toque, en <b>Ver el detalle</b>.', ir: 'config', k: 'mareo muchos numeros confuso simple facil entender complicado' },
   { en: ['inicio', 'mas:balance'], p: '¿Por qué la ganancia del mes y la del lote son distintas?', r: 'Un mes puede mezclar ventas de dos lotes y un lote puede tener ventas en dos meses. La ganancia total es la misma: solo cambia cómo se agrupa.', k: 'distinta diferente mes lote no coincide' },
   { en: ['inicio', 'mas:lotes'], p: '¿Qué quiere decir «a favor» y «en contra»?', r: '<b>A favor:</b> sobra plata o pagaste de menos. <b>En contra:</b> falta plata o pagaste de más.', k: 'favor contra significa quiere decir' },
   { en: ['inicio', 'mas:caja'], p: '¿Dónde está mi plata?', r: 'En el Inicio, <b>Dónde está la plata</b> muestra cuánto hay en caja, cuánto en stock sin vender y cuánto te deben (y lo pagado que falta que llegue, si hay).', ir: 'mas:caja', k: 'donde esta plata repartida dinero' },
@@ -2653,6 +3063,7 @@ const CM_AYUDA = [
   { en: ['mas:lotes'], p: '¿Qué pasa con lo que sobró del lote anterior?', r: 'Pasa solo al lote nuevo, con su costo original.', k: 'sobro sobrante anterior queda resto' },
   { en: ['mas:lotes'], p: 'Tengo plata a favor con el proveedor', r: 'Cuando cargues el próximo lote, la app te pregunta si la usaste en ese pedido. Si decís que sí, el lote queda con lo que pagaste más ese saldo.', k: 'favor saldo proveedor usar credito' },
   { en: ['mas:lotes', 'mas:precios'], p: '¿Cómo cargo la mercadería que ya tenía antes de usar la app?', r: 'Cargá un lote con esos yerbas y lo que te costaron (Más → Lotes → Nuevo).', ir: 'mas:lotes', k: 'inicial antes tenia empezar arrancar mercaderia existente' },
+  { en: ['mas:precios'], p: '¿Cómo pongo la misma ganancia a todo?', r: 'Más → Precios y stock → <b>Ganancia</b>. Elegís a qué productos (todos o una categoría), ponés el %, y la app calcula el sugerido de cada uno. Podés guardar los precios nuevos, cambiar alguno a mano, o solo cambiar el %.', ir: 'mas:precios', k: 'ganancia todos porcentaje general masivo margen categoria' },
   { en: ['mas:precios'], p: '¿Qué es el precio sugerido?', r: 'Es el precio para llegar a la ganancia que querés, según el costo. Lo ves al tocar el precio en Precios y stock.', k: 'sugerido precio margen' },
   { en: ['mas:precios'], p: '¿Cómo pongo categorías?', r: 'Más → Precios y stock → dejá apretado el yerba → <b>Ponerle categoría</b>.', ir: 'mas:precios', k: 'categoria categorias agrupar filtrar' },
   { en: ['mas:precios', 'inicio'], p: '¿Dónde veo cuánto stock me queda?', r: 'En el Inicio, en Stock, o en Más → <b>Precios y stock</b>.', ir: 'mas:precios', k: 'stock queda cuanto tengo inventario' },
@@ -2825,7 +3236,7 @@ function cmTip(k){
   clearTimeout(CM.tipT);
   CM.tipT = setTimeout(() => {
     if (CM.abierto || CM_ESC || cmClave() !== k) return;
-    CM.tip = primera ? '¡Hola! Soy <b>Cashimiro</b>. Si tenés alguna duda con la app, preguntame acá.' : '¿Primera vez en <b>' + CM_NOM[k] + '</b>? Si tenés dudas, preguntame.';
+    CM.tip = primera ? '¡Hola! Soy <b>Cashimiro</b>, tu ayudante. Si tenés alguna duda con la app, preguntame acá: estoy para ayudarte a crecer.' : '¿Primera vez en <b>' + CM_NOM[k] + '</b>? Si tenés dudas, preguntame.';
     CM.tipEn = k; CM.animo = 'feliz'; cmRender();
     CM.tipT = setTimeout(() => { CM.tip = ''; if (!CM.abierto) cmRender(); }, 6500);
   }, 900);
