@@ -349,7 +349,7 @@ body #cm.moviendo{z-index:62}
 <div id="cm"></div>
 <script>
 const ENVIVO = typeof google !== 'undefined' && google.script && google.script.run;
-const VERSION = '2026.12.07i';
+const VERSION = '2026.12.07j';
 const NEGOCIO0 = document.getElementById('navMarca').textContent.trim(), TITULO0 = document.title;
 let NEGOCIO = NEGOCIO0; try { NEGOCIO = localStorage.getItem('yerba_negocio') || NEGOCIO0; } catch (e) {}
 function ponerNombre(){
@@ -891,8 +891,10 @@ function novedades(){
   NOV_LISTO = true;
   let visto = ''; try { visto = localStorage.getItem('yerba_nov') || ''; } catch (e) {}
   if (visto === NOV_HOY) return;
-  try { localStorage.setItem('yerba_nov', NOV_HOY); } catch (e) {}
-  if (!NOV_VOLVIO || $('#capa').innerHTML || $('#bloqueo')) return;
+  const marcar = () => { try { localStorage.setItem('yerba_nov', NOV_HOY); } catch (e) {} };
+  if (!NOV_VOLVIO) return marcar();
+  if ($('#capa').innerHTML || $('#bloqueo')) { NOV_HECHO = false; return; }
+  marcar();
   if (visto === NOV_ID) return novHoy();
   Object.assign(PREF, { tema: 'claro', paleta: 'calabaza', vista: 'completa' }); guardarPref(); aplicarTema(); pintar();
   const barra = (w, op) => `<i style="display:block;height:6px;border-radius:3px;background:var(--hoja);opacity:${op || 1};width:${w}%"></i>`;
