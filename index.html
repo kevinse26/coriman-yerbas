@@ -224,8 +224,9 @@ nav.tabs .menos{display:none}
 #cm:empty{display:none}
 body.cm-vender #cm{bottom:calc(var(--alto-nav,68px) + 82px)}
 #app::after{content:"";display:block;height:72px}
-body:has(#capa .velo) #cm,body:has(#pregunta) #cm,body:has(.bloqueo) #cm,body:has(#novBarra) #cm{display:none}
-body:has(#novBarra) #app{padding-bottom:190px}
+body:has(#capa .velo) #cm,body:has(#pregunta) #cm,body:not(.cm-pin):has(.bloqueo) #cm,body:has(#novBarra) #cm,body.cm-fuera #cm{display:none}
+body.cm-pin #cm{z-index:61}
+body:has(#novBarra) #app{padding-bottom:130px}
 
 .cm-boton{width:54px;height:54px;border-radius:50%;padding:0;overflow:hidden;touch-action:none;cursor:grab;background:var(--papel);border:2px solid var(--papel);box-shadow:0 6px 18px rgba(20,27,51,.25);transition:transform .2s,width .2s,margin .2s}
 .cm-boton img{width:100%;height:100%;display:block}
@@ -309,7 +310,7 @@ body.cms-activo #cm{visibility:hidden}
 <div id="cm"></div>
 <script>
 const ENVIVO = typeof google !== 'undefined' && google.script && google.script.run;
-const VERSION = '2026.12.07d';
+const VERSION = '2026.12.07e';
 const NEGOCIO0 = document.getElementById('navMarca').textContent.trim(), TITULO0 = document.title;
 let NEGOCIO = NEGOCIO0; try { NEGOCIO = localStorage.getItem('yerba_negocio') || NEGOCIO0; } catch (e) {}
 function ponerNombre(){
@@ -325,6 +326,12 @@ function nombreAlDia(n){
   ponerNombre();
 }
 ponerNombre();
+function cmEntrada(m){
+  document.body.classList.toggle('cm-fuera', m === 'fuera');
+  document.body.classList.toggle('cm-pin', m === 'pin');
+  if (typeof cmAlEntrar === 'function') cmAlEntrar(m);
+}
+document.body.classList.add('cm-fuera');
 const GUIA_URL = 'https://docs.google.com/document/d/152mhs0PQLR-8Q6UzKP-7ugZpGCis1MEtNQQRyEb5wR0/view';
 let PREF = { tema: 'auto', paleta: 'original', ocultarAlAbrir: true, pinVolver: 0, medio: 'Transferencia', vista: 'simple', medallas: true, saludo: true };
 try { Object.assign(PREF, JSON.parse(localStorage.getItem('yerba_pref') || '{}')); } catch (e) {}
@@ -448,9 +455,10 @@ function bloquear(){
     <div id="bqErr" class="bad" style="font-size:14px;min-height:20px"></div>
     <button class="btn" id="bqOk" style="width:220px">Entrar</button>${linkOlvido()}</div>`;
   document.body.appendChild(d);
+  cmEntrada('pin');
   activarOlvido();
   const entrar = () => {
-    if ($('#bqPin').value.trim() === PIN) { d.remove(); try { localStorage.removeItem('yerba_salida'); } catch (e) {} }
+    if ($('#bqPin').value.trim() === PIN) { d.remove(); cmEntrada(null); try { localStorage.removeItem('yerba_salida'); } catch (e) {} }
     else { $('#bqErr').textContent = 'El PIN no es correcto.'; $('#bqPin').value = ''; $('#bqPin').focus(); }
   };
   $('#bqOk').onclick = entrar;
@@ -500,7 +508,7 @@ function llamar(fn, ...args){
     .then(j => { if (j.sesion) { SESION = j.sesion; try { localStorage.setItem('yerba_ses', SESION); } catch (e) {} } if (j.ok) return j.data; manejarError(String(j.error)); throw String(j.error); });
 }
 function pedirGoogle(msg){
-  $('#tabs').classList.add('oculto'); cerrarHoja();
+  $('#tabs').classList.add('oculto'); cerrarHoja(); cmEntrada('fuera');
   $('#app').innerHTML = `<div class="cargando" style="gap:16px">
     <div class="mate"></div><h1 style="margin:0;text-align:center">${esc(NEGOCIO)}</h1>
     <div class="sub" style="text-align:center;max-width:270px">Entrá con tu cuenta de Google. Solo pueden entrar las cuentas autorizadas.</div>
@@ -585,7 +593,7 @@ async function arrancar(){
   const conCopia = copia && !navigator.onLine;
   if (!conCopia && MODO === 'api' && CFG.clientId && !SESION && !tokenValido()) return pedirGoogle();
   if (!conCopia && MODO !== 'mock' && !PIN) return pedirPin();
-  $('#tabs').classList.remove('oculto');
+  $('#tabs').classList.remove('oculto'); cmEntrada(null);
   if (copia && navigator.onLine) return arrancarConCopia(copia);
   $('#app').innerHTML = '<div class="cargando"><div class="mate"></div>Cargando la planilla…</div>';
   try { if (navigator.onLine) await subirPendientes(); await recargar(); }
@@ -593,7 +601,7 @@ async function arrancar(){
 }
 function olvidarPin(){ PIN = ''; try { localStorage.removeItem('yerba_pin'); } catch (e) {} }
 function pedirPin(msg){
-  $('#tabs').classList.add('oculto'); cerrarHoja();
+  $('#tabs').classList.add('oculto'); cerrarHoja(); cmEntrada(MODO === 'api' && CFG.clientId ? 'pin' : 'fuera');
   $('#app').innerHTML = `<div class="cargando" style="gap:16px;height:auto;min-height:70vh;padding:16px 0">
     <div class="mate"></div>
     <h1 style="margin:0;text-align:center">${esc(NEGOCIO)}</h1>
@@ -810,6 +818,7 @@ function volarMarca(el, r0){
 function pintar(){
   if (!D) return;
   if (D.negocio !== undefined) nombreAlDia(D.negocio);
+  const nb = document.getElementById('novBarra'); if (nb && vista !== 'inicio') { nb.remove(); NOV_ORIGEN = ''; }
   const nav = $('#tabs'); if (nav && nav.offsetHeight) document.documentElement.style.setProperty('--alto-nav', nav.offsetHeight + 'px');
   const ancho = matchMedia('(min-width: 1024px)').matches;
   const navAbierto = $('#tabs').classList.contains('abierto');
@@ -867,23 +876,27 @@ function novedades(){
     });
   dibujar();
 }
-function novProbar(){
+let NOV_ORIGEN = '';
+function novProbar(origen){
+  if (origen) NOV_ORIGEN = origen;
   let b = $('#novBarra');
   if (!b) { b = document.createElement('div'); b.id = 'novBarra'; document.body.appendChild(b); }
-  b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(var(--alto-nav,68px) + 10px);z-index:50;background:var(--papel);border:1.5px solid var(--hoja);border-radius:16px;padding:12px;box-shadow:0 8px 24px rgba(0,0,0,.18);max-width:520px;margin:0 auto';
-  const chip = (v, t) => `<button class="chip ${PREF.vista === v ? 'on' : ''}" data-nb="${v}">${t}</button>`;
-  b.innerHTML = `<div style="font-weight:600;margin-bottom:4px">Así se ve el Inicio ${PREF.vista === 'completa' ? 'Completo' : 'Simple'}</div>
-    <div class="k" style="margin-bottom:8px">Mirá cómo queda, probá el otro y quedate con el que te resulte más cómodo.</div>
-    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">${chip('completa', '<i class="ti ti-list-details"></i> Completo')}${chip('simple', '<i class="ti ti-sparkles"></i> Simple')}
-      <button class="btn chico" data-nb="ok" style="width:auto;margin-left:auto;padding:8px 14px">Me quedo con este</button></div>`;
+  b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(var(--alto-nav,68px) + 10px);z-index:50;background:var(--papel);border:1.5px solid var(--hoja);border-radius:14px;padding:8px;box-shadow:0 6px 18px rgba(0,0,0,.16);max-width:420px;margin:0 auto';
+  const boton = (v, t, ic) => { const on = PREF.vista === v; return `<button class="${on ? 'btn' : 'btn sec'}" data-nb="${v}" style="flex:1;width:auto;margin:0;padding:9px 6px;font-size:15px;line-height:1.15;flex-direction:column;gap:2px"><span><i class="ti ${on ? 'ti-check' : ic}"></i> ${t}</span>${on ? '<span style="display:block;font-size:11px;font-weight:500;opacity:.85">Tocá de nuevo para elegirlo</span>' : ''}</button>`; };
+  b.innerHTML = `<div class="k" style="text-align:center;font-size:12px;margin:0 0 6px">Tocá uno para ver cómo queda tu Inicio</div>
+    <div style="display:flex;gap:8px;align-items:stretch">${boton('simple', 'Simple', 'ti-sparkles')}${boton('completa', 'Completa', 'ti-list-details')}</div>`;
   b.querySelectorAll('[data-nb]').forEach(x => x.onclick = () => {
     const v = x.dataset.nb;
-    if (v === 'ok') { b.remove(); toast('¡Listo! Lo cambiás cuando quieras en Configuración → Inicio.'); return pintar(); }
-    PREF.vista = v; guardarPref(); if (vista !== 'inicio') ir('inicio'); else pintar(); novProbar();
+    if (v === PREF.vista) {
+      b.remove();
+      const t = 'Listo: Inicio ' + (PREF.vista === 'completa' ? 'Completo' : 'Simple') + '.';
+      if (NOV_ORIGEN === 'config') { NOV_ORIGEN = ''; toast(t); return ir('config'); }
+      NOV_ORIGEN = ''; toast(t + ' Lo cambiás cuando quieras en Configuración → Inicio.'); return pintar();
+    }
+    PREF.vista = v; guardarPref(); if (vista !== 'inicio') ir('inicio'); else pintar(); novProbar(); window.scrollTo(0, 0);
   });
   if (vista !== 'inicio') ir('inicio');
-  const lote = $('#app [data-a="retAbrir"], #app [data-a="retCerrar"], #app [data-a="medallas"]'), tarjeta = lote && lote.closest('.card');
-  if (tarjeta) window.scrollTo(0, Math.max(0, tarjeta.getBoundingClientRect().top + window.scrollY - 12)); else window.scrollTo(0, 0);
+  window.scrollTo(0, 0);
 }
 function resumenMes(mes){
   const vs = D.ventas.filter(v => mesDe(v.fecha) === mes);
@@ -1636,8 +1649,8 @@ function vConfig(){
     <div class="chips">${PALETAS.map(p => op('paleta', p[0], `<span style="display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px;margin-right:6px;background:${p[2] || document.querySelector('meta[name="theme-color"]')?.dataset.claro || 'var(--hoja)'};box-shadow:inset 0 0 0 3.5px ${p[5] || 'transparent'}"></span>${p[1]}`)).join('')}</div>
     <div class="k" style="margin-top:8px">Se guarda en este celular. <b>Original</b> vuelve a los de siempre.</div></div>
   <div class="card" style="margin-top:8px"><div class="opcion">Inicio</div>
-    <div class="chips">${op('vista', 'simple', '<i class="ti ti-sparkles"></i> Simple')}${op('vista', 'completa', '<i class="ti ti-list-details"></i> Completo')}</div>
-    <div class="k" style="margin-top:8px"><b>Simple:</b> cómo viene tu lote y cuánto podés sacar, con el detalle a un toque. <b>Completo:</b> todos los números a la vista.</div></div>
+    <div class="chips">${['simple', 'completa'].map(v => `<button class="chip ${PREF.vista === v ? 'on' : ''}" data-a="vistaProbar" data-v="${v}">${v === 'simple' ? '<i class="ti ti-sparkles"></i> Simple' : '<i class="ti ti-list-details"></i> Completo'}</button>`).join('')}</div>
+    <div class="k" style="margin-top:8px">Al tocar uno te muestro tu Inicio así, para que veas la diferencia y elijas. <b>Simple:</b> cómo viene tu lote y cuánto podés sacar, con el detalle a un toque. <b>Completo:</b> todos los números a la vista.</div></div>
   <div class="card" style="margin-top:8px"><div class="opcion">Medallas</div>
     <div class="chips">${op('medallas', true, '<i class="ti ti-award"></i> Prendidas')}${op('medallas', false, 'Apagadas')}</div>
     <div class="k" style="margin-top:8px">Premios por lo que vas logrando. Si las apagás, no aparecen en Inicio.</div></div>
@@ -2912,6 +2925,7 @@ async function accion(a, el){
     case 'cambiarPin': return hojaCambiarPin();
     case 'accesos': return hojaAccesos();
     case 'nombreNeg': return hojaNombre();
+    case 'vistaProbar': PREF.vista = d.v; guardarPref(); return novProbar('config');
     case 'irBalance': return ir('mas', 'balance');
     case 'verContactar': filtroClientes = 'hoy'; return ir('clientes');
     case 'elegirCli': V.cliente = d.c; return pintar();
@@ -3167,7 +3181,7 @@ async function guardarSinRed(venta){
   toast('Sin señal: la venta quedó guardada en el celular y se sube sola cuando vuelva internet.');
 }
 const CM_IMG = 'data:image/webp;base64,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', CM_SOPORTE = '';
-const CM_NOM = { inicio: 'Inicio', vender: 'Vender', ventas: 'Ventas', clientes: 'Clientes', mas: 'Más', config: 'Configuración', 'mas:proximo': 'Próximo lote', 'mas:asistente': 'Asistente', 'mas:lotes': 'Lotes',
+const CM_NOM = { pin: 'el PIN', inicio: 'Inicio', vender: 'Vender', ventas: 'Ventas', clientes: 'Clientes', mas: 'Más', config: 'Configuración', 'mas:proximo': 'Próximo lote', 'mas:asistente': 'Asistente', 'mas:lotes': 'Lotes',
   'mas:precios': 'Precios y stock', 'mas:gastos': 'Gastos', 'mas:caja': 'Caja y retiros', 'mas:balance': 'Balance', 'mas:deben': 'Te deben', 'mas:contador': 'Para el contador', 'mas:avisos': 'Avisos cerrados' };
 const CM_AYUDA = [
   { en: ['inicio', 'mas:caja'], p: '¿Qué es «En caja»?', r: 'Es la plata del negocio: lo cobrado más lo que pusiste, menos los lotes pagados, los gastos y lo que sacaste. El detalle está en Más → <b>Caja y retiros</b>.', ir: 'mas:caja', k: 'caja plata efectivo' },
@@ -3223,8 +3237,8 @@ const CM_AYUDA = [
   { en: ['mas:balance'], p: '¿Cómo se calcula el costo de cada venta?', r: 'Lo primero que entra es lo primero que sale: se termina primero lo del lote más viejo, con su costo. Si un pedido salió más caro, cada venta lleva su costo correcto.', k: 'costo fifo calcula' },
   { en: ['mas:contador', 'mas'], p: 'Mi contador me pide los números', r: 'Más → <b>Para el contador</b> → elegí el mes o el lote → <b>Mandar el Excel</b>. No lleva teléfonos de clientes ni datos de acceso.', ir: 'mas:contador', k: 'contador excel impuestos numeros' },
   { en: ['config'], p: '¿Cómo cambio mi PIN?', r: 'Configuración → Privacidad → <b>Cambiar mi PIN</b>: el actual, el nuevo y repetirlo.', ir: 'config', k: 'pin cambiar clave' },
-  { en: ['config'], p: 'Me olvidé el PIN', r: 'No pasa nada. En la pantalla del PIN tocá <b>¿Te olvidaste el PIN?</b>, confirmá con tu cuenta de Google y elegí uno nuevo. Es solo tuyo: el de las otras personas no cambia. Si tu app entra solo con PIN, pedíselo a quien administra.', k: 'olvide pin clave contrasena recuperar perdi no me acuerdo' },
-  { en: ['config'], p: 'Quiero entrar con otro mail', r: 'Quien administra: Configuración → Personas y accesos → <b>Dar acceso a alguien</b> con el mail nuevo, y después <b>⋯</b> del mail viejo → <b>Quitarle el acceso</b>. Si el mail que cambiás es el tuyo y administrás, marcá <b>También administra</b> al dar el acceso, entrá con el mail nuevo y desde ahí quitá el viejo.', ir: 'config', k: 'mail email correo cambiar cuenta google otra' },
+  { en: ['config', 'pin'], p: 'Me olvidé el PIN', r: 'No pasa nada. En la pantalla del PIN tocá <b>¿Te olvidaste el PIN?</b>, confirmá con tu cuenta de Google y elegí uno nuevo. Es solo tuyo: el de las otras personas no cambia. Si tu app entra solo con PIN, pedíselo a quien administra.', k: 'olvide pin clave contrasena recuperar perdi no me acuerdo' },
+  { en: ['config', 'pin'], p: 'Quiero entrar con otro mail', r: 'Quien administra: Configuración → Personas y accesos → <b>Dar acceso a alguien</b> con el mail nuevo, y después <b>⋯</b> del mail viejo → <b>Quitarle el acceso</b>. Si el mail que cambiás es el tuyo y administrás, marcá <b>También administra</b> al dar el acceso, entrá con el mail nuevo y desde ahí quitá el viejo.', ir: 'config', k: 'mail email correo cambiar cuenta google otra' },
   { en: ['config'], p: 'La app me pide la cuenta de Google cada vez', r: 'La sesión dura 30 días. Abrila desde el ícono instalado, no en modo incógnito, y no borres los datos del navegador.', k: 'google sesion pide cuenta' },
   { en: ['config'], p: 'La app se ve vieja o no aparece lo nuevo', r: 'Cerrala del todo y volvé a abrirla. Para traer los datos al día: Configuración → <b>Actualizar</b>.', ir: 'config', k: 'vieja actualizar nuevo datos' },
   { en: ['config'], p: 'Sumar a un socio o ayudante a la app', r: 'Quien administra: Configuración → Personas y accesos → <b>Dar acceso a alguien</b>. Cada uno entra con su cuenta de Google y su PIN.', ir: 'config', k: 'acceso ayudante permiso persona entrar' },
@@ -3281,7 +3295,7 @@ const CM_AYUDA = [
   { en: ['mas:contador'], p: '¿Qué tiene el Excel para el contador?', r: 'Cuatro hojas: Resumen, Ventas, Compras y Gastos. Las reservadas y las anuladas no van; el consumo propio y los regalos van marcados.', k: 'excel hojas contiene trae' },
   { en: ['mas:contador', 'todas'], p: '¿Qué impuestos tengo que pagar?', r: 'Eso no te lo puedo responder: consultalo con tu contador. En Más → Para el contador tenés el Excel con los números que necesita.', ir: 'mas:contador', k: 'impuestos monotributo afip arca pagar iva' },
   { en: ['mas:avisos'], p: '¿Dónde veo los avisos que cerré?', r: 'Más → <b>Avisos cerrados</b>: con la fecha, el texto y la nota.', ir: 'mas:avisos', k: 'avisos cerrados ver' },
-  { en: ['config'], p: 'Me bloqueó por poner mal el PIN', r: 'Con 8 PIN incorrectos seguidos se bloquea 15 minutos. Esperá y probá de nuevo, o tocá <b>¿Te olvidaste el PIN?</b> para elegir uno nuevo con tu cuenta de Google.', k: 'bloqueo bloqueada pin incorrecto intentos' },
+  { en: ['config', 'pin'], p: 'Me bloqueó por poner mal el PIN', r: 'Con 8 PIN incorrectos seguidos se bloquea 15 minutos. Esperá y probá de nuevo, o tocá <b>¿Te olvidaste el PIN?</b> para elegir uno nuevo con tu cuenta de Google.', k: 'bloqueo bloqueada pin incorrecto intentos' },
   { en: ['config'], p: '¿Cómo cierro la sesión en este celular?', r: 'Configuración → <b>Cerrar sesión en este celular</b>. La próxima vez te pide Google y PIN.', ir: 'config', k: 'cerrar sesion salir' },
   { en: ['config'], p: '¿Cómo pongo el modo oscuro?', r: 'Configuración → Apariencia: Claro, Oscuro o Como el celular.', ir: 'config', k: 'oscuro claro tema color noche' },
   { en: ['config'], p: '¿Puedo cambiar los colores de la app?', r: 'Sí: Configuración → Apariencia → <b>Colores</b>. Tocás una gama y se ve al instante, en claro y en oscuro. <b>Original</b> vuelve a los de siempre. Se guarda en cada celular.', ir: 'config', k: 'colores color gama paleta cambiar verde marron azul gris rojo' },
@@ -3394,7 +3408,7 @@ function cmGuardarOff(){ try { localStorage.setItem('yerba_cmOff', CM_OFF ? '1' 
   }
   setTimeout(esperar, 800);
 })();
-function cmClave(){ if (vista === 'config' || sub === 'config') return 'config'; return vista === 'mas' && sub ? 'mas:' + sub : vista; }
+function cmClave(){ if (document.body.classList.contains('cm-pin')) return 'pin'; if (vista === 'config' || sub === 'config') return 'config'; return vista === 'mas' && sub ? 'mas:' + sub : vista; }
 function cmNorm(t){ return String(t).replace(/<[^>]+>/g, ' ').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); }
 const CM_NO = new Set('que como donde cuando cual para por con sin los las del una uno unos unas mis tus esta este esto eso hay hace hago puedo quiero tengo tiene app aplicacion algo pero porque esa ese'.split(' '));
 function cmBuscar(q){
@@ -3414,7 +3428,7 @@ function cmPregs(k){ return CM_AYUDA.filter(it => it.en.includes(k)); }
 function cmCuerpo(){
   const k = CM.en, boton = it => `<button class="cm-preg" data-cmp="${CM_AYUDA.indexOf(it)}">${it.p}</button>`;
   if (CM.resp) {
-    const it = CM.resp, dest = it.ir && it.ir !== k;
+    const it = CM.resp, dest = it.ir && it.ir !== k && k !== 'pin';
     return `<div class="cm-dice"><div class="cm-q">${it.p}</div>${it.r}</div><div class="cm-acc">
       ${dest ? `<button class="btn chico" data-cmx="ir"><i class="ti ti-arrow-right"></i> Llevame a ${CM_NOM[it.ir]}</button>` : ''}
       <button class="chip" data-cmx="volver"><i class="ti ti-chevron-left"></i> Otra pregunta</button></div>`;
@@ -3540,6 +3554,12 @@ function cmTip(k){
     CM.tipEn = k; CM.animo = 'feliz'; cmRender();
     CM.tipT = setTimeout(() => { CM.tip = ''; if (!CM.abierto) cmRender(); }, 6500);
   }, 900);
+}
+function cmAlEntrar(m){
+  const c = $('#cm'); if (!c) return;
+  if (CM.abierto) cmCerrar();
+  clearTimeout(CM.tipT); CM.tip = '';
+  if (m === 'pin') { c.dataset.listo = ''; cmRender(); cmUbicar(); }
 }
 function cmPintar(){
   const c = $('#cm'); if (!c) return;
