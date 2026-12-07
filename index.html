@@ -206,10 +206,14 @@ nav.tabs .menos{display:none}
 }
 .nav-marca{display:none}
 @media (min-width: 1024px){
-  .nav-marca{display:flex;padding:0 10px 16px;margin:0;white-space:nowrap;cursor:pointer;border-radius:10px}
+  .nav-marca{display:flex;padding:0 10px 16px;margin:0;overflow-wrap:anywhere;cursor:pointer;border-radius:10px;max-height:110px}
+  .nav-marca.largo{font-size:17px;line-height:1.2}
   .nav-marca:hover{opacity:.8}
-  body.en-inicio .nav-marca{visibility:hidden}
+  body.en-inicio .nav-marca{visibility:hidden;max-height:0;padding-bottom:0}
+  body.nav-listo .nav-marca{transition:max-height .48s cubic-bezier(.22,.8,.24,1),padding-bottom .48s cubic-bezier(.22,.8,.24,1)}
+  #novBarra{bottom:24px!important;left:228px!important}
 }
+@media (min-width: 1024px) and (prefers-reduced-motion: reduce){body.nav-listo .nav-marca{transition:none}}
 .marca-vuela{position:relative;z-index:30;transform-origin:left top}
 .entra-der{animation:entraDer .25s ease-out}.entra-izq{animation:entraIzq .25s ease-out}
 @keyframes entraDer{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}
@@ -305,7 +309,22 @@ body.cms-activo #cm{visibility:hidden}
 <div id="cm"></div>
 <script>
 const ENVIVO = typeof google !== 'undefined' && google.script && google.script.run;
-const VERSION = '2026.12.07c';
+const VERSION = '2026.12.07d';
+const NEGOCIO0 = document.getElementById('navMarca').textContent.trim(), TITULO0 = document.title;
+let NEGOCIO = NEGOCIO0; try { NEGOCIO = localStorage.getItem('yerba_negocio') || NEGOCIO0; } catch (e) {}
+function ponerNombre(){
+  document.title = TITULO0.split(NEGOCIO0).join(NEGOCIO);
+  document.querySelectorAll('meta[name="apple-mobile-web-app-title"],meta[name="application-name"]').forEach(m => m.setAttribute('content', NEGOCIO));
+  const n = document.getElementById('navMarca'); if (n) { n.textContent = NEGOCIO; n.classList.toggle('largo', NEGOCIO.length > 18); }
+}
+function nombreAlDia(n){
+  n = String(n || '').trim() || NEGOCIO0;
+  if (n === NEGOCIO) return;
+  NEGOCIO = n;
+  try { if (n === NEGOCIO0) localStorage.removeItem('yerba_negocio'); else localStorage.setItem('yerba_negocio', n); } catch (e) {}
+  ponerNombre();
+}
+ponerNombre();
 const GUIA_URL = 'https://docs.google.com/document/d/152mhs0PQLR-8Q6UzKP-7ugZpGCis1MEtNQQRyEb5wR0/view';
 let PREF = { tema: 'auto', paleta: 'original', ocultarAlAbrir: true, pinVolver: 0, medio: 'Transferencia', vista: 'simple', medallas: true, saludo: true };
 try { Object.assign(PREF, JSON.parse(localStorage.getItem('yerba_pref') || '{}')); } catch (e) {}
@@ -423,7 +442,7 @@ function revisarBloqueo(){
 function bloquear(){
   const d = document.createElement('div'); d.id = 'bloqueo'; d.className = 'bloqueo';
   d.innerHTML = `<div class="cargando" style="gap:14px;height:100vh"><div class="mate"></div>
-    <h1 style="margin:0;text-align:center">Coriman Yerbas</h1>
+    <h1 style="margin:0;text-align:center">${esc(NEGOCIO)}</h1>
     <div class="sub">Poné el PIN para seguir</div>
     <label class="campo" style="width:220px;text-align:center"><span>PIN</span><input id="bqPin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" style="text-align:center;font-size:24px;letter-spacing:.3em"></label>
     <div id="bqErr" class="bad" style="font-size:14px;min-height:20px"></div>
@@ -483,7 +502,7 @@ function llamar(fn, ...args){
 function pedirGoogle(msg){
   $('#tabs').classList.add('oculto'); cerrarHoja();
   $('#app').innerHTML = `<div class="cargando" style="gap:16px">
-    <div class="mate"></div><h1 style="margin:0;text-align:center">Coriman Yerbas</h1>
+    <div class="mate"></div><h1 style="margin:0;text-align:center">${esc(NEGOCIO)}</h1>
     <div class="sub" style="text-align:center;max-width:270px">Entrá con tu cuenta de Google. Solo pueden entrar las cuentas autorizadas.</div>
     <div id="gBoton" style="min-height:44px"></div>
     ${msg ? `<div class="bad" style="font-size:14px;text-align:center;max-width:270px">${esc(msg)}</div>` : ''}</div>`;
@@ -577,7 +596,7 @@ function pedirPin(msg){
   $('#tabs').classList.add('oculto'); cerrarHoja();
   $('#app').innerHTML = `<div class="cargando" style="gap:16px;height:auto;min-height:70vh;padding:16px 0">
     <div class="mate"></div>
-    <h1 style="margin:0;text-align:center">Coriman Yerbas</h1>
+    <h1 style="margin:0;text-align:center">${esc(NEGOCIO)}</h1>
     <div class="sub" style="text-align:center;max-width:260px">Poné el PIN del negocio. Se pide una sola vez en este celular.</div>
     <label class="campo" style="width:220px;text-align:center"><span>PIN</span><input id="inPin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" style="text-align:center;font-size:24px;letter-spacing:.3em"></label>
     ${msg ? `<div class="bad" style="font-size:14px">${esc(msg)}</div>` : ''}
@@ -790,6 +809,7 @@ function volarMarca(el, r0){
 }
 function pintar(){
   if (!D) return;
+  if (D.negocio !== undefined) nombreAlDia(D.negocio);
   const nav = $('#tabs'); if (nav && nav.offsetHeight) document.documentElement.style.setProperty('--alto-nav', nav.offsetHeight + 'px');
   const ancho = matchMedia('(min-width: 1024px)').matches;
   const navAbierto = $('#tabs').classList.contains('abierto');
@@ -806,6 +826,7 @@ function pintar(){
   let desde = null;
   if (enCompu && vistaPintada && deInicio !== aInicio) { const el = deInicio ? $('#app .marca.grande') : $('#navMarca'); if (el) desde = el.getBoundingClientRect(); }
   $('#app').innerHTML = avisoRed() + f();
+  if (vistaPintada) document.body.classList.add('nav-listo');
   document.body.classList.toggle('en-inicio', aInicio);
   if (desde) volarMarca(aInicio ? $('#app .marca.grande') : $('#navMarca'), desde);
   vistaPintada = vista;
@@ -1072,7 +1093,7 @@ function vInicio(){
   const pend = D.recientes.filter(r => !r.anulada && r.estado === 'Pendiente').length;
   let html = `
   <div style="display:flex;justify-content:space-between;align-items:flex-start">
-    <div><div class="marca grande"><i></i>Coriman Yerbas</div><div class="sub">${fecha.charAt(0).toUpperCase() + fecha.slice(1)}</div><h1 style="margin-bottom:4px">${saludo}${nombreUsuario() ? ', ' + esc(nombreUsuario()) : ''}</h1><div class="animo">${esc(fraseAnimo())}</div></div>
+    <div><div class="marca grande"><i></i>${esc(NEGOCIO)}</div><div class="sub">${fecha.charAt(0).toUpperCase() + fecha.slice(1)}</div><h1 style="margin-bottom:4px">${saludo}${nombreUsuario() ? ', ' + esc(nombreUsuario()) : ''}</h1><div class="animo">${esc(fraseAnimo())}</div></div>
     <span style="margin-top:6px;display:flex;gap:6px">${ojoBtn()}<button class="chip" data-a="config" aria-label="Configuración" title="Configuración"><i class="ti ti-settings" style="font-size:17px"></i></button></span>
   </div>
   <div class="tablero"><div class="col ca">
@@ -1340,7 +1361,7 @@ function vMas(){
     ${item('avisos', 'Avisos cerrados', AVC.lista.length ? AVC.lista.length + (AVC.lista.length === 1 ? ' aviso guardado' : ' avisos guardados') : 'Los que cierres desde Inicio quedan acá', 'ti-archive')}
   </div>
   <button class="btn sec chico" data-a="recargar" style="margin-top:16px"><i class="ti ti-refresh"></i> Actualizar datos</button>
-  <div style="margin-top:28px;text-align:center"><div class="marca" style="justify-content:center"><i></i>Coriman Yerbas</div>
+  <div style="margin-top:28px;text-align:center"><div class="marca" style="justify-content:center"><i></i>${esc(NEGOCIO)}</div>
   <div class="k">Lo que cargás acá queda en la planilla y lo ves también en la compu.</div></div>`;
 }
 function porMes(){
@@ -1568,6 +1589,37 @@ function accionAcceso(tipo, email){
       boton: 'Cambiar PIN', listo: 'Listo: el PIN del negocio cambió' });
   }
 }
+async function hojaNombre(){
+  const t = '<h2>Nombre de tu emprendimiento</h2>';
+  if (MODO === 'api') {
+    hoja(t + '<div class="cargando" style="min-height:120px"><div class="mate"></div>Cargando…</div>');
+    try { ACC = await llamar('accesos'); } catch (e) { cerrarHoja(); return error(e); }
+    if (!ACC.admin) return hoja(t + '<div class="stack"><div class="aviso"><i class="ti ti-lock"></i><span>El nombre lo cambia quien administra la app. Si querés otro, pedíselo.</span></div><button class="btn sec" onclick="cerrarHoja()">Listo</button></div>');
+  }
+  hoja(t + `<div class="stack">
+    <div class="k">Es el nombre que ves arriba en la app y al entrar. Lo ven todos los que usan la app. Solo cambia el título: tus ventas, la planilla y las cuentas quedan igual.</div>
+    <label class="campo"><span>Nombre</span><input id="nNombre" type="text" maxlength="40" autocomplete="off" value="${esc(NEGOCIO)}"></label>
+    <label class="campo"><span>Tu PIN, para confirmar</span><input id="nPin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" style="font-size:22px;letter-spacing:.3em"></label>
+    <div class="k"><i class="ti ti-info-circle"></i> El nombre debajo del ícono del celular no cambia solo. En iPhone, borrá el ícono y volvé a agregar la app. En Android, pedile a quien te instaló la app que lo actualice.</div>
+    <div id="nErr" class="bad" style="font-size:14px;min-height:20px"></div>
+    <button class="btn" id="nOk">Guardar nombre</button><button class="btn sec" onclick="cerrarHoja()">Volver</button></div>`, () => {
+    const err = m => { $('#nErr').textContent = m || ''; };
+    $('#nNombre').oninput = () => err('');
+    $('#nPin').oninput = () => { $('#nPin').value = $('#nPin').value.replace(/[^0-9]/g, ''); err(''); };
+    $('#nOk').onclick = async () => {
+      const n = $('#nNombre').value.replace(/ +/g, ' ').trim();
+      if (n.length < 2 || n.length > 40) return err('El nombre tiene que tener entre 2 y 40 letras.');
+      const pin = $('#nPin').value; if (!pin) return err('Poné tu PIN para confirmar.');
+      $('#nOk').disabled = true; $('#nOk').textContent = 'Guardando…';
+      try {
+        const r = await llamar('cambiarNombre', n, pin);
+        const final = (r && r.negocio) || n;
+        if (D) { D.negocio = final; guardarCopia(); }
+        nombreAlDia(final); cerrarHoja(); pintar(); toast('Listo: ahora la app se llama ' + final);
+      } catch (e) { $('#nOk').disabled = false; $('#nOk').textContent = 'Guardar nombre'; err(e === ERR_RED ? 'Sin conexión: probá cuando vuelva internet.' : typeof e === 'string' ? e : 'No se pudo guardar. Probá de nuevo.'); }
+    };
+  });
+}
 function vConfig(){
   const op = (k, v, t) => `<button class="chip ${String(PREF[k]) === String(v) ? 'on' : ''}" data-a="pref" data-k="${k}" data-v="${v}">${t}</button>`;
   let email = ''; try { email = localStorage.getItem('yerba_email') || ''; } catch (e) {}
@@ -1575,6 +1627,8 @@ function vConfig(){
   const n = PENDIENTES.length;
   const fila = (t, d, extra) => `<div class="row"><span>${t}${d ? `<div class="k">${d}</div>` : ''}</span>${extra || ''}</div>`;
   return `<button class="chip" data-a="irInicio" style="margin-bottom:6px"><i class="ti ti-chevron-left"></i> Inicio</button><h1>Configuración</h1>
+  <h2>Tu emprendimiento</h2>
+  <div class="list">${fila('Nombre de tu emprendimiento', esc(NEGOCIO), MODO !== 'gas' ? '<button class="chip" data-a="nombreNeg"><i class="ti ti-pencil"></i> Cambiar</button>' : '')}</div>
   <h2>Apariencia</h2>
   <div class="card"><div class="opcion">Tema</div>
     <div class="chips">${op('tema', 'auto', '<i class="ti ti-device-mobile"></i> Como el celular')}${op('tema', 'claro', '<i class="ti ti-sun"></i> Claro')}${op('tema', 'oscuro', '<i class="ti ti-moon"></i> Oscuro')}</div></div>
@@ -2857,6 +2911,7 @@ async function accion(a, el){
     case 'verVentas': return ir('ventas');
     case 'cambiarPin': return hojaCambiarPin();
     case 'accesos': return hojaAccesos();
+    case 'nombreNeg': return hojaNombre();
     case 'irBalance': return ir('mas', 'balance');
     case 'verContactar': filtroClientes = 'hoy'; return ir('clientes');
     case 'elegirCli': V.cliente = d.c; return pintar();
@@ -3232,6 +3287,7 @@ const CM_AYUDA = [
   { en: ['config'], p: '¿Puedo cambiar los colores de la app?', r: 'Sí: Configuración → Apariencia → <b>Colores</b>. Tocás una gama y se ve al instante, en claro y en oscuro. <b>Original</b> vuelve a los de siempre. Se guarda en cada celular.', ir: 'config', k: 'colores color gama paleta cambiar verde marron azul gris rojo' },
   { en: ['config'], p: '¿Puede pedirme el PIN cada vez que vuelvo a la app?', r: 'Sí: Configuración → Privacidad → <b>Pedir el PIN al volver a la app</b> (nunca, a los 5 o a los 30 minutos).', ir: 'config', k: 'pin volver bloquear prestar celular' },
   { en: ['config'], p: '¿Cómo cambio la forma de pago que viene marcada?', r: 'Configuración → Ventas → <b>Forma de pago que viene marcada</b>.', ir: 'config', k: 'forma pago predeterminada marcada defecto' },
+  { en: ['config'], p: '¿Cómo le cambio el nombre a la app?', r: 'Configuración → <b>Tu emprendimiento</b> → <b>Cambiar</b>. Lo cambia quien administra, con su PIN, y lo ven todos. Solo cambia el título: tus ventas y la planilla quedan igual. El nombre debajo del ícono del celular no cambia solo: en iPhone, borrá el ícono y volvé a agregar la app.', ir: 'config', k: 'nombre emprendimiento negocio titulo cambiar llama marca' },
   { en: ['config'], p: '¿Cómo le saco el acceso a alguien?', r: 'Quien administra: Configuración → Personas y accesos → <b>⋯</b> de esa persona → quitarle el acceso.', ir: 'config', k: 'quitar sacar acceso persona' },
   { en: ['config'], p: '¿Cómo cambio el PIN del negocio?', r: 'Quien administra: Configuración → Personas y accesos → <b>Cambiar el PIN del negocio</b>.', ir: 'config', k: 'pin negocio cambiar' },
   { en: ['todas'], p: '¿Dónde se guardan mis datos? ¿Están seguros?', r: 'En una planilla de Google en tu propia cuenta. Si un día dejás la app, la planilla queda con toda tu información. Los PIN se guardan cifrados: nadie los puede leer.', k: 'datos seguros guardan planilla google privacidad seguridad' },
