@@ -349,7 +349,7 @@ body #cm.moviendo{z-index:62}
 <div id="cm"></div>
 <script>
 const ENVIVO = typeof google !== 'undefined' && google.script && google.script.run;
-const VERSION = '2026.12.07j';
+const VERSION = '2026.12.07k';
 const NEGOCIO0 = document.getElementById('navMarca').textContent.trim(), TITULO0 = document.title;
 let NEGOCIO = NEGOCIO0; try { NEGOCIO = localStorage.getItem('yerba_negocio') || NEGOCIO0; } catch (e) {}
 function ponerNombre(){
@@ -887,6 +887,18 @@ function pintar(){
   cmPintar();
   if (!NOV_HECHO && aInicio) { NOV_HECHO = true; setTimeout(novedades, 700); }
 }
+function novPiezas(){
+  const barra = (w, op) => `<i style="display:block;height:6px;border-radius:3px;background:var(--hoja);opacity:${op || 1};width:${w}%"></i>`;
+  const caja = h => `<span style="display:flex;flex-direction:column;gap:4px;background:var(--papel);border:1px solid var(--borde);border-radius:8px;padding:6px">${h}</span>`;
+  const mini = {
+    completa: `<span style="display:grid;grid-template-columns:1fr 1fr;gap:5px">${caja(barra(60) + barra(40, .4))}${caja(barra(70) + barra(30, .4))}${caja(barra(50) + barra(80, .4))}${caja(barra(65) + barra(45, .4))}</span>`,
+    simple: `<span style="display:flex;flex-direction:column;gap:5px">${caja(barra(45) + '<i style="display:block;height:10px;border-radius:5px;background:var(--vacio);overflow:hidden"><i style="display:block;height:10px;width:65%;background:var(--hoja)"></i></i>' + barra(80, .4))}${caja(barra(35, .6))}</span>`
+  };
+  const tarjeta = (v, t, d) => `<button class="card" data-nv="${v}" style="text-align:left;display:flex;flex-direction:column;gap:8px;padding:10px;border:${PREF.vista === v ? '2px solid var(--hoja)' : '1px solid var(--borde)'};cursor:pointer">
+    <span style="display:flex;justify-content:space-between;align-items:center;gap:6px"><b>${t}</b><i class="ti ${PREF.vista === v ? 'ti-circle-check-filled' : 'ti-circle'}" style="color:var(--hoja);font-size:20px"></i></span>
+    <span style="width:100%">${mini[v]}</span><span class="k" style="font-size:12.5px;line-height:1.35">${d}</span></button>`;
+  return { tarjeta };
+}
 function novedades(){
   NOV_LISTO = true;
   let visto = ''; try { visto = localStorage.getItem('yerba_nov') || ''; } catch (e) {}
@@ -897,15 +909,7 @@ function novedades(){
   marcar();
   if (visto === NOV_ID) return novHoy();
   Object.assign(PREF, { tema: 'claro', paleta: 'calabaza', vista: 'completa' }); guardarPref(); aplicarTema(); pintar();
-  const barra = (w, op) => `<i style="display:block;height:6px;border-radius:3px;background:var(--hoja);opacity:${op || 1};width:${w}%"></i>`;
-  const caja = h => `<span style="display:flex;flex-direction:column;gap:4px;background:var(--papel);border:1px solid var(--borde);border-radius:8px;padding:6px">${h}</span>`;
-  const mini = {
-    completa: `<span style="display:grid;grid-template-columns:1fr 1fr;gap:5px">${caja(barra(60) + barra(40, .4))}${caja(barra(70) + barra(30, .4))}${caja(barra(50) + barra(80, .4))}${caja(barra(65) + barra(45, .4))}</span>`,
-    simple: `<span style="display:flex;flex-direction:column;gap:5px">${caja(barra(45) + '<i style="display:block;height:10px;border-radius:5px;background:var(--vacio);overflow:hidden"><i style="display:block;height:10px;width:65%;background:var(--hoja)"></i></i>' + barra(80, .4))}${caja(barra(35, .6))}</span>`
-  };
-  const tarjeta = (v, t, d) => `<button class="card" data-nv="${v}" style="text-align:left;display:flex;flex-direction:column;gap:8px;padding:10px;border:${PREF.vista === v ? '2px solid var(--hoja)' : '1px solid var(--borde)'};cursor:pointer">
-    <span style="display:flex;justify-content:space-between;align-items:center;gap:6px"><b>${t}</b><i class="ti ${PREF.vista === v ? 'ti-circle-check-filled' : 'ti-circle'}" style="color:var(--hoja);font-size:20px"></i></span>
-    <span style="width:100%">${mini[v]}</span><span class="k" style="font-size:12.5px;line-height:1.35">${d}</span></button>`;
+  const { tarjeta } = novPiezas();
   const item = (ic, t) => `<div style="display:flex;gap:10px;align-items:flex-start;margin-top:8px"><i class="ti ${ic}" style="font-size:20px;color:var(--hoja)"></i><span style="flex:1;font-size:14px;line-height:1.45">${t}</span></div>`;
   const dibujar = () => hoja(`<h2 style="margin-top:0"><i class="ti ti-sparkles"></i> ¡La app se renovó!</h2>
     <div class="k" style="font-size:14px;margin-bottom:12px">Hicimos varios cambios para que veas más fácil cómo viene tu negocio. Te contamos lo principal.</div>
@@ -927,8 +931,14 @@ function novedades(){
 function novHoy(){
   CM_VISTO['inicio:orden'] = 1; try { localStorage.setItem('yerba_cmVisto', JSON.stringify(CM_VISTO)); } catch (e) {}
   const item = (ic, t) => `<div style="display:flex;gap:10px;align-items:flex-start;margin-top:10px"><i class="ti ${ic}" style="font-size:20px;color:var(--hoja)"></i><span style="flex:1;font-size:14px;line-height:1.45">${t}</span></div>`;
-  hoja(`<h2 style="margin-top:0"><i class="ti ti-sparkles"></i> Novedades de hoy</h2>
+  const { tarjeta } = novPiezas();
+  const dibujar = () => hoja(`<h2 style="margin-top:0"><i class="ti ti-sparkles"></i> Novedades de hoy</h2>
     <div class="k" style="font-size:14px">Sumamos cosas para que veas mejor cómo viene tu negocio y la app quede a tu gusto.</div>
+    <div class="opcion" style="margin-top:14px">¿Cómo querés ver el Inicio?</div>
+    <div class="k" style="margin-bottom:8px">Hay dos formas. Elegí la que te quede más cómoda: la cambiás cuando quieras en Configuración.</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${tarjeta('completa', 'Completo', 'Todos los números a la vista.')}${tarjeta('simple', 'Simple', 'Cómo viene tu lote y cuánto podés sacar. El detalle, a un toque.')}</div>
+    <button class="btn sec chico" id="nhVer" style="margin-top:8px"><i class="ti ti-eye"></i> Ver cómo queda en mi Inicio</button>
+    <div class="opcion" style="margin-top:14px">Lo nuevo</div>
     ${item('ti-arrows-move', '<b>Acomodá tu Inicio y tu Balance:</b> dejá apretado un bloque hasta que se sacuda y deslizalo adonde quieras. En la compu también lo pasás a la otra columna.')}
     ${item('ti-chart-donut', '<b>Balance:</b> un gráfico de torta te muestra cuánto dejó cada lote y cuánto de esa ganancia sacaste para vos.')}
     ${item('ti-calendar-stats', '<b>Historial</b> (en Más): cómo te fue mes a mes, lote por lote y en todo el año.')}
@@ -938,8 +948,11 @@ function novHoy(){
     ${item('ti-message-chatbot', '<b>Cashimiro</b> ahora se queda donde lo dejes: llevalo a cualquier lugar de la pantalla.')}
     <button class="btn" id="nhProbar" style="margin-top:16px"><i class="ti ti-arrows-move"></i> Probar acomodar mi Inicio</button>
     <button class="btn sec chico" onclick="cerrarHoja()" style="margin-top:8px">¡Genial, a vender!</button>`, c => {
+      c.querySelectorAll('[data-nv]').forEach(x => x.onclick = () => { PREF.vista = x.dataset.nv; guardarPref(); pintar(); dibujar(); });
+      c.querySelector('#nhVer').onclick = () => { cerrarHoja(); novProbar(); };
       c.querySelector('#nhProbar').onclick = () => { cerrarHoja(); if (vista !== 'inicio') ir('inicio'); setTimeout(iniEntrar, 350); };
     });
+  dibujar();
 }
 let NOV_ORIGEN = '';
 function novProbar(origen){
