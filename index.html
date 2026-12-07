@@ -225,6 +225,17 @@ body:has(#novBarra) #app{padding-bottom:190px}
 
 .cm-boton{width:54px;height:54px;border-radius:50%;padding:0;overflow:hidden;touch-action:none;cursor:grab;background:var(--papel);border:2px solid var(--papel);box-shadow:0 6px 18px rgba(20,27,51,.25);transition:transform .2s,width .2s,margin .2s}
 .cm-boton img{width:100%;height:100%;display:block}
+.cms{position:fixed;left:0;right:0;bottom:calc(var(--alto-nav,68px) + 4px);z-index:41;display:flex;flex-direction:column;align-items:center;pointer-events:none}
+.cms-globo{pointer-events:auto;max-width:300px;margin:0 18px 8px;background:var(--papel);color:var(--tinta);border-radius:18px;padding:13px 16px;font-size:16px;line-height:1.4;box-shadow:0 8px 24px rgba(20,27,51,.22);position:relative;opacity:0;transform:translateY(10px) scale(.96);transition:opacity .3s .35s,transform .3s .35s;cursor:pointer}
+.cms-globo::after{content:"";position:absolute;left:50%;bottom:-8px;width:16px;height:16px;background:var(--papel);transform:translateX(-50%) rotate(45deg);border-radius:3px}
+.cms-cuerpo{pointer-events:auto;width:200px;height:auto;display:block;cursor:pointer;transform-origin:50% 100%;transform:translateY(120%);transition:transform .55s cubic-bezier(.2,1.2,.4,1)}
+.cms.ve .cms-cuerpo{transform:none}
+.cms.ve .cms-globo{opacity:1;transform:none}
+.cms.va .cms-globo{opacity:0;transition:opacity .15s}
+.cms.va .cms-cuerpo{transition:transform .55s cubic-bezier(.4,0,.6,1),opacity .12s .45s;opacity:0}
+body.cms-activo #cm{visibility:hidden}
+@media (min-width:1024px){.cms{left:auto;right:24px;bottom:24px;align-items:flex-end}.cms-globo::after{left:auto;right:70px}}
+@media (prefers-reduced-motion:reduce){.cms-cuerpo,.cms-globo,.cms.va .cms-cuerpo{transition:none!important}}
 .cm-boton:active{transform:scale(.94)}
 .cm-boton.feliz{animation:cmSalta .6s ease-out}
 .cm-boton.duda img{animation:cmDuda 1s ease-in-out}
@@ -283,6 +294,9 @@ body:has(#novBarra) #app{padding-bottom:190px}
     <button data-v="mas" data-s="gastos" class="subnav"><i class="ti ti-receipt-2"></i>Gastos</button>
     <button data-v="mas" data-s="caja" class="subnav"><i class="ti ti-cash"></i>Caja y retiros</button>
     <button data-v="mas" data-s="balance" class="subnav"><i class="ti ti-chart-bar"></i>Balance</button>
+    <button data-v="mas" data-s="contador" class="subnav"><i class="ti ti-file-spreadsheet"></i>Para el contador</button>
+    <button data-v="mas" data-s="avisos" class="subnav"><i class="ti ti-archive"></i>Avisos cerrados</button>
+    <button data-v="mas" data-s="asistente" class="subnav"><i class="ti ti-message-chatbot"></i>Asistente</button>
     <button data-v="config" class="subnav"><i class="ti ti-settings"></i>Configuración</button>
     <button class="menos" data-nav="cerrar"><i class="ti ti-chevron-up"></i>Menos</button>
   </div>
@@ -291,13 +305,13 @@ body:has(#novBarra) #app{padding-bottom:190px}
 <div id="cm"></div>
 <script>
 const ENVIVO = typeof google !== 'undefined' && google.script && google.script.run;
-const VERSION = '2026.12.07b';
+const VERSION = '2026.12.07c';
 const GUIA_URL = 'https://docs.google.com/document/d/152mhs0PQLR-8Q6UzKP-7ugZpGCis1MEtNQQRyEb5wR0/view';
-let PREF = { tema: 'auto', paleta: 'original', ocultarAlAbrir: true, pinVolver: 0, medio: 'Transferencia', vista: 'simple', medallas: true };
+let PREF = { tema: 'auto', paleta: 'original', ocultarAlAbrir: true, pinVolver: 0, medio: 'Transferencia', vista: 'simple', medallas: true, saludo: true };
 try { Object.assign(PREF, JSON.parse(localStorage.getItem('yerba_pref') || '{}')); } catch (e) {}
 function guardarPref(){ try { localStorage.setItem('yerba_pref', JSON.stringify(PREF)); } catch (e) {} }
 const NOV_ID = '2026-12';
-let NOV_VOLVIO = false, NOV_HECHO = false;
+let NOV_VOLVIO = false, NOV_HECHO = false, NOV_LISTO = false;
 try { NOV_VOLVIO = ['pref', 'pin', 'ses', 'ultVez', 'copia', 'medallas'].some(k => localStorage.getItem('yerba_' + k) != null); } catch (e) {}
 const mqOscuro = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
 function aplicarTema(){
@@ -800,6 +814,7 @@ function pintar(){
   if (!NOV_HECHO && aInicio) { NOV_HECHO = true; setTimeout(novedades, 700); }
 }
 function novedades(){
+  NOV_LISTO = true;
   let visto = ''; try { visto = localStorage.getItem('yerba_nov') || ''; } catch (e) {}
   if (visto === NOV_ID) return;
   try { localStorage.setItem('yerba_nov', NOV_ID); } catch (e) {}
@@ -821,7 +836,7 @@ function novedades(){
     <div class="k" style="margin-bottom:8px">Ahora hay dos formas. Elegí la que te quede más cómoda: la podés cambiar cuando quieras.</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${tarjeta('completa', 'Completo', 'Todos los números a la vista.')}${tarjeta('simple', 'Simple', 'Cómo viene tu lote y cuánto podés sacar. El detalle, a un toque.')}</div>
     ${item('ti-palette', 'Te pusimos los colores <b>Calabaza</b> en modo <b>Claro</b>. Hay más colores en Configuración → <b>Apariencia</b>.')}
-    ${item('ti-message-chatbot', 'Si no querés ver a <b>Cashimiro</b>, el asistente, lo apagás en Configuración. Para volver a tenerlo: Más → <b>Asistente</b>.')}
+    ${item('ti-message-chatbot', '<b>Cashimiro</b>, el asistente, ahora te saluda cada día. Todo lo suyo está en Más → <b>Asistente</b>: apagar el saludo (él sigue abajo para ayudarte), esconderlo o apagarlo del todo.')}
     ${item('ti-award', 'Ganás <b>medallas</b> por lo que vas logrando. Si no las querés ver, se apagan en Configuración.')}
     ${MODO === 'api' && CFG && CFG.clientId ? item('ti-lock-open', 'Si te olvidás el PIN, lo recuperás con tu cuenta de Google.') : ''}
     <button class="btn" id="nvProbar" style="margin-top:16px"><i class="ti ti-eye"></i> Ver cómo queda en mi Inicio</button>
@@ -1310,6 +1325,7 @@ function vMas(){
   if (sub === 'deben') return vDeben();
   if (sub === 'contador') return vContador();
   if (sub === 'avisos') return vAvisos();
+  if (sub === 'asistente') return vAsistente();
   const lote = loteAbierto(); const baldo = D.productos[0];
   const item = (s, t, d, ic) => `<button class="card" style="text-align:left;display:flex;gap:12px;align-items:center" data-a="sub" data-s="${s}"><span class="mas-ic"><i class="ti ${ic}"></i></span><span style="flex:1"><span style="font-weight:600;font-size:16px">${t}</span><div class="k">${d}</div></span><i class="ti ti-chevron-right" style="font-size:20px;color:var(--gris)"></i></button>`;
   return `${cabecera('Más')}<div class="stack">
@@ -1320,7 +1336,7 @@ function vMas(){
     ${item('caja', 'Caja y retiros', 'Hoy podés sacar ' + plata(plataLibre().libre) + ' sin frenar el negocio', 'ti-cash')}
     ${item('balance', 'Balance y ganancias', 'Dónde está la plata y cuánto ganás', 'ti-chart-bar')}
     ${item('contador', 'Para el contador', 'Excel con ventas, compras y gastos del mes o del lote', 'ti-file-spreadsheet')}
-    <button class="card" style="text-align:left;display:flex;gap:12px;align-items:center" data-a="cmMas"><span class="mas-ic"><i class="ti ti-message-chatbot"></i></span><span style="flex:1"><span style="font-weight:600;font-size:16px">Asistente</span><div class="k">${CM_OFF ? 'Apagado · tocá para volver a tenerlo en Inicio' : CM_ESC ? 'Escondido · tocá para volver a tenerlo en Inicio' : 'Preguntale a Cashimiro lo que necesites'}</div></span><i class="ti ti-chevron-right" style="font-size:20px;color:var(--gris)"></i></button>
+    <button class="card" style="text-align:left;display:flex;gap:12px;align-items:center" data-a="sub" data-s="asistente"><span class="mas-ic"><i class="ti ti-message-chatbot"></i></span><span style="flex:1"><span style="font-weight:600;font-size:16px">Asistente</span><div class="k">${CM_OFF ? 'Apagado · tocá para volver a tenerlo' : CM_ESC ? 'Escondido · su saludo y dónde aparece' : 'Cashimiro, su saludo de cada día y dónde aparece'}</div></span><i class="ti ti-chevron-right" style="font-size:20px;color:var(--gris)"></i></button>
     ${item('avisos', 'Avisos cerrados', AVC.lista.length ? AVC.lista.length + (AVC.lista.length === 1 ? ' aviso guardado' : ' avisos guardados') : 'Los que cierres desde Inicio quedan acá', 'ti-archive')}
   </div>
   <button class="btn sec chico" data-a="recargar" style="margin-top:16px"><i class="ti ti-refresh"></i> Actualizar datos</button>
@@ -1591,7 +1607,7 @@ function vConfig(){
     ${fila('Datos', SIN_RED ? 'Sin conexión · de ' + horaTxt(DATOS_DE) : 'Al día con la planilla', '<button class="chip" data-a="recargar"><i class="ti ti-refresh"></i> Actualizar</button>')}
     ${fila('Ventas sin subir', n ? n + (n === 1 ? ' venta guardada en el celular' : ' ventas guardadas en el celular') : 'Ninguna', n && !SIN_RED ? '<button class="chip" data-a="subir">Subir ahora</button>' : '')}
     ${GUIA_URL ? fila('Guía rápida', 'Cómo usar la app y la planilla', '<button class="chip" data-a="guia"><i class="ti ti-external-link"></i> Abrir</button>') : ''}
-    ${CM_OFF ? fila('Cashimiro', 'Apagado: no aparece en la app', '<button class="chip" data-cm="prender">Prender</button>') : fila('Cashimiro', CM_ESC ? 'Escondido en el costado' : 'El zorrito que te ayuda con la app', `${CM_POS.y != null || CM_POS.lado === 'izq' ? '<button class="chip" data-cm="lugar">Volver a su lugar</button> ' : ''}<button class="chip" data-cm="${CM_ESC ? 'mostrar' : 'esconder'}">${CM_ESC ? 'Mostrar' : 'Esconder'}</button> <button class="chip" data-cm="apagar">Apagar</button>`)}
+    ${fila('Cashimiro', CM_OFF ? 'Apagado' : CM_ESC ? 'Escondido en el costado' : 'Su saludo de cada día y dónde aparece', '<button class="chip" data-a="sub" data-s="asistente">Opciones <i class="ti ti-chevron-right"></i></button>')}
     ${fila('Versión', VERSION)}
   </div>
   <button class="btn sec" data-a="salir" style="color:var(--brasa);margin-top:16px"><i class="ti ti-logout"></i> Cerrar sesión en este celular</button>`;
@@ -2928,7 +2944,11 @@ async function accion(a, el){
     case 'medVista': { const v = lsLeer('medallas', null); lsGuardar('medallas', d.id === '*' || v === null ? medallas().filter(x => x.ok).map(x => x.id) : v.concat([d.id])); return pintar(); }
     case 'medallas': return hojaMedallas();
     case 'medVer': { const v = lsLeer('medallas', null); lsGuardar('medallas', d.id === '*' || v === null ? medallas().filter(x => x.ok).map(x => x.id) : v.concat([d.id])); pintar(); return hojaMedallas(); }
-    case 'cmMas': { const estaba = CM_OFF || CM_ESC; CM_OFF = false; CM_ESC = false; cmGuardarOff(); cmGuardarEsc(); if (!estaba) return cmAbrir(); toast('¡Cashimiro volvió! Está en Inicio, abajo, para lo que necesites.'); ir('inicio'); return cmRender(); }
+    case 'cmModo': { const m = d.m; if (m === (CM_OFF ? 'off' : CM_ESC ? 'esc' : 'on')) return;
+      CM_OFF = m === 'off'; CM_ESC = m === 'esc'; if (CM_OFF) cmCerrar(); cmGuardarOff(); cmGuardarEsc();
+      toast(m === 'off' ? 'Cashimiro quedó apagado. Lo volvés a prender acá cuando quieras.' : m === 'esc' ? 'Cashimiro quedó escondido en el costado.' : '¡Cashimiro volvió! Está abajo, para lo que necesites.');
+      cmRender(); return pintar(); }
+    case 'cmPreguntar': return cmAbrir();
 
     case 'medCerrar': return pedirCerrarHoja();
     case 'retVisto': { try { localStorage.setItem('yerba_retVisto', retAvisoClave(plataLibre())); } catch (e) {} retAbierto = false; return pintar(); }
@@ -3092,7 +3112,7 @@ async function guardarSinRed(venta){
   toast('Sin señal: la venta quedó guardada en el celular y se sube sola cuando vuelva internet.');
 }
 const CM_IMG = 'data:image/webp;base64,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', CM_SOPORTE = '';
-const CM_NOM = { inicio: 'Inicio', vender: 'Vender', ventas: 'Ventas', clientes: 'Clientes', mas: 'Más', config: 'Configuración', 'mas:proximo': 'Próximo lote', 'mas:lotes': 'Lotes',
+const CM_NOM = { inicio: 'Inicio', vender: 'Vender', ventas: 'Ventas', clientes: 'Clientes', mas: 'Más', config: 'Configuración', 'mas:proximo': 'Próximo lote', 'mas:asistente': 'Asistente', 'mas:lotes': 'Lotes',
   'mas:precios': 'Precios y stock', 'mas:gastos': 'Gastos', 'mas:caja': 'Caja y retiros', 'mas:balance': 'Balance', 'mas:deben': 'Te deben', 'mas:contador': 'Para el contador', 'mas:avisos': 'Avisos cerrados' };
 const CM_AYUDA = [
   { en: ['inicio', 'mas:caja'], p: '¿Qué es «En caja»?', r: 'Es la plata del negocio: lo cobrado más lo que pusiste, menos los lotes pagados, los gastos y lo que sacaste. El detalle está en Más → <b>Caja y retiros</b>.', ir: 'mas:caja', k: 'caja plata efectivo' },
@@ -3219,14 +3239,105 @@ const CM_AYUDA = [
   { en: ['todas'], p: 'Google dice que la app «no está verificada»', r: 'Es normal la primera vez: tocá <b>Continuar</b>.', k: 'verificada google aviso advertencia' },
   { en: ['todas'], p: '¿Funciona en iPhone?', r: 'Sí: abrí el link en Safari → Compartir → <b>Agregar a inicio</b>. Lo único que no anda en iPhone es «Elegir de mis contactos».', k: 'iphone apple ios' },
   { en: ['todas'], p: '¿Puedo prestar mercadería desde la app?', r: 'Desde la app todavía no está.', k: 'prestar prestamo mercaderia consignacion' },
-  { en: ['todas'], p: '¿Puedo apagar partes de la app que no uso?', r: 'Algunas sí: en Configuración podés apagar las <b>medallas</b> y a <b>Cashimiro</b>, el asistente. A Cashimiro lo volvés a tener desde Más → <b>Asistente</b>.', k: 'apagar ocultar desactivar sacar pantallas' },
+  { en: ['inicio', 'mas:asistente'], p: 'Cashimiro me saluda todos los días', r: 'Es su forma de acompañarte. Si te cansa: Más → <b>Asistente</b> → Saludo de cada día → Apagado. Ya no te saluda, pero sigue abajo para lo que necesites.', ir: 'mas:asistente', k: 'saludo diario cashimiro zorro apagar molesta cansa todos los dias' },
+  { en: ['todas'], p: '¿Puedo apagar partes de la app que no uso?', r: 'Algunas sí: las <b>medallas</b> se apagan en Configuración, y a <b>Cashimiro</b>, el asistente, lo escondés o apagás en Más → <b>Asistente</b>. Ahí mismo lo volvés a prender.', k: 'apagar ocultar desactivar sacar pantallas' },
   { en: ['todas'], p: '¿Hace factura, cobro con QR o lector de códigos?', r: 'Todavía no está. Por ahora la app no hace factura electrónica, cobro con QR, lector de códigos, combos, comprobante en PDF ni catálogo online.', k: 'factura afip qr codigo barras comprobante pdf combos catalogo tienda online web' }
 ];
 let CM = { abierto: false, en: null, resp: null, q: '', res: null, todas: false, tip: '', tipEn: null, tipT: 0, animo: '' };
 let CM_ESC = false, CM_OFF = false, CM_VISTO = {}, CM_POS = { lado: 'der', y: null };
 try { CM_ESC = localStorage.getItem('yerba_cmEsc') === '1'; CM_OFF = localStorage.getItem('yerba_cmOff') === '1'; CM_VISTO = JSON.parse(localStorage.getItem('yerba_cmVisto') || '{}') || {}; Object.assign(CM_POS, JSON.parse(localStorage.getItem('yerba_cmPos') || '{}')); } catch (e) {}
 function cmGuardarEsc(){ try { localStorage.setItem('yerba_cmEsc', CM_ESC ? '1' : '0'); } catch (e) {} }
+function vAsistente(){
+  const modo = CM_OFF ? 'off' : CM_ESC ? 'esc' : 'on';
+  const chip = (m, t) => `<button class="chip ${modo === m ? 'on' : ''}" data-a="cmModo" data-m="${m}">${t}</button>`;
+  const op = (k, v, t) => `<button class="chip ${String(PREF[k]) === String(v) ? 'on' : ''}" data-a="pref" data-k="${k}" data-v="${v}">${t}</button>`;
+  const movido = CM_POS.y != null || CM_POS.lado === 'izq';
+  return `${volver()}${cabecera('Asistente')}
+  <div class="card" style="display:flex;gap:12px;align-items:center">${CM_IMG ? `<img src="${CM_IMG}" alt="" style="width:56px;height:56px;border-radius:50%">` : ''}<span style="flex:1"><b>Cashimiro</b><div class="k">Te ayuda con la app: preguntale lo que necesites, en cualquier pantalla.</div></span></div>
+  ${modo !== 'off' ? `<button class="btn" data-a="cmPreguntar" style="margin-top:8px"><i class="ti ti-message-chatbot"></i> Preguntarle algo</button>` : ''}
+  <div class="card" style="margin-top:8px"><div class="opcion">Dónde aparece</div>
+    <div class="chips">${chip('on', 'Abajo, a mano')}${chip('esc', 'Escondido al costado')}${chip('off', 'Apagado')}</div>
+    <div class="k" style="margin-top:8px">${modo === 'off' ? 'Apagado no aparece en ninguna pantalla. Elegí «Abajo, a mano» para volver a tenerlo.' : modo === 'esc' ? 'Queda una pestañita al costado: tocala para abrirlo.' : 'Lo podés arrastrar para ponerlo donde te quede cómodo.'}</div>
+    ${modo !== 'off' && movido ? `<button class="chip" data-cm="lugar" style="margin-top:8px"><i class="ti ti-arrow-back-up"></i> Volver a su lugar</button>` : ''}</div>
+  ${modo !== 'off' ? `<div class="card" style="margin-top:8px"><div class="opcion">Saludo de cada día</div>
+    <div class="chips">${op('saludo', true, 'Prendido')}${op('saludo', false, 'Apagado')}</div>
+    <div class="k" style="margin-top:8px">Al principio el saludo de Cashimiro de cada día es tierno, pero si te cansa, apagalo acá. Ya no te va a saludar todos los días, pero va a seguir abajo, listo para ayudarte.</div></div>` : ''}`;
+}
 function cmGuardarOff(){ try { localStorage.setItem('yerba_cmOff', CM_OFF ? '1' : '0'); } catch (e) {} }
+(function(){
+  const POSES = ['cashimiro/cashimiro-3d.webp', 'cashimiro/cashimiro-3d-piensa.webp', 'cashimiro/cashimiro-3d-senala.webp', 'cashimiro/cashimiro-3d-festeja.webp', 'cashimiro/cashimiro-truco-socio.webp', 'cashimiro/cashimiro-3d-celu.webp', 'cashimiro/cashimiro-3d-casco.webp'];
+  const FRASES = [
+    'Día nuevo, ventas nuevas. Acá estoy para acompañarte.',
+    'Otro día para hacer crecer tu negocio. Acá estoy, como siempre.',
+    'Acá estoy, como siempre, para lo que necesites.',
+    'Qué bueno verte. Acá estoy si te hace falta una mano.',
+    'Arrancamos otro día juntos. Acá estoy.',
+    'Cada venta que anotás te acerca a tu meta. Acá estoy para acompañarte.',
+    'Me quedo acá abajo, por si me necesitás.',
+    'Hoy es un buen día para escribirle a un cliente. Acá estoy si querés una mano.',
+    'Tu negocio crece de a poco, y eso también es crecer. Acá estoy.',
+    'Cualquier duda, acá estoy. Sin vueltas.',
+    'Vamos por otro día. Yo te acompaño.',
+    '¿Cómo va eso? Acá estoy para lo que haga falta.'
+  ];
+  const CLAVE = 'yerba_cmSaludoDia', dia = new Date().toLocaleDateString('sv');
+  const reducido = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let capa = null, timer = 0, intentos = 0;
+  function conexionBuena(){
+    if (!navigator.onLine) return false;
+    const c = navigator.connection;
+    return !(c && (c.saveData || c.type === 'cellular'));
+  }
+  function yaSaludo(){ try { return localStorage.getItem(CLAVE) === dia; } catch (e) { return true; } }
+  function momento(){
+    const h = new Date().getHours(), s = h < 13 ? 'Buen día' : h < 20 ? 'Buenas tardes' : 'Buenas noches';
+    let n = ''; try { n = nombreUsuario() || ''; } catch (e) {}
+    return n ? s + ', ' + esc(n) : s;
+  }
+  function listo(){
+    const b = document.querySelector('#cm .cm-boton');
+    if (!b || !NOV_LISTO || CM_OFF || CM_ESC || CM.abierto || vista === 'vender') return null;
+    if (document.querySelector('.bloqueo') || document.querySelector('#capa .velo') || document.querySelector('#pregunta') || document.querySelector('#novBarra')) return null;
+    return b;
+  }
+  function esperar(){
+    if (PREF.saludo === false || yaSaludo() || !conexionBuena() || ++intentos > 1200) return;
+    if (!listo()) return setTimeout(esperar, 500);
+    const img = new Image();
+    img.onload = () => { if (listo()) mostrar(img.src); };
+    img.src = POSES[Math.floor(Math.random() * POSES.length)];
+  }
+  function mostrar(src){
+    try { localStorage.setItem(CLAVE, dia); } catch (e) {}
+    clearTimeout(CM.tipT); CM.tip = ''; cmRender();
+    const s = document.createElement('div'); s.className = 'cms';
+    s.innerHTML = '<div class="cms-globo" role="status"><b>¡' + momento() + '!</b> ' + FRASES[Math.floor(Math.random() * FRASES.length)] + '</div><img class="cms-cuerpo" alt="Cashimiro te saluda" src="' + src + '">';
+    document.body.append(s);
+    document.body.classList.add('cms-activo');
+    capa = s;
+    requestAnimationFrame(() => requestAnimationFrame(() => s.classList.add('ve')));
+    s.querySelector('.cms-globo').onclick = s.querySelector('.cms-cuerpo').onclick = achicar;
+    timer = setTimeout(achicar, 5000);
+  }
+  function achicar(){
+    if (!capa) return;
+    clearTimeout(timer);
+    const s = capa; capa = null;
+    const cuerpo = s.querySelector('.cms-cuerpo'), b = document.querySelector('#cm .cm-boton');
+    if (b) {
+      const a = cuerpo.getBoundingClientRect(), r = b.getBoundingClientRect();
+      cuerpo.style.transform = 'translate(' + ((r.left + r.width / 2) - (a.left + a.width / 2)) + 'px,' + (r.bottom - a.bottom) + 'px) scale(' + (r.height / a.height) + ')';
+    }
+    s.classList.add('va');
+    setTimeout(() => {
+      s.remove();
+      document.body.classList.remove('cms-activo');
+      const bb = document.querySelector('#cm .cm-boton');
+      if (bb) { bb.classList.remove('feliz'); void bb.offsetWidth; bb.classList.add('feliz'); }
+    }, reducido ? 0 : 600);
+  }
+  setTimeout(esperar, 800);
+})();
 function cmClave(){ if (vista === 'config' || sub === 'config') return 'config'; return vista === 'mas' && sub ? 'mas:' + sub : vista; }
 function cmNorm(t){ return String(t).replace(/<[^>]+>/g, ' ').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); }
 const CM_NO = new Set('que como donde cuando cual para por con sin los las del una uno unos unas mis tus esta este esto eso hay hace hago puedo quiero tengo tiene app aplicacion algo pero porque esa ese'.split(' '));
