@@ -1,0 +1,29 @@
+name: Nombre del ícono
+on:
+  schedule:
+    - cron: '23 10 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  issues: write
+concurrency: nombre-icono
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: nombre
+        run: python .github/nombre_icono.py .
+      - if: steps.nombre.outputs.cambio == 'si'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NUEVO=$(python -c "import json;print(json.load(open('manifest.json',encoding='utf-8'))['name'])")
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add manifest.json sw.js
+          git commit -m "Nombre del ícono: $NUEVO"
+          git push
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" || true
+          gh issue create --title "La app ahora se llama «$NUEVO»" --body "Alguien cambió el nombre del emprendimiento en Configuración y ya se actualizó el nombre debajo del ícono en el sitio. En Android se cambia solo en uno o dos días. En iPhone hay que borrar el ícono y volver a agregar la app. Si fue un error, cambiá el nombre otra vez en la app y al otro día se corrige solo."
