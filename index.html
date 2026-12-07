@@ -220,7 +220,9 @@ nav.tabs .menos{display:none}
 #cm:empty{display:none}
 body.cm-vender #cm{bottom:calc(var(--alto-nav,68px) + 82px)}
 #app::after{content:"";display:block;height:72px}
-body:has(#capa .velo) #cm,body:has(#pregunta) #cm,body:has(.bloqueo) #cm{display:none}
+body:has(#capa .velo) #cm,body:has(#pregunta) #cm,body:has(.bloqueo) #cm,body:has(#novBarra) #cm{display:none}
+body:has(#novBarra) #app{padding-bottom:190px}
+
 .cm-boton{width:54px;height:54px;border-radius:50%;padding:0;overflow:hidden;touch-action:none;cursor:grab;background:var(--papel);border:2px solid var(--papel);box-shadow:0 6px 18px rgba(20,27,51,.25);transition:transform .2s,width .2s,margin .2s}
 .cm-boton img{width:100%;height:100%;display:block}
 .cm-boton:active{transform:scale(.94)}
@@ -289,11 +291,14 @@ body:has(#capa .velo) #cm,body:has(#pregunta) #cm,body:has(.bloqueo) #cm{display
 <div id="cm"></div>
 <script>
 const ENVIVO = typeof google !== 'undefined' && google.script && google.script.run;
-const VERSION = '2026.12.06g';
+const VERSION = '2026.12.07b';
 const GUIA_URL = 'https://docs.google.com/document/d/152mhs0PQLR-8Q6UzKP-7ugZpGCis1MEtNQQRyEb5wR0/view';
-let PREF = { tema: 'auto', paleta: 'original', ocultarAlAbrir: true, pinVolver: 0, medio: 'Transferencia', vista: 'simple' };
+let PREF = { tema: 'auto', paleta: 'original', ocultarAlAbrir: true, pinVolver: 0, medio: 'Transferencia', vista: 'simple', medallas: true };
 try { Object.assign(PREF, JSON.parse(localStorage.getItem('yerba_pref') || '{}')); } catch (e) {}
 function guardarPref(){ try { localStorage.setItem('yerba_pref', JSON.stringify(PREF)); } catch (e) {} }
+const NOV_ID = '2026-12';
+let NOV_VOLVIO = false, NOV_HECHO = false;
+try { NOV_VOLVIO = ['pref', 'pin', 'ses', 'ultVez', 'copia', 'medallas'].some(k => localStorage.getItem('yerba_' + k) != null); } catch (e) {}
 const mqOscuro = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
 function aplicarTema(){
   const r = document.documentElement;
@@ -408,8 +413,9 @@ function bloquear(){
     <div class="sub">Poné el PIN para seguir</div>
     <label class="campo" style="width:220px;text-align:center"><span>PIN</span><input id="bqPin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" style="text-align:center;font-size:24px;letter-spacing:.3em"></label>
     <div id="bqErr" class="bad" style="font-size:14px;min-height:20px"></div>
-    <button class="btn" id="bqOk" style="width:220px">Entrar</button></div>`;
+    <button class="btn" id="bqOk" style="width:220px">Entrar</button>${linkOlvido()}</div>`;
   document.body.appendChild(d);
+  activarOlvido();
   const entrar = () => {
     if ($('#bqPin').value.trim() === PIN) { d.remove(); try { localStorage.removeItem('yerba_salida'); } catch (e) {} }
     else { $('#bqErr').textContent = 'El PIN no es correcto.'; $('#bqPin').value = ''; $('#bqPin').focus(); }
@@ -473,9 +479,73 @@ function pedirGoogle(msg){
     google.accounts.id.renderButton($('#gBoton'), { theme: 'filled_black', size: 'large', shape: 'pill', text: 'continue_with', locale: 'es' });
     if (!msg) google.accounts.id.prompt();
   };
-  if (window.google && google.accounts && google.accounts.id) return iniciar();
-  const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true; sc.onload = iniciar;
+  cargarGoogle(iniciar);
+}
+function cargarGoogle(fn){
+  if (window.google && google.accounts && google.accounts.id) return fn();
+  const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true; sc.onload = fn;
   document.head.appendChild(sc);
+}
+function linkOlvido(){ return `<button class="btn sec chico" id="btOlvido" style="width:220px;border:none;background:none;text-decoration:underline">¿Te olvidaste el PIN?</button><div id="olvidoTxt" class="k" style="text-align:center;max-width:260px"></div>`; }
+function activarOlvido(){
+  const b = $('#btOlvido'); if (!b) return;
+  b.onclick = () => {
+    if (MODO === 'api' && CFG.clientId) return recuperarPin();
+    $('#olvidoTxt').textContent = 'Esta app entra solo con PIN. Pedíselo a quien administra la app.';
+  };
+}
+function recuperarPin(tok, msg){
+  const bq = $('#bloqueo');
+  if (!bq) { $('#tabs').classList.add('oculto'); cerrarHoja(); }
+  const caja = bq || $('#app');
+  const cab = `<div class="mate"></div><h1 style="margin:0;text-align:center">¿Te olvidaste el PIN?</h1>`;
+  const error = msg ? `<div class="bad" style="font-size:14px;text-align:center;max-width:270px">${esc(msg)}</div>` : '';
+  const volver = `<button class="btn sec chico" id="rcVolver" style="width:220px">Volver</button>`;
+  const alVolver = () => { $('#rcVolver').onclick = () => { if (bq) { bq.remove(); bloquear(); } else { olvidarPin(); pedirPin(); } }; };
+  if (!tok) {
+    caja.innerHTML = `<div class="cargando" style="gap:16px;height:auto;min-height:70vh;padding:16px 0">${cab}
+      <div class="sub" style="text-align:center;max-width:280px">No pasa nada. Confirmá con tu cuenta de Google que sos vos y elegí un PIN nuevo.</div>
+      <div id="gBoton" style="min-height:44px"></div>${error}${volver}</div>`;
+    alVolver();
+    cargarGoogle(() => {
+      google.accounts.id.initialize({ client_id: CFG.clientId, auto_select: false, cancel_on_tap_outside: false, callback: r => recuperarPin(r.credential) });
+      google.accounts.id.renderButton($('#gBoton'), { theme: 'filled_black', size: 'large', shape: 'pill', text: 'continue_with', locale: 'es' });
+    });
+    return;
+  }
+  const campo = (id, t) => `<label class="campo" style="width:220px;text-align:center"><span>${t}</span><input id="${id}" type="password" inputmode="numeric" autocomplete="off" maxlength="8" style="text-align:center;font-size:24px;letter-spacing:.3em"></label>`;
+  caja.innerHTML = `<div class="cargando" style="gap:14px;height:auto;min-height:70vh;padding:16px 0">${cab}
+    <div class="sub" style="text-align:center;max-width:280px">¡Listo, ya sabemos que sos vos! Elegí tu PIN nuevo, de 4 a 8 números.</div>
+    ${campo('rcPin', 'PIN nuevo')}${campo('rcPin2', 'Repetilo')}
+    <div id="rcErr" class="bad" style="font-size:14px;text-align:center;max-width:270px;min-height:20px">${msg ? esc(msg) : ''}</div>
+    <button class="btn" id="rcOk" style="width:220px">Guardar mi PIN nuevo</button>
+    <div class="k" style="text-align:center;max-width:260px">Es solo tuyo: el PIN de las otras personas no cambia.</div>${volver}</div>`;
+  alVolver();
+  const guardar = async () => {
+    const a = $('#rcPin').value.trim(), b = $('#rcPin2').value.trim();
+    if (!/^\d{4,8}$/.test(a)) { $('#rcErr').textContent = 'El PIN tiene que tener de 4 a 8 números.'; return; }
+    if (a !== b) { $('#rcErr').textContent = 'Los dos PIN no son iguales.'; $('#rcPin2').value = ''; $('#rcPin2').focus(); return; }
+    $('#rcOk').disabled = true; $('#rcOk').textContent = 'Guardando…'; $('#rcErr').textContent = '';
+    let j;
+    try {
+      j = await fetch(CFG.api, { method: 'POST', credentials: 'omit', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ fn: 'recuperarPin', args: [a], token: tok }) }).then(r => r.json());
+    } catch (e) { j = { ok: false, error: 'No se pudo conectar. Revisá internet y probá de nuevo.' }; }
+    if (!j.ok) {
+      const m = String(j.error || 'No se pudo guardar.');
+      if (/Google/.test(m)) return recuperarPin('', m);
+      $('#rcErr').textContent = m; $('#rcOk').disabled = false; $('#rcOk').textContent = 'Guardar mi PIN nuevo'; return;
+    }
+    TOKEN = tok; try { sessionStorage.setItem('yerba_tok', TOKEN); } catch (e) {}
+    PIN = a; try { localStorage.setItem('yerba_pin', a); } catch (e) {}
+    olvidarSesion(); if (bq) bq.remove(); try { localStorage.removeItem('yerba_salida'); } catch (e) {}
+    toast('¡Listo! Ya tenés tu PIN nuevo.');
+    arrancar();
+  };
+  $('#rcOk').onclick = guardar;
+  $('#rcPin2').onkeydown = e => { if (e.key === 'Enter') guardar(); };
+  $('#rcPin').onkeydown = e => { if (e.key === 'Enter') $('#rcPin2').focus(); };
+  setTimeout(() => $('#rcPin') && $('#rcPin').focus(), 100);
 }
 async function arrancar(){
   const copia = MODO === 'api' ? leerCopia() : null;
@@ -491,13 +561,14 @@ async function arrancar(){
 function olvidarPin(){ PIN = ''; try { localStorage.removeItem('yerba_pin'); } catch (e) {} }
 function pedirPin(msg){
   $('#tabs').classList.add('oculto'); cerrarHoja();
-  $('#app').innerHTML = `<div class="cargando" style="gap:16px">
+  $('#app').innerHTML = `<div class="cargando" style="gap:16px;height:auto;min-height:70vh;padding:16px 0">
     <div class="mate"></div>
     <h1 style="margin:0;text-align:center">Coriman Yerbas</h1>
     <div class="sub" style="text-align:center;max-width:260px">Poné el PIN del negocio. Se pide una sola vez en este celular.</div>
     <label class="campo" style="width:220px;text-align:center"><span>PIN</span><input id="inPin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" style="text-align:center;font-size:24px;letter-spacing:.3em"></label>
     ${msg ? `<div class="bad" style="font-size:14px">${esc(msg)}</div>` : ''}
-    <button class="btn" id="btPin" style="width:220px">Entrar</button></div>`;
+    <button class="btn" id="btPin" style="width:220px">Entrar</button>${linkOlvido()}</div>`;
+  activarOlvido();
   const entrar = async () => {
     const v = $('#inPin').value.trim(); if (!v) return;
     $('#btPin').disabled = true; $('#btPin').textContent = 'Entrando…';
@@ -726,6 +797,57 @@ function pintar(){
   vistaPintada = vista;
   enlazar();
   cmPintar();
+  if (!NOV_HECHO && aInicio) { NOV_HECHO = true; setTimeout(novedades, 700); }
+}
+function novedades(){
+  let visto = ''; try { visto = localStorage.getItem('yerba_nov') || ''; } catch (e) {}
+  if (visto === NOV_ID) return;
+  try { localStorage.setItem('yerba_nov', NOV_ID); } catch (e) {}
+  if (!NOV_VOLVIO || $('#capa').innerHTML || $('#bloqueo')) return;
+  Object.assign(PREF, { tema: 'claro', paleta: 'calabaza', vista: 'completa' }); guardarPref(); aplicarTema(); pintar();
+  const barra = (w, op) => `<i style="display:block;height:6px;border-radius:3px;background:var(--hoja);opacity:${op || 1};width:${w}%"></i>`;
+  const caja = h => `<span style="display:flex;flex-direction:column;gap:4px;background:var(--papel);border:1px solid var(--borde);border-radius:8px;padding:6px">${h}</span>`;
+  const mini = {
+    completa: `<span style="display:grid;grid-template-columns:1fr 1fr;gap:5px">${caja(barra(60) + barra(40, .4))}${caja(barra(70) + barra(30, .4))}${caja(barra(50) + barra(80, .4))}${caja(barra(65) + barra(45, .4))}</span>`,
+    simple: `<span style="display:flex;flex-direction:column;gap:5px">${caja(barra(45) + '<i style="display:block;height:10px;border-radius:5px;background:var(--vacio);overflow:hidden"><i style="display:block;height:10px;width:65%;background:var(--hoja)"></i></i>' + barra(80, .4))}${caja(barra(35, .6))}</span>`
+  };
+  const tarjeta = (v, t, d) => `<button class="card" data-nv="${v}" style="text-align:left;display:flex;flex-direction:column;gap:8px;padding:10px;border:${PREF.vista === v ? '2px solid var(--hoja)' : '1px solid var(--borde)'};cursor:pointer">
+    <span style="display:flex;justify-content:space-between;align-items:center;gap:6px"><b>${t}</b><i class="ti ${PREF.vista === v ? 'ti-circle-check-filled' : 'ti-circle'}" style="color:var(--hoja);font-size:20px"></i></span>
+    <span style="width:100%">${mini[v]}</span><span class="k" style="font-size:12.5px;line-height:1.35">${d}</span></button>`;
+  const item = (ic, t) => `<div style="display:flex;gap:10px;align-items:flex-start;margin-top:8px"><i class="ti ${ic}" style="font-size:20px;color:var(--hoja)"></i><span style="flex:1;font-size:14px;line-height:1.45">${t}</span></div>`;
+  const dibujar = () => hoja(`<h2 style="margin-top:0"><i class="ti ti-sparkles"></i> ¡La app se renovó!</h2>
+    <div class="k" style="font-size:14px;margin-bottom:12px">Hicimos varios cambios para que veas más fácil cómo viene tu negocio. Te contamos lo principal.</div>
+    <div class="opcion">¿Cómo querés ver el Inicio?</div>
+    <div class="k" style="margin-bottom:8px">Ahora hay dos formas. Elegí la que te quede más cómoda: la podés cambiar cuando quieras.</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${tarjeta('completa', 'Completo', 'Todos los números a la vista.')}${tarjeta('simple', 'Simple', 'Cómo viene tu lote y cuánto podés sacar. El detalle, a un toque.')}</div>
+    ${item('ti-palette', 'Te pusimos los colores <b>Calabaza</b> en modo <b>Claro</b>. Hay más colores en Configuración → <b>Apariencia</b>.')}
+    ${item('ti-message-chatbot', 'Si no querés ver a <b>Cashimiro</b>, el asistente, lo apagás en Configuración. Para volver a tenerlo: Más → <b>Asistente</b>.')}
+    ${item('ti-award', 'Ganás <b>medallas</b> por lo que vas logrando. Si no las querés ver, se apagan en Configuración.')}
+    ${MODO === 'api' && CFG && CFG.clientId ? item('ti-lock-open', 'Si te olvidás el PIN, lo recuperás con tu cuenta de Google.') : ''}
+    <button class="btn" id="nvProbar" style="margin-top:16px"><i class="ti ti-eye"></i> Ver cómo queda en mi Inicio</button>
+    <button class="btn sec chico" onclick="cerrarHoja()" style="margin-top:8px">¡Listo, a vender!</button>`, c => {
+      c.querySelectorAll('[data-nv]').forEach(b => b.onclick = () => { PREF.vista = b.dataset.nv; guardarPref(); pintar(); dibujar(); });
+      c.querySelector('#nvProbar').onclick = () => { cerrarHoja(); novProbar(); };
+    });
+  dibujar();
+}
+function novProbar(){
+  let b = $('#novBarra');
+  if (!b) { b = document.createElement('div'); b.id = 'novBarra'; document.body.appendChild(b); }
+  b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(var(--alto-nav,68px) + 10px);z-index:50;background:var(--papel);border:1.5px solid var(--hoja);border-radius:16px;padding:12px;box-shadow:0 8px 24px rgba(0,0,0,.18);max-width:520px;margin:0 auto';
+  const chip = (v, t) => `<button class="chip ${PREF.vista === v ? 'on' : ''}" data-nb="${v}">${t}</button>`;
+  b.innerHTML = `<div style="font-weight:600;margin-bottom:4px">Así se ve el Inicio ${PREF.vista === 'completa' ? 'Completo' : 'Simple'}</div>
+    <div class="k" style="margin-bottom:8px">Mirá cómo queda, probá el otro y quedate con el que te resulte más cómodo.</div>
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">${chip('completa', '<i class="ti ti-list-details"></i> Completo')}${chip('simple', '<i class="ti ti-sparkles"></i> Simple')}
+      <button class="btn chico" data-nb="ok" style="width:auto;margin-left:auto;padding:8px 14px">Me quedo con este</button></div>`;
+  b.querySelectorAll('[data-nb]').forEach(x => x.onclick = () => {
+    const v = x.dataset.nb;
+    if (v === 'ok') { b.remove(); toast('¡Listo! Lo cambiás cuando quieras en Configuración → Inicio.'); return pintar(); }
+    PREF.vista = v; guardarPref(); if (vista !== 'inicio') ir('inicio'); else pintar(); novProbar();
+  });
+  if (vista !== 'inicio') ir('inicio');
+  const lote = $('#app [data-a="retAbrir"], #app [data-a="retCerrar"], #app [data-a="medallas"]'), tarjeta = lote && lote.closest('.card');
+  if (tarjeta) window.scrollTo(0, Math.max(0, tarjeta.getBoundingClientRect().top + window.scrollY - 12)); else window.scrollTo(0, 0);
 }
 function resumenMes(mes){
   const vs = D.ventas.filter(v => mesDe(v.fecha) === mes);
@@ -1198,6 +1320,7 @@ function vMas(){
     ${item('caja', 'Caja y retiros', 'Hoy podés sacar ' + plata(plataLibre().libre) + ' sin frenar el negocio', 'ti-cash')}
     ${item('balance', 'Balance y ganancias', 'Dónde está la plata y cuánto ganás', 'ti-chart-bar')}
     ${item('contador', 'Para el contador', 'Excel con ventas, compras y gastos del mes o del lote', 'ti-file-spreadsheet')}
+    <button class="card" style="text-align:left;display:flex;gap:12px;align-items:center" data-a="cmMas"><span class="mas-ic"><i class="ti ti-message-chatbot"></i></span><span style="flex:1"><span style="font-weight:600;font-size:16px">Asistente</span><div class="k">${CM_OFF ? 'Apagado · tocá para volver a tenerlo en Inicio' : CM_ESC ? 'Escondido · tocá para volver a tenerlo en Inicio' : 'Preguntale a Cashimiro lo que necesites'}</div></span><i class="ti ti-chevron-right" style="font-size:20px;color:var(--gris)"></i></button>
     ${item('avisos', 'Avisos cerrados', AVC.lista.length ? AVC.lista.length + (AVC.lista.length === 1 ? ' aviso guardado' : ' avisos guardados') : 'Los que cierres desde Inicio quedan acá', 'ti-archive')}
   </div>
   <button class="btn sec chico" data-a="recargar" style="margin-top:16px"><i class="ti ti-refresh"></i> Actualizar datos</button>
@@ -1445,6 +1568,9 @@ function vConfig(){
   <div class="card" style="margin-top:8px"><div class="opcion">Inicio</div>
     <div class="chips">${op('vista', 'simple', '<i class="ti ti-sparkles"></i> Simple')}${op('vista', 'completa', '<i class="ti ti-list-details"></i> Completo')}</div>
     <div class="k" style="margin-top:8px"><b>Simple:</b> cómo viene tu lote y cuánto podés sacar, con el detalle a un toque. <b>Completo:</b> todos los números a la vista.</div></div>
+  <div class="card" style="margin-top:8px"><div class="opcion">Medallas</div>
+    <div class="chips">${op('medallas', true, '<i class="ti ti-award"></i> Prendidas')}${op('medallas', false, 'Apagadas')}</div>
+    <div class="k" style="margin-top:8px">Premios por lo que vas logrando. Si las apagás, no aparecen en Inicio.</div></div>
   <h2>Privacidad</h2>
   <div class="card stack" style="gap:14px">
     <div><div class="opcion">Al abrir la app, la plata…</div>
@@ -1465,7 +1591,7 @@ function vConfig(){
     ${fila('Datos', SIN_RED ? 'Sin conexión · de ' + horaTxt(DATOS_DE) : 'Al día con la planilla', '<button class="chip" data-a="recargar"><i class="ti ti-refresh"></i> Actualizar</button>')}
     ${fila('Ventas sin subir', n ? n + (n === 1 ? ' venta guardada en el celular' : ' ventas guardadas en el celular') : 'Ninguna', n && !SIN_RED ? '<button class="chip" data-a="subir">Subir ahora</button>' : '')}
     ${GUIA_URL ? fila('Guía rápida', 'Cómo usar la app y la planilla', '<button class="chip" data-a="guia"><i class="ti ti-external-link"></i> Abrir</button>') : ''}
-    ${fila('Cashimiro', CM_ESC ? 'Escondido en el costado' : 'El zorrito que te ayuda con la app', `${CM_POS.y != null || CM_POS.lado === 'izq' ? '<button class="chip" data-cm="lugar">Volver a su lugar</button> ' : ''}<button class="chip" data-cm="${CM_ESC ? 'mostrar' : 'esconder'}">${CM_ESC ? 'Mostrar' : 'Esconder'}</button>`)}
+    ${CM_OFF ? fila('Cashimiro', 'Apagado: no aparece en la app', '<button class="chip" data-cm="prender">Prender</button>') : fila('Cashimiro', CM_ESC ? 'Escondido en el costado' : 'El zorrito que te ayuda con la app', `${CM_POS.y != null || CM_POS.lado === 'izq' ? '<button class="chip" data-cm="lugar">Volver a su lugar</button> ' : ''}<button class="chip" data-cm="${CM_ESC ? 'mostrar' : 'esconder'}">${CM_ESC ? 'Mostrar' : 'Esconder'}</button> <button class="chip" data-cm="apagar">Apagar</button>`)}
     ${fila('Versión', VERSION)}
   </div>
   <button class="btn sec" data-a="salir" style="color:var(--brasa);margin-top:16px"><i class="ti ti-logout"></i> Cerrar sesión en este celular</button>`;
@@ -1706,7 +1832,7 @@ function hojaMedallas(){
     <div class="k" style="margin-bottom:8px">${ok.length ? 'Ganaste ' + ok.length + (ok.length === 1 ? ' medalla' : ' medallas') + '. ¡Seguí así!' : 'Todavía no ganaste ninguna: la primera está cerca.'}</div>
     ${sig.length ? `<div class="opcion">Las que siguen</div><div class="list">${sig.map(fila).join('')}</div>` : ''}
     ${ok.length ? `<div class="opcion" style="margin-top:12px">Ganadas</div><div class="list">${ok.slice().reverse().map(fila).join('')}</div>` : ''}
-    <button class="btn sec" data-a="medCerrar" style="margin-top:12px">Listo</button>`);
+    <button class="btn sec" onclick="cerrarHoja()" style="margin-top:12px">Listo</button>`);
 }
 function metaChip(t){ return retAbierto ? `<button class="chip on" data-a="retCerrar"><i class="ti ti-chevron-up"></i> Ocultar mis metas</button>` : `<button class="chip" data-a="retAbrir"><i class="ti ti-target-arrow"></i> ${t}</button>`; }
 function tarjetaLote(){
@@ -1748,8 +1874,9 @@ function tarjetaLote(){
   const sem = Math.round(e.semana), cuando = e.semana > 0 ? Math.ceil(e.resto / e.semana) : 0;
   const ritmo = !e.resto ? '' : sem >= 1 ? `Vendés unos ${cant(sem)} ${sem === 1 ? 'paquete' : 'paquetes'} por semana: a este ritmo lo terminás ${cuando <= 1 ? 'esta semana' : 'en unas ' + cuando + ' semanas'}.` : 'Las ventas vienen tranquilas: un mensaje a tus clientes puede darles un empujón.';
   const sub = e.estado === 'bien' ? (e.despues >= 1000 ? (e.sueldo ? `Cuando vendas todo, sale tu sueldo y te sobran unos ${unos(e.despues)}.` : `Cuando vendas todo, se liberan unos ${unos(e.despues)} más.`) : r.libre ? '' : 'Hoy la plata está en yerba y en lo que te deben.') : r.libre ? 'Si podés, dejala en el negocio: te acerca a tu meta.' : 'Mejor esperar a vender un poco más.';
-  const ms = medallas(), nueva = medNueva(ms), ganadas = ms.filter(x => x.ok).length, prox = ms.find(x => !x.ok);
-  const festejo = nueva ? `<div style="display:flex;gap:10px;align-items:flex-start;background:var(--kraft);color:#1E2419;border-radius:12px;padding:10px 12px;margin-bottom:10px"><i class="ti ${nueva.ic}" style="font-size:22px"></i><span style="flex:1;font-size:14px;line-height:1.45"><b>${esc(nueva.msg)}</b></span><button class="chip" data-a="medVista" data-id="${esc(nueva.id)}" style="background:#1E2419;color:#F4ECD8;border-color:#1E2419">¡Genial!</button></div>` : '';
+  const conMed = PREF.medallas !== false;
+  const ms = conMed ? medallas() : [], nueva = conMed ? medNueva(ms) : null, ganadas = ms.filter(x => x.ok).length, prox = ms.find(x => !x.ok);
+  const festejo = nueva ? `<div style="display:flex;gap:10px;align-items:flex-start;background:var(--kraft);color:#1E2419;border-radius:12px;padding:10px 12px;margin-bottom:10px"><i class="ti ${nueva.ic}" style="font-size:22px"></i><button data-a="medVer" data-id="${esc(nueva.id)}" style="flex:1;font:inherit;color:inherit;background:none;border:0;padding:0;text-align:left;cursor:pointer;font-size:14px;line-height:1.45"><b>${esc(nueva.msg).replace('«Tus medallas»', '<u>«Tus medallas»</u>')}</b></button><button class="chip" data-a="medVista" data-id="${esc(nueva.id)}" style="background:#1E2419;color:#F4ECD8;border-color:#1E2419">¡Genial!</button></div>` : '';
   const simple = PREF.vista !== 'completa';
   return `<div class="card" style="margin-top:8px">${festejo}
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="font-weight:600">${l ? 'Tu lote ' + esc(l.id) : 'Tu negocio'}</span>
@@ -1762,7 +1889,7 @@ function tarjetaLote(){
     ${chips ? `<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">${chips}</div>` : ''}
     <div style="border-top:1px solid var(--linea);margin-top:12px;padding-top:10px;display:flex;justify-content:space-between;align-items:baseline"><span>Hoy podés sacar</span><span class="num" style="font-size:22px">${plata(r.libre)}</span></div>
     ${sub ? `<div class="k" style="margin-top:2px">${sub}</div>` : ''}
-    <button data-a="medallas" style="display:flex;width:100%;gap:10px;align-items:center;text-align:left;font:inherit;color:inherit;background:none;border:0;border-top:1px solid var(--linea);margin-top:12px;padding:10px 0 0;cursor:pointer"><i class="ti ti-award" style="font-size:20px;color:var(--kraft-osc)"></i><span style="flex:1"><span style="font-weight:600">Tus medallas: ${ganadas}</span>${prox ? `<div class="k">Próxima: ${esc(prox.t)} · ${esc(prox.falta)}</div>` : ''}</span><i class="ti ti-chevron-right" style="opacity:.6"></i></button>
+    ${conMed ? `<button data-a="medallas" style="display:flex;width:100%;gap:10px;align-items:center;text-align:left;font:inherit;color:inherit;background:none;border:0;border-top:1px solid var(--linea);margin-top:12px;padding:10px 0 0;cursor:pointer"><i class="ti ti-award" style="font-size:20px;color:var(--kraft-osc)"></i><span style="flex:1"><span style="font-weight:600">Tus medallas: ${ganadas}</span>${prox ? `<div class="k">Próxima: ${esc(prox.t)} · ${esc(prox.falta)}</div>` : ''}</span><i class="ti ti-chevron-right" style="opacity:.6"></i></button>` : ''}
     ${simple ? `<button class="ok" data-a="${retAbierto ? 'retCerrar' : 'retAbrir'}" style="font-weight:600;margin-top:10px">${retAbierto ? 'Ocultar el detalle <i class="ti ti-chevron-up"></i>' : 'Ver el detalle <i class="ti ti-chevron-down"></i>'}</button>` : ''}
   </div>`;
 }
@@ -2800,6 +2927,9 @@ async function accion(a, el){
     case 'empujeVisto': lsGuardar('empuje', d.k); retAbierto = false; return pintar();
     case 'medVista': { const v = lsLeer('medallas', null); lsGuardar('medallas', d.id === '*' || v === null ? medallas().filter(x => x.ok).map(x => x.id) : v.concat([d.id])); return pintar(); }
     case 'medallas': return hojaMedallas();
+    case 'medVer': { const v = lsLeer('medallas', null); lsGuardar('medallas', d.id === '*' || v === null ? medallas().filter(x => x.ok).map(x => x.id) : v.concat([d.id])); pintar(); return hojaMedallas(); }
+    case 'cmMas': { const estaba = CM_OFF || CM_ESC; CM_OFF = false; CM_ESC = false; cmGuardarOff(); cmGuardarEsc(); if (!estaba) return cmAbrir(); toast('¡Cashimiro volvió! Está en Inicio, abajo, para lo que necesites.'); ir('inicio'); return cmRender(); }
+
     case 'medCerrar': return pedirCerrarHoja();
     case 'retVisto': { try { localStorage.setItem('yerba_retVisto', retAvisoClave(plataLibre())); } catch (e) {} retAbierto = false; return pintar(); }
     case 'metGuardar': {
@@ -3018,7 +3148,8 @@ const CM_AYUDA = [
   { en: ['mas:balance'], p: '¿Cómo se calcula el costo de cada venta?', r: 'Lo primero que entra es lo primero que sale: se termina primero lo del lote más viejo, con su costo. Si un pedido salió más caro, cada venta lleva su costo correcto.', k: 'costo fifo calcula' },
   { en: ['mas:contador', 'mas'], p: 'Mi contador me pide los números', r: 'Más → <b>Para el contador</b> → elegí el mes o el lote → <b>Mandar el Excel</b>. No lleva teléfonos de clientes ni datos de acceso.', ir: 'mas:contador', k: 'contador excel impuestos numeros' },
   { en: ['config'], p: '¿Cómo cambio mi PIN?', r: 'Configuración → Privacidad → <b>Cambiar mi PIN</b>: el actual, el nuevo y repetirlo.', ir: 'config', k: 'pin cambiar clave' },
-  { en: ['config'], p: 'Me olvidé el PIN', r: 'Si nunca pusiste uno propio, vale el <b>PIN del negocio</b> (lo sabe quien administra). Si pusiste uno propio, quien administra entra a Configuración → Personas y accesos → <b>⋯</b> de tu nombre → <b>Borrar su PIN propio</b>.', k: 'olvide pin clave contrasena' },
+  { en: ['config'], p: 'Me olvidé el PIN', r: 'No pasa nada. En la pantalla del PIN tocá <b>¿Te olvidaste el PIN?</b>, confirmá con tu cuenta de Google y elegí uno nuevo. Es solo tuyo: el de las otras personas no cambia. Si tu app entra solo con PIN, pedíselo a quien administra.', k: 'olvide pin clave contrasena recuperar perdi no me acuerdo' },
+  { en: ['config'], p: 'Quiero entrar con otro mail', r: 'Quien administra: Configuración → Personas y accesos → <b>Dar acceso a alguien</b> con el mail nuevo, y después <b>⋯</b> del mail viejo → <b>Quitarle el acceso</b>. Si el mail que cambiás es el tuyo y administrás, marcá <b>También administra</b> al dar el acceso, entrá con el mail nuevo y desde ahí quitá el viejo.', ir: 'config', k: 'mail email correo cambiar cuenta google otra' },
   { en: ['config'], p: 'La app me pide la cuenta de Google cada vez', r: 'La sesión dura 30 días. Abrila desde el ícono instalado, no en modo incógnito, y no borres los datos del navegador.', k: 'google sesion pide cuenta' },
   { en: ['config'], p: 'La app se ve vieja o no aparece lo nuevo', r: 'Cerrala del todo y volvé a abrirla. Para traer los datos al día: Configuración → <b>Actualizar</b>.', ir: 'config', k: 'vieja actualizar nuevo datos' },
   { en: ['config'], p: 'Sumar a un socio o ayudante a la app', r: 'Quien administra: Configuración → Personas y accesos → <b>Dar acceso a alguien</b>. Cada uno entra con su cuenta de Google y su PIN.', ir: 'config', k: 'acceso ayudante permiso persona entrar' },
@@ -3027,7 +3158,7 @@ const CM_AYUDA = [
   { en: ['todas'], p: '¿La puedo usar en la compu?', r: 'Sí, con el mismo link en el navegador.', k: 'compu computadora pc notebook' },
   { en: ['todas'], p: 'Me dice «No se pudo guardar»', r: 'Revisá la conexión y probá de nuevo. Si es una venta sin señal, se guarda sola en el celular. Si sigue fallando con internet, esperá un minuto.', k: 'error guardar pudo falla' },
   { en: ['inicio'], p: '¿Qué es la tarjeta «Tu lote»?', r: 'Te dice en una frase cómo viene el lote: si cuando lo vendas todo te alcanza para comprar el próximo y para crecer lo que te propusiste. <b>Viene bien</b>: alcanza para las dos cosas. <b>Casi</b>: el próximo lote está cubierto y falta un poco para crecer. <b>Más justo</b>: falta para reponerlo. La barra muestra lo que ya tenés (caja, lo que te deben y lo que tenés a favor), lo que te falta vender (lo que tenés y lo que falta que llegue, a precio de venta) y la raya de la meta. Si pusiste un sueldo en <b>Tus metas</b>, también lo cuenta. Abajo dice a qué ritmo venís vendiendo y en cuánto terminás el lote.', k: 'lote tarjeta viene bien casi justo meta alcanza proximo crecer barra ritmo semana sueldo' },
-  { en: ['inicio'], p: '¿Qué son las medallas?', r: 'Son premios por lo que vas logrando: paquetes vendidos, clientes, lotes, semanas seguidas vendiendo, recuperar lo que pagaste por un lote y comprar un lote más grande que el anterior. Cuando ganás una, aparece un festejo en <b>Tu lote</b>. Tocá <b>Tus medallas</b> para ver las que ganaste y cuánto te falta para la próxima. Se calculan solas con tus datos.', k: 'medallas logros premios metas festejo racha' },
+  { en: ['inicio'], p: '¿Qué son las medallas?', r: 'Son premios por lo que vas logrando: paquetes vendidos, clientes, lotes, semanas seguidas vendiendo, recuperar lo que pagaste por un lote y comprar un lote más grande que el anterior. Cuando ganás una, aparece un festejo en <b>Tu lote</b>. Tocá <b>Tus medallas</b> para ver las que ganaste y cuánto te falta para la próxima. Se calculan solas con tus datos. Si no las querés ver, se apagan en Configuración → <b>Medallas</b>.', k: 'medallas logros premios metas festejo racha' },
   { en: ['config', 'inicio'], p: '¿Puedo ver todos los números en el Inicio?', r: 'Sí: Configuración → Apariencia → Inicio → <b>Completo</b>. Se ven la cuenta de cuánto podés sacar y la tarjeta del lote con todos los números. <b>Simple</b> deja lo esencial y el detalle a un toque. Se guarda en cada celular.', k: 'simple completo vista inicio numeros detalle resumen' },
   { en: ['inicio', 'mas:caja'], p: '¿Cuánto puedo sacar para mí?', r: 'Mirá la tarjeta <b>Tu lote</b> del Inicio: abajo dice <b>Hoy podés sacar</b>. Tocá <b>Ver el detalle</b> para ver la cuenta completa (<b>¿Cuánto podés sacar?</b>): separa lo que hace falta para seguir en pie (el próximo lote y los gastos del mes), lo que guardás para crecer y lo libre para vos. Tocala para ver el detalle y probar un monto antes de sacarlo.', k: 'sacar retirar retiro cuanto puedo mio sueldo libre sacaste' },
   { en: ['inicio'], p: '¿Qué son «Tus metas»?', r: 'Dos preguntas que afinan la cuenta: <b>cuánto querés sacar por mes</b> para vos y <b>cuánto querés crecer</b> (que el próximo pedido sea un % más grande). Se cambian en la tarjeta ¿Cuánto podés sacar? y quedan iguales en todos tus dispositivos.', k: 'metas sueldo crecer crecimiento retiro mensual' },
@@ -3036,7 +3167,7 @@ const CM_AYUDA = [
   { en: ['inicio'], p: 'La app me propone un lote más grande', r: 'Es el <b>¿Vamos por más?</b>: con lo que tenés y lo que falta vender, te alcanzaría para un próximo lote más grande. Es una propuesta, no una obligación: tocá <b>Subir mi meta</b> para animarte o <b>Lo veo después</b> para dejarlo para otro momento. Crecer de a poco también es crecer.', k: 'mas grande crecer vamos subir meta propone propuesta animarme' },
   { en: ['inicio'], p: '¿Cómo subo o cambio mi meta?', r: 'En el Inicio tocá <b>Subir mi meta</b> (o, en la vista Completa, la tarjeta <b>¿Cuánto podés sacar?</b>) → <b>Tus metas</b>: cuánto querés sacar por mes y cuánto querés crecer → <b>Guardar metas</b>. Con <b>Ocultar mis metas</b> se vuelven a cerrar.', k: 'cambiar subir meta metas modificar objetivo' },
   { en: ['inicio'], p: '¿Qué es «Si sacás hoy»?', r: 'Una barrita en <b>¿Cuánto podés sacar?</b> para probar un monto antes de sacarlo. Te dice si está tranquilo, si te comés lo que era para crecer o si frenás el próximo pedido. Si lo sacás, anotalo con <b>¿Retiraste dinero? Anotalo aquí</b>.', k: 'simular probar sacar hoy semaforo barrita' },
-  { en: ['inicio'], p: 'El cartel de la medalla no se va', r: 'Se va al tocar <b>¡Genial!</b>. Vuelve a aparecer solo cuando ganás una medalla nueva. ¡Que sean muchas!', k: 'cartel medalla festejo no se va sacar genial' },
+  { en: ['inicio'], p: 'El cartel de la medalla no se va', r: 'Se va al tocar <b>¡Genial!</b>, o tocando el cartel, que te lleva a tus medallas. Vuelve a aparecer solo cuando ganás una medalla nueva. ¡Que sean muchas!', k: 'cartel medalla festejo no se va sacar genial' },
   { en: ['inicio', 'todas'], p: 'Arriba dice «Poniendo al día los datos…»', r: 'La app abrió al instante con lo último que viste y está trayendo lo nuevo de la planilla. En unos segundos los números se actualizan solos y el cartelito se va. Si estabas escribiendo, espera a que termines.', k: 'poniendo dia actualizando cargando cambian numeros solos lento tarda abrir' },
   { en: ['inicio', 'config'], p: 'Me mareo con tantos números', r: 'Usá la vista <b>Simple</b> (Configuración → Apariencia → Inicio): te muestra lo importante con una palabra, una barra y una frase. Los números quedan a un toque, en <b>Ver el detalle</b>.', ir: 'config', k: 'mareo muchos numeros confuso simple facil entender complicado' },
   { en: ['inicio', 'mas:balance'], p: '¿Por qué la ganancia del mes y la del lote son distintas?', r: 'Un mes puede mezclar ventas de dos lotes y un lote puede tener ventas en dos meses. La ganancia total es la misma: solo cambia cómo se agrupa.', k: 'distinta diferente mes lote no coincide' },
@@ -3075,7 +3206,7 @@ const CM_AYUDA = [
   { en: ['mas:contador'], p: '¿Qué tiene el Excel para el contador?', r: 'Cuatro hojas: Resumen, Ventas, Compras y Gastos. Las reservadas y las anuladas no van; el consumo propio y los regalos van marcados.', k: 'excel hojas contiene trae' },
   { en: ['mas:contador', 'todas'], p: '¿Qué impuestos tengo que pagar?', r: 'Eso no te lo puedo responder: consultalo con tu contador. En Más → Para el contador tenés el Excel con los números que necesita.', ir: 'mas:contador', k: 'impuestos monotributo afip arca pagar iva' },
   { en: ['mas:avisos'], p: '¿Dónde veo los avisos que cerré?', r: 'Más → <b>Avisos cerrados</b>: con la fecha, el texto y la nota.', ir: 'mas:avisos', k: 'avisos cerrados ver' },
-  { en: ['config'], p: 'Me bloqueó por poner mal el PIN', r: 'Con 8 PIN incorrectos seguidos se bloquea 15 minutos. Esperá y probá con tu PIN propio o con el del negocio.', k: 'bloqueo bloqueada pin incorrecto intentos' },
+  { en: ['config'], p: 'Me bloqueó por poner mal el PIN', r: 'Con 8 PIN incorrectos seguidos se bloquea 15 minutos. Esperá y probá de nuevo, o tocá <b>¿Te olvidaste el PIN?</b> para elegir uno nuevo con tu cuenta de Google.', k: 'bloqueo bloqueada pin incorrecto intentos' },
   { en: ['config'], p: '¿Cómo cierro la sesión en este celular?', r: 'Configuración → <b>Cerrar sesión en este celular</b>. La próxima vez te pide Google y PIN.', ir: 'config', k: 'cerrar sesion salir' },
   { en: ['config'], p: '¿Cómo pongo el modo oscuro?', r: 'Configuración → Apariencia: Claro, Oscuro o Como el celular.', ir: 'config', k: 'oscuro claro tema color noche' },
   { en: ['config'], p: '¿Puedo cambiar los colores de la app?', r: 'Sí: Configuración → Apariencia → <b>Colores</b>. Tocás una gama y se ve al instante, en claro y en oscuro. <b>Original</b> vuelve a los de siempre. Se guarda en cada celular.', ir: 'config', k: 'colores color gama paleta cambiar verde marron azul gris rojo' },
@@ -3088,13 +3219,14 @@ const CM_AYUDA = [
   { en: ['todas'], p: 'Google dice que la app «no está verificada»', r: 'Es normal la primera vez: tocá <b>Continuar</b>.', k: 'verificada google aviso advertencia' },
   { en: ['todas'], p: '¿Funciona en iPhone?', r: 'Sí: abrí el link en Safari → Compartir → <b>Agregar a inicio</b>. Lo único que no anda en iPhone es «Elegir de mis contactos».', k: 'iphone apple ios' },
   { en: ['todas'], p: '¿Puedo prestar mercadería desde la app?', r: 'Desde la app todavía no está.', k: 'prestar prestamo mercaderia consignacion' },
-  { en: ['todas'], p: '¿Puedo apagar partes de la app que no uso?', r: 'Todavía no está: por ahora todas las pantallas vienen prendidas.', k: 'apagar ocultar desactivar sacar pantallas' },
+  { en: ['todas'], p: '¿Puedo apagar partes de la app que no uso?', r: 'Algunas sí: en Configuración podés apagar las <b>medallas</b> y a <b>Cashimiro</b>, el asistente. A Cashimiro lo volvés a tener desde Más → <b>Asistente</b>.', k: 'apagar ocultar desactivar sacar pantallas' },
   { en: ['todas'], p: '¿Hace factura, cobro con QR o lector de códigos?', r: 'Todavía no está. Por ahora la app no hace factura electrónica, cobro con QR, lector de códigos, combos, comprobante en PDF ni catálogo online.', k: 'factura afip qr codigo barras comprobante pdf combos catalogo tienda online web' }
 ];
 let CM = { abierto: false, en: null, resp: null, q: '', res: null, todas: false, tip: '', tipEn: null, tipT: 0, animo: '' };
-let CM_ESC = false, CM_VISTO = {}, CM_POS = { lado: 'der', y: null };
-try { CM_ESC = localStorage.getItem('yerba_cmEsc') === '1'; CM_VISTO = JSON.parse(localStorage.getItem('yerba_cmVisto') || '{}') || {}; Object.assign(CM_POS, JSON.parse(localStorage.getItem('yerba_cmPos') || '{}')); } catch (e) {}
+let CM_ESC = false, CM_OFF = false, CM_VISTO = {}, CM_POS = { lado: 'der', y: null };
+try { CM_ESC = localStorage.getItem('yerba_cmEsc') === '1'; CM_OFF = localStorage.getItem('yerba_cmOff') === '1'; CM_VISTO = JSON.parse(localStorage.getItem('yerba_cmVisto') || '{}') || {}; Object.assign(CM_POS, JSON.parse(localStorage.getItem('yerba_cmPos') || '{}')); } catch (e) {}
 function cmGuardarEsc(){ try { localStorage.setItem('yerba_cmEsc', CM_ESC ? '1' : '0'); } catch (e) {} }
+function cmGuardarOff(){ try { localStorage.setItem('yerba_cmOff', CM_OFF ? '1' : '0'); } catch (e) {} }
 function cmClave(){ if (vista === 'config' || sub === 'config') return 'config'; return vista === 'mas' && sub ? 'mas:' + sub : vista; }
 function cmNorm(t){ return String(t).replace(/<[^>]+>/g, ' ').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); }
 const CM_NO = new Set('que como donde cuando cual para por con sin los las del una uno unos unas mis tus esta este esto eso hay hace hago puedo quiero tengo tiene app aplicacion algo pero porque esa ese'.split(' '));
@@ -3136,6 +3268,7 @@ function cmCuerpo(){
 }
 function cmRender(){
   const c = $('#cm'); if (!c) return;
+  if (CM_OFF) { clearTimeout(CM.tipT); CM.tip = ''; CM.abierto = false; c.className = ''; c.innerHTML = ''; return; }
   c.classList.toggle('escondido', CM_ESC && !CM.abierto);
   c.classList.toggle('abierto', CM.abierto);
   c.innerHTML = (CM.abierto ? `<div class="cm-globo ${CM.entra ? 'entra' : ''}" role="dialog" aria-label="Ayuda de Cashimiro">
@@ -3230,7 +3363,7 @@ function cmAccion(a){
 }
 function cmTip(k){
   if (CM.tip && CM.tipEn !== k) { clearTimeout(CM.tipT); CM.tip = ''; cmRender(); }
-  if (CM_ESC || CM.abierto || k === 'vender' || CM_VISTO[k] || !cmPregs(k).length) return;
+  if (CM_OFF || CM_ESC || CM.abierto || k === 'vender' || CM_VISTO[k] || !cmPregs(k).length) return;
   const primera = !Object.keys(CM_VISTO).length;
   CM_VISTO[k] = 1; try { localStorage.setItem('yerba_cmVisto', JSON.stringify(CM_VISTO)); } catch (e) {}
   clearTimeout(CM.tipT);
@@ -3248,8 +3381,10 @@ function cmPintar(){
   if (CM.abierto && CM.en !== k) cmCerrar();
   if (!c.dataset.listo) { c.dataset.listo = '1'; cmRender(); }
   $('#app').querySelectorAll('[data-cm]').forEach(b => b.onclick = () => {
-    if (b.dataset.cm === 'lugar') { CM_POS = { lado: 'der', y: null }; cmGuardarPos(); }
-    else { CM_ESC = b.dataset.cm === 'esconder'; cmGuardarEsc(); }
+    const a = b.dataset.cm;
+    if (a === 'lugar') { CM_POS = { lado: 'der', y: null }; cmGuardarPos(); }
+    else if (a === 'apagar' || a === 'prender') { if (a === 'apagar') cmCerrar(); CM_OFF = a === 'apagar'; cmGuardarOff(); toast(CM_OFF ? 'Cashimiro quedó apagado. Si lo extrañás, lo prendés de nuevo acá.' : '¡Cashimiro volvió! Está abajo, para lo que necesites.'); }
+    else { CM_ESC = a === 'esconder'; cmGuardarEsc(); }
     cmRender(); pintar();
   });
   cmUbicar();
