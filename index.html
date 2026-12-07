@@ -349,7 +349,7 @@ body #cm.moviendo{z-index:62}
 <div id="cm"></div>
 <script>
 const ENVIVO = typeof google !== 'undefined' && google.script && google.script.run;
-const VERSION = '2026.12.07h';
+const VERSION = '2026.12.07i';
 const NEGOCIO0 = document.getElementById('navMarca').textContent.trim(), TITULO0 = document.title;
 let NEGOCIO = NEGOCIO0; try { NEGOCIO = localStorage.getItem('yerba_negocio') || NEGOCIO0; } catch (e) {}
 function ponerNombre(){
@@ -375,7 +375,7 @@ const GUIA_URL = 'https://docs.google.com/document/d/152mhs0PQLR-8Q6UzKP-7ugZpGC
 let PREF = { tema: 'auto', paleta: 'original', ocultarAlAbrir: true, pinVolver: 0, medio: 'Transferencia', vista: 'simple', medallas: true, saludo: true };
 try { Object.assign(PREF, JSON.parse(localStorage.getItem('yerba_pref') || '{}')); } catch (e) {}
 function guardarPref(){ try { localStorage.setItem('yerba_pref', JSON.stringify(PREF)); } catch (e) {} }
-const NOV_ID = '2026-12';
+const NOV_ID = '2026-12', NOV_HOY = '2026-12-07h';
 let NOV_VOLVIO = false, NOV_HECHO = false, NOV_LISTO = false;
 try { NOV_VOLVIO = ['pref', 'pin', 'ses', 'ultVez', 'copia', 'medallas'].some(k => localStorage.getItem('yerba_' + k) != null); } catch (e) {}
 const mqOscuro = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
@@ -890,9 +890,10 @@ function pintar(){
 function novedades(){
   NOV_LISTO = true;
   let visto = ''; try { visto = localStorage.getItem('yerba_nov') || ''; } catch (e) {}
-  if (visto === NOV_ID) return;
-  try { localStorage.setItem('yerba_nov', NOV_ID); } catch (e) {}
+  if (visto === NOV_HOY) return;
+  try { localStorage.setItem('yerba_nov', NOV_HOY); } catch (e) {}
   if (!NOV_VOLVIO || $('#capa').innerHTML || $('#bloqueo')) return;
+  if (visto === NOV_ID) return novHoy();
   Object.assign(PREF, { tema: 'claro', paleta: 'calabaza', vista: 'completa' }); guardarPref(); aplicarTema(); pintar();
   const barra = (w, op) => `<i style="display:block;height:6px;border-radius:3px;background:var(--hoja);opacity:${op || 1};width:${w}%"></i>`;
   const caja = h => `<span style="display:flex;flex-direction:column;gap:4px;background:var(--papel);border:1px solid var(--borde);border-radius:8px;padding:6px">${h}</span>`;
@@ -912,6 +913,7 @@ function novedades(){
     ${item('ti-palette', 'Te pusimos los colores <b>Calabaza</b> en modo <b>Claro</b>. Hay más colores en Configuración → <b>Apariencia</b>.')}
     ${item('ti-message-chatbot', '<b>Cashimiro</b>, el asistente, ahora te saluda cada día. Todo lo suyo está en Más → <b>Asistente</b>: apagar el saludo (él sigue abajo para ayudarte), esconderlo o apagarlo del todo.')}
     ${item('ti-award', 'Ganás <b>medallas</b> por lo que vas logrando. Si no las querés ver, se apagan en Configuración.')}
+    ${item('ti-arrows-move', '<b>Acomodá tu Inicio y tu Balance:</b> dejá apretado un bloque hasta que se sacuda y deslizalo adonde quieras.')}
     ${MODO === 'api' && CFG && CFG.clientId ? item('ti-lock-open', 'Si te olvidás el PIN, lo recuperás con tu cuenta de Google.') : ''}
     <button class="btn" id="nvProbar" style="margin-top:16px"><i class="ti ti-eye"></i> Ver cómo queda en mi Inicio</button>
     <button class="btn sec chico" onclick="cerrarHoja()" style="margin-top:8px">¡Listo, a vender!</button>`, c => {
@@ -919,6 +921,23 @@ function novedades(){
       c.querySelector('#nvProbar').onclick = () => { cerrarHoja(); novProbar(); };
     });
   dibujar();
+}
+function novHoy(){
+  CM_VISTO['inicio:orden'] = 1; try { localStorage.setItem('yerba_cmVisto', JSON.stringify(CM_VISTO)); } catch (e) {}
+  const item = (ic, t) => `<div style="display:flex;gap:10px;align-items:flex-start;margin-top:10px"><i class="ti ${ic}" style="font-size:20px;color:var(--hoja)"></i><span style="flex:1;font-size:14px;line-height:1.45">${t}</span></div>`;
+  hoja(`<h2 style="margin-top:0"><i class="ti ti-sparkles"></i> Novedades de hoy</h2>
+    <div class="k" style="font-size:14px">Sumamos cosas para que veas mejor cómo viene tu negocio y la app quede a tu gusto.</div>
+    ${item('ti-arrows-move', '<b>Acomodá tu Inicio y tu Balance:</b> dejá apretado un bloque hasta que se sacuda y deslizalo adonde quieras. En la compu también lo pasás a la otra columna.')}
+    ${item('ti-chart-donut', '<b>Balance:</b> un gráfico de torta te muestra cuánto dejó cada lote y cuánto de esa ganancia sacaste para vos.')}
+    ${item('ti-calendar-stats', '<b>Historial</b> (en Más): cómo te fue mes a mes, lote por lote y en todo el año.')}
+    ${item('ti-gift', '<b>Promociones</b> (en Más): si ya podés hacer promos, cuánto te cuesta una muestra y a quién conviene ofrecérsela.')}
+    ${item('ti-tag', '<b>Precios que tuvo:</b> en Precios, tocá cada yerba y ves cómo fue cambiando su precio.')}
+    ${D && D.prestamos ? item('ti-arrows-exchange', '<b>Préstamos</b> (en Más): anotá la mercadería que prestás o que te prestan, y cuándo te la devuelven.') : ''}
+    ${item('ti-message-chatbot', '<b>Cashimiro</b> ahora se queda donde lo dejes: llevalo a cualquier lugar de la pantalla.')}
+    <button class="btn" id="nhProbar" style="margin-top:16px"><i class="ti ti-arrows-move"></i> Probar acomodar mi Inicio</button>
+    <button class="btn sec chico" onclick="cerrarHoja()" style="margin-top:8px">¡Genial, a vender!</button>`, c => {
+      c.querySelector('#nhProbar').onclick = () => { cerrarHoja(); if (vista !== 'inicio') ir('inicio'); setTimeout(iniEntrar, 350); };
+    });
 }
 let NOV_ORIGEN = '';
 function novProbar(origen){
@@ -4097,7 +4116,7 @@ function cmTip(k){
   CM_VISTO[orden ? 'inicio:orden' : k] = 1; try { localStorage.setItem('yerba_cmVisto', JSON.stringify(CM_VISTO)); } catch (e) {}
   clearTimeout(CM.tipT);
   CM.tipT = setTimeout(() => {
-    if (CM.abierto || CM_ESC || cmClave() !== k || (orden && INI_EDIT)) return;
+    if (CM.abierto || CM_ESC || cmClave() !== k || (orden && (INI_EDIT || $('#capa').innerHTML))) return;
     CM.tip = orden ? '¿Sabías que podés <b>acomodar tu Inicio</b> a tu gusto? Dejá apretado un bloque hasta que se sacuda y deslizalo adonde quieras. Si querés, preguntame y te cuento cómo.'
       : primera ? '¡Hola! Soy <b>Cashimiro</b>, tu ayudante. Si tenés alguna duda con la app, preguntame acá: estoy para ayudarte a crecer.' : '¿Primera vez en <b>' + CM_NOM[k] + '</b>? Si tenés dudas, preguntame.';
     CM.tipAbre = orden ? '¿Puedo cambiar el orden de Inicio?' : null;
