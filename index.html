@@ -403,7 +403,7 @@ body #cm.moviendo{z-index:62}
 <div id="cm"></div>
 <script>
 const ENVIVO = typeof google !== 'undefined' && google.script && google.script.run;
-const VERSION = '2026.12.08i';
+const VERSION = '2026.12.08j';
 const NEGOCIO0 = document.getElementById('navMarca').textContent.trim(), TITULO0 = document.title;
 let NEGOCIO = NEGOCIO0; try { NEGOCIO = localStorage.getItem('yerba_negocio') || NEGOCIO0; } catch (e) {}
 function ponerNombre(){
@@ -463,7 +463,7 @@ function dispBarra(){
     b.remove(); toast('Listo: vista de ' + (v === 'cel' ? 'celular' : 'computadora') + '. La cambiás cuando quieras en Configuración.'); ir('config');
   });
 }
-const NOV_ID = '2026-12', NOV_HOY = '2026-12-08i';
+const NOV_ID = '2026-12', NOV_HOY = '2026-12-08j';
 let NOV_VOLVIO = false, NOV_HECHO = false, NOV_LISTO = false;
 try { NOV_VOLVIO = ['pref', 'pin', 'ses', 'ultVez', 'copia', 'medallas'].some(k => localStorage.getItem('yerba_' + k) != null); } catch (e) {}
 const mqOscuro = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
@@ -1065,6 +1065,7 @@ function novHoy(desdeMas, alProbar){
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${tarjeta('completa', 'Completo', 'Todos los números a la vista.')}${tarjeta('simple', 'Simple', 'Cómo viene tu lote y cuánto podés sacar. El detalle, a un toque.')}</div>
     <button class="btn sec chico" id="nhVer" style="margin-top:8px"><i class="ti ti-eye"></i> Ver cómo queda en mi Inicio</button>
     <div class="opcion" style="margin-top:14px">Lo nuevo</div>
+    ${item('ti-trash', '<b>Sorteos que se borran:</b> si hiciste un sorteo de prueba, en Más → Sorteos tocá el tachito al lado y lo borrás. Los premios para anotar en Vender aparecen solo para los sorteos hechos desde esta versión.')}
     ${D && D.prestamos ? item('ti-arrows-exchange', '<b>Préstamos más completos:</b> prestá o devolvé yerbas, plata o las dos cosas, con más de una yerba a la vez. Las elegís con un buscador propio de la app o escaneando el código. Si te devuelven otra yerba, se anota como un cambio a precio de costo y antes de guardar te muestro cómo queda.') : ''}
     ${item('ti-flag-check', '<b>Cierre de lote más inteligente:</b> contá lo del lote más la ganancia, toda la caja o solo la ganancia. Me doy cuenta según el monto: te digo cuánto es lo que costó el lote y cuánto es tu ganancia, o comparo la ganancia con la de la app, y te doy ideas.')}
     ${item('ti-pig-money', '<b>¿Reinvertís todo?</b> En la meta del Inicio ahora podés elegir <b>Reinvierto todo</b> si este mes no sacás nada para vos.')}
@@ -2335,9 +2336,18 @@ function bloqueSorteo(propia){
     ${costos}
     <button class="btn" data-a="sortear" style="margin-top:12px"${n >= 2 && s.premio ? '' : ' disabled'}><i class="ti ti-confetti"></i> ${n >= 2 ? 'Sortear ' + esc(premiosTxt(s.premios)) + ' entre ' + n + ' clientes' : (SORTEO_TODOS ? 'Hacen falta al menos 2 clientes' : 'Hacen falta al menos 2 clientes con 5 compras')}</button>
     ${n >= 2 && s.premio ? '<button class="btn sec" data-a="sorteoModo" style="margin-top:8px"><i class="ti ti-video"></i> Modo sorteo (para grabar)</button><div class="k" style="margin-top:6px;text-align:center">Abre una pantalla limpia para tus clientes: el resto queda difuminado y no muestra plata ni estas explicaciones.</div>' : ''}
-    ${hist.length ? `<div class="opcion" style="margin-top:12px">Sorteos anteriores</div><div class="list">${hist.map(h => `<div class="row" style="align-items:flex-start"><span style="flex:1;min-width:0"><b>${esc(ganadoresDe(h).join(', '))}</b><div class="k">${h.tipo === 'todos' ? 'Sorteo especial · ' : ''}${fechaLarga(h.fecha)} · ${Array.isArray(h.premios) && h.premios.length ? esc(h.premio) : (h.cant || 1) + ' ' + esc(corto(h.premio))}${h.n ? ' · entre ' + h.n + ' clientes' : ''}</div>${h === ult ? `<div class="chips" style="margin-top:6px">${ganadoresDe(h).map((g, i) => `<button class="chip" data-a="sorteoWa" data-c="${esc(g)}" data-p="${esc(premioDe(h, i))}" data-t="${h.tipo === 'todos' ? 'todos' : 'fieles'}"><i class="ti ti-brand-whatsapp"></i> ${esc(pri(g))}</button>`).join('')}${(() => { const pend = premiosPendientes().filter(x => x.id === (h.id || h.fecha)).length; return pend ? `<button class="chip on" data-a="premiosTodos" data-s="${esc(h.id || h.fecha)}"><i class="ti ti-gift"></i> Anotar ${pend === 1 ? 'el premio' : 'los ' + pend + ' premios'} en Ventas</button>` : ''; })()}</div>` : ''}</span><i class="ti ti-trophy" style="color:${REF_COL.warn}"></i></div>`).join('')}</div>` : ''}</div>`;
+    ${hist.length ? `<div class="opcion" style="margin-top:12px">Sorteos anteriores</div><div class="list">${hist.map(h => `<div class="row" style="align-items:flex-start"><span style="flex:1;min-width:0"><b>${esc(ganadoresDe(h).join(', '))}</b><div class="k">${h.tipo === 'todos' ? 'Sorteo especial · ' : ''}${fechaLarga(h.fecha)} · ${Array.isArray(h.premios) && h.premios.length ? esc(h.premio) : (h.cant || 1) + ' ' + esc(corto(h.premio))}${h.n ? ' · entre ' + h.n + ' clientes' : ''}</div>${h === ult ? `<div class="chips" style="margin-top:6px">${ganadoresDe(h).map((g, i) => `<button class="chip" data-a="sorteoWa" data-c="${esc(g)}" data-p="${esc(premioDe(h, i))}" data-t="${h.tipo === 'todos' ? 'todos' : 'fieles'}"><i class="ti ti-brand-whatsapp"></i> ${esc(pri(g))}</button>`).join('')}${(() => { const pend = premiosPendientes().filter(x => x.id === (h.id || h.fecha)).length; return pend ? `<button class="chip on" data-a="premiosTodos" data-s="${esc(h.id || h.fecha)}"><i class="ti ti-gift"></i> Anotar ${pend === 1 ? 'el premio' : 'los ' + pend + ' premios'} en Ventas</button>` : ''; })()}</div>` : ''}</span><button class="chip" data-a="sorteoBorrar" data-s="${esc(h.id || h.fecha)}" aria-label="Borrar este sorteo" title="Borrar este sorteo"><i class="ti ti-trash"></i></button></div>`).join('')}</div>` : ''}</div>`;
 }
 function azar(n){ try { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; } catch (e) { return Math.floor(Math.random() * n); } }
+async function sorteoBorrar(id){
+  const h = sorteosDe().find(x => (x.id || x.fecha) === id); if (!h) return;
+  if (!(await pedirOk('¿Borrar el sorteo de ' + ganadoresDe(h).join(', ') + '? Sirve si fue de prueba. No toca las ventas que ya anotaste.'))) return;
+  try {
+    if (Array.isArray(D.sorteos)) { const res = await llamar('borrarSorteo', h.id); D.sorteos = res && Array.isArray(res.sorteos) ? res.sorteos : D.sorteos.filter(x => x !== h); }
+    else { try { localStorage.setItem('yerba_sorteos', JSON.stringify(sorteosDe().filter(x => (x.id || x.fecha) !== id))); } catch (e) {} }
+    pintar(); toast('Listo, borré ese sorteo.');
+  } catch (e) { error(e); }
+}
 async function sorteoGuardar(x){
   if (Array.isArray(D.sorteos)) { const res = await llamar('guardarSorteo', x); D.sorteos = res && Array.isArray(res.sorteos) ? res.sorteos : D.sorteos.concat([x]); }
   else { try { localStorage.setItem('yerba_sorteos', JSON.stringify(sorteosDe().concat([x]).slice(-30))); } catch (e) {} }
@@ -2386,7 +2396,7 @@ function premiosPendientes(){
   const listos = lsLeer('premiosListos', []), hace = new Date(D.hoy); hace.setDate(hace.getDate() - 60); const desde = hace.toISOString().slice(0, 10);
   const out = [];
   const vs = D.ventas.concat((D.recientes || []).filter(v => !v.anulada));
-  sorteosDe().filter(h => !h.fecha || h.fecha >= desde).forEach(h => ganadoresDe(h).forEach((g, i) => {
+  sorteosDe().filter(h => Array.isArray(h.premios) && h.premios.length && (!h.fecha || h.fecha >= desde)).forEach(h => ganadoresDe(h).forEach((g, i) => {
     const id = h.id || h.fecha, key = id + '|' + g, premio = premioDe(h, i);
     if (listos.indexOf(key) >= 0) return;
     if (vs.some(v => v.cliente === g && v.producto === premio && Number(v.descuento) >= 1 && (!h.fecha || String(v.fecha).slice(0, 10) >= h.fecha))) return;
@@ -4987,6 +4997,7 @@ async function accion(a, el){
     case 'sorteoModo': return hojaModoSorteo();
     case 'sorteoListo': HOJA_SUCIA = false; cerrarHoja(); return pintar();
     case 'sorteoIrVender': HOJA_SUCIA = false; cerrarHoja(); V = nuevaVenta(); return ir('vender');
+    case 'sorteoBorrar': return sorteoBorrar(d.s);
     case 'premioListo': { const l = lsLeer('premiosListos', []); lsGuardar('premiosListos', l.concat([d.k]).slice(-100)); toast('Listo, lo saco de la lista'); return pintar(); }
     case 'sorteoWa': { const n = el.dataset.c, c = cliente(n), msg = '¡Hola ' + String(n).split(' ')[0] + '! 🎉 ¡Ganaste el sorteo de 1 ' + corto(el.dataset.p) + (el.dataset.t === 'todos' ? ' entre todos nuestros clientes' : ' entre nuestros clientes fieles') + '! Gracias por elegirnos siempre. ¿Cuándo te lo alcanzo?';
       if (c && c.wa) return abrir(wa(c.wa, msg)); toast('Elegí a ' + n + ' en WhatsApp'); return abrir(wa('', msg)); }
@@ -5303,6 +5314,7 @@ const CM_AYUDA = [
   { en: ['ventas'], p: '¿Cómo veo las ventas de referidos o de sorteos?', r: 'En Ventas, arriba, usá los filtros <b>Referidos</b> y <b>Sorteos y regalos</b>. En cada venta de un cliente recomendado vas a ver «de parte de» y el nombre de quien lo trajo.', ir: 'ventas', k: 'filtro referidos sorteos regalos de parte de recomendado quien lo trajo historial' },
   { en: ['vender'], p: '¿Por qué me recuerda el descuento de referido en cada venta?', r: 'Para que no se te pase: si dejaste pendiente el premio de quien te recomendó a alguien, te lo recuerdo cada vez que le vendés, hasta que lo apliques. Si no se lo vas a dar, tocá <b>No volver a mostrar</b> y no te lo pregunto más.', ir: 'vender', k: 'referido descuento recuerda insiste olvido pendiente no volver a mostrar' },
   { en: ['mas:sorteos', 'vender'], p: '¿Dónde anoto los premios del sorteo?', r: 'Apenas guardás a los ganadores, tocá <b>Anotar los premios en Ventas</b>: se cargan todos juntos como «Sorteo / regalo», sin cobrar, y baja el stock. Los encontrás en Ventas con el filtro <b>Sorteos y regalos</b>. Si lo dejás para después, te esperan arriba de todo en <b>Vender</b>, con el mismo botón o de a uno. Si ya lo entregaste de otra forma, la ✕ lo saca de la lista.', ir: 'vender', k: 'anotar premio premios sorteo vender stock regalo entregar ganador todos juntos lista ventas' },
+  { en: ['mas:sorteos', 'vender'], p: '¿Cómo borro un sorteo que hice de prueba?', r: 'En Más → <b>Sorteos</b>, en <b>Sorteos anteriores</b>, tocá el tachito al lado del sorteo. Se borra de la lista, sus premios dejan de aparecer para anotar en Vender y esos clientes vuelven a entrar normal en el próximo sorteo. Las ventas que ya anotaste no se tocan.', ir: 'mas:sorteos', k: 'borrar sorteo prueba eliminar sacar premios pendientes anotar vender equivocado' },
   { en: ['mas:sorteos'], p: '¿Puedo sortear premios distintos en el mismo sorteo?', r: 'Sí. En <b>¿Qué sorteás?</b> tocá la yerba que quieras y después sumá otras con el <b>+</b>: por ejemplo 2 de una, 1 de otra y 1 de otra más. En cada vuelta sale al azar un premio y un ganador, y el que ganó ya no entra en las vueltas siguientes.', ir: 'mas:sorteos', k: 'sorteo premios distintos varios diferentes mezclar productos bombilla fin de año' },
   { en: ['mas:sorteos'], p: '¿Por qué el último ganador no entra en el sorteo?', r: 'Para que le toque a otro. Los ganadores del último sorteo descansan uno y en el siguiente vuelven a entrar solos.', ir: 'mas:sorteos', k: 'ultimo ganador no entra descansa repetir sorteo' },
   { en: ['mas:proximo'], p: '¿Cuántas paquetes me sugerís comprar?', r: 'Si dejás vacío <b>Paquetes que comprás vos</b>, te armo lo máximo que alcanza con la plata que pusiste para invertir. Si querés otra cantidad, escribila.', k: 'cuantos comprar paquetes maximo alcanza invertir' },
