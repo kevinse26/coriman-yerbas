@@ -403,7 +403,7 @@ body #cm.moviendo{z-index:62}
 <div id="cm"></div>
 <script>
 const ENVIVO = typeof google !== 'undefined' && google.script && google.script.run;
-const VERSION = '2026.12.08k';
+const VERSION = '2026.12.08l';
 const NEGOCIO0 = document.getElementById('navMarca').textContent.trim(), TITULO0 = document.title;
 let NEGOCIO = NEGOCIO0; try { NEGOCIO = localStorage.getItem('yerba_negocio') || NEGOCIO0; } catch (e) {}
 function ponerNombre(){
@@ -1065,7 +1065,7 @@ function novHoy(desdeMas, alProbar){
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${tarjeta('completa', 'Completo', 'Todos los números a la vista.')}${tarjeta('simple', 'Simple', 'Cómo viene tu lote y cuánto podés sacar. El detalle, a un toque.')}</div>
     <button class="btn sec chico" id="nhVer" style="margin-top:8px"><i class="ti ti-eye"></i> Ver cómo queda en mi Inicio</button>
     <div class="opcion" style="margin-top:14px">Lo nuevo</div>
-    ${item('ti-calculator', '<b>Próximo lote más claro:</b> en Caja, además de lo que te falta con lo que cobraste hoy, ves <b>si vendés todo lo que te queda</b>: cuánto vale, cuánto es ganancia y el margen. Así no te asustás con el «te faltan». En «Si cobrás lo que te deben» ves cuántas personas son, y si lo tocás te llevo a Ventas → A cobrar.')}
+    ${item('ti-calculator', '<b>Próximo lote más claro:</b> en Caja, además de lo que te falta con lo que cobraste hoy, ves <b>si vendés todo lo que te queda</b>: cuánto vale, cuánto es ganancia y el margen. Así no te asustás con el «te faltan». El gráfico también lo muestra, en verde. En «Si cobrás lo que te deben» ves cuántas personas son, y si lo tocás te llevo a Ventas → A cobrar.')}
     ${item('ti-trash', '<b>Sorteos que se borran:</b> si hiciste un sorteo de prueba, en Más → Sorteos tocá el tachito al lado y lo borrás. Los premios para anotar en Vender aparecen solo para los sorteos hechos desde esta versión.')}
     ${D && D.prestamos ? item('ti-arrows-exchange', '<b>Préstamos más completos:</b> prestá o devolvé yerbas, plata o las dos cosas, con más de una yerba a la vez. Las elegís con un buscador propio de la app o escaneando el código. Si te devuelven otra yerba, se anota como un cambio a precio de costo y antes de guardar te muestro cómo queda.') : ''}
     ${item('ti-flag-check', '<b>Cierre de lote más inteligente:</b> contá lo del lote más la ganancia, toda la caja o solo la ganancia. Me doy cuenta según el monto: te digo cuánto es lo que costó el lote y cuánto es tu ganancia, o comparo la ganancia con la de la app, y te doy ideas.')}
@@ -3105,12 +3105,17 @@ function barraPartes(partes){
   return `<div class="partes" role="img" aria-label="Dónde está tu plata">${ps.map(x => `<i style="flex:${x.v};background:${x.c}" title="${esc(x.t)}: ${esc(plata(x.v))} (${pc(x.v)})"></i>`).join('')}</div>
     <div class="list" style="margin-top:10px">${ps.map(x => `<div class="row"><span><i class="punto" style="background:${x.c}"></i>${esc(x.t)}</span><span style="white-space:nowrap"><b>${plata(x.v)}</b> <span class="k">${pc(x.v)}</span></span></div>`).join('')}</div>`;
 }
-function medidorLote(cobrado, deben, lote){
-  cobrado = Math.max(0, cobrado); deben = Math.max(0, deben);
-  const mx = Math.max(lote, cobrado + deben) || 1, p = v => (v / mx * 100).toFixed(1);
-  return `<div class="medidor" role="img" aria-label="Cuánto tenés para el próximo lote"><i style="left:0;width:${p(cobrado)}%;background:var(--s1)" title="Ya cobraste: ${esc(plata(cobrado))}"></i>${deben ? `<i style="left:calc(${p(cobrado)}% + 2px);width:calc(${p(deben)}% - 2px);background:var(--s1);opacity:.45" title="Te deben: ${esc(plata(deben))}"></i>` : ''}${lote ? `<b style="left:${p(lote)}%" title="Lo que cuesta el lote: ${esc(plata(lote))}"></b>` : ''}</div>
-    ${leyendaG([['var(--s1)', 'Ya cobraste ' + plata(cobrado)]].concat(deben ? [['var(--s1)', 'Te deben ' + plata(deben), .45]] : [], lote ? [['var(--tinta)', 'Lo que cuesta el lote ' + plata(lote)]] : []))}
-    <div class="k" style="margin-top:6px">${cobrado >= lote ? '¡Ya te alcanza para el próximo lote!' : cobrado + deben >= lote ? 'Cuando cobres lo que te deben, te alcanza.' : 'La rayita negra es la meta: cuando la barra la pasa, te alcanza.'}</div>`;
+function loQueQueda(){
+  const pr = proyeccion(); let lv = 0, lg = 0;
+  (D.porLlegar || []).filter(x => x.estado === 'Por llegar').forEach(x => { const p = prod(x.producto), n = Number(x.paquetes) || 0; if (p && p.precio > 0 && n > 0) { lv += n * p.precio; lg += n * p.precio - (Number(x.valor) > 0 ? Number(x.valor) : n * (Number(p.costo) || 0)); } });
+  return { v: Math.round((pr.ventas || 0) + lv), g: Math.round((pr.gan || 0) + lg), lv };
+}
+function medidorLote(cobrado, deben, lote, venta){
+  cobrado = Math.max(0, cobrado); deben = Math.max(0, deben); venta = Math.max(0, venta || 0);
+  const mx = Math.max(lote, cobrado + deben + venta) || 1, p = v => (v / mx * 100).toFixed(1);
+  return `<div class="medidor" role="img" aria-label="Cuánto tenés para el próximo lote"><i style="left:0;width:${p(cobrado)}%;background:var(--s1)" title="Ya cobraste: ${esc(plata(cobrado))}"></i>${deben ? `<i style="left:calc(${p(cobrado)}% + 2px);width:calc(${p(deben)}% - 2px);background:var(--s1);opacity:.45" title="Te deben: ${esc(plata(deben))}"></i>` : ''}${venta ? `<i style="left:calc(${p(cobrado + deben)}% + 2px);width:calc(${p(venta)}% - 2px);background:var(--s3);opacity:.55" title="Si vendés todo lo que te queda: ${esc(plata(venta))}"></i>` : ''}${lote ? `<b style="left:${p(lote)}%" title="Lo que cuesta el lote: ${esc(plata(lote))}"></b>` : ''}</div>
+    ${leyendaG([['var(--s1)', 'Ya cobraste ' + plata(cobrado)]].concat(deben ? [['var(--s1)', 'Te deben ' + plata(deben), .45]] : [], venta ? [['var(--s3)', 'Si vendés todo lo que te queda ' + plata(venta), .55]] : [], lote ? [['var(--tinta)', 'Lo que cuesta el lote ' + plata(lote)]] : []))}
+    <div class="k" style="margin-top:6px">${cobrado >= lote ? '¡Ya te alcanza para el próximo lote!' : cobrado + deben >= lote ? 'Cuando cobres lo que te deben, te alcanza.' : venta && cobrado + deben + venta >= lote ? 'La rayita negra es lo que cuesta el lote. Cuando vendas todo lo que te queda, te alcanza y te sobran ' + plata(cobrado + deben + venta - lote) + '.' : 'La rayita negra es la meta: cuando la barra la pasa, te alcanza.'}</div>`;
 }
 function colSvg(cols, opt){
   const W = 320, H = 160, px = 8, py = 20, n = cols.length;
@@ -3168,9 +3173,9 @@ function vCaja(){
   ${pend ? tarjetaCierre(pend) : ''}
   <h2>Para el próximo lote</h2><div class="k" style="margin:-4px 0 8px">Va de la plata que tenés hoy a la que vas a tener si vendés todo. A medida que vendés, lo que falta baja.</div><div class="list">
     ${f('Lo que cuesta (igual al último)', plata(lote))}${f('Hoy, con lo que ya cobraste (' + plata(cobrado) + ')', falta(cobrado))}${Number(k.teDeben) ? (() => { const np = new Set(D.recientes.filter(r => !r.anulada && r.estado === 'Pendiente').map(r => norm(r.cliente))).size; return `<button class="row" data-a="cajaCobrar" style="width:100%;text-align:left;align-items:center"><span style="flex:1;min-width:0">Si cobrás lo que te deben${np ? ' (' + np + (np === 1 ? ' persona' : ' personas') + ')' : ''} (${plata(conDeuda)})<div class="k">Tocá para ver quiénes son</div></span><span style="font-weight:600;max-width:38%">${falta(conDeuda)}</span><i class="ti ti-chevron-right" style="color:var(--gris);margin-left:6px"></i></button>`; })() : ''}
-    ${(() => { const pr = proyeccion(); let lv = 0, lg = 0; (D.porLlegar || []).filter(x => x.estado === 'Por llegar').forEach(x => { const p = prod(x.producto), n = Number(x.paquetes) || 0; if (p && p.precio > 0 && n > 0) { lv += n * p.precio; lg += n * p.precio - (Number(x.valor) > 0 ? Number(x.valor) : n * (Number(p.costo) || 0)); } }); const v = Math.round((pr.ventas || 0) + lv), g = Math.round((pr.gan || 0) + lg); if (!(v > 0)) return ''; const tot = conDeuda + v; return `<div class="row" style="align-items:flex-start"><span style="flex:1;min-width:0">Si además vendés todo lo que te queda (${plata(tot)})<div class="k">Lo que te queda${lv > 0 ? ', contando lo que falta que llegue,' : ''} vale ${plata(v)} vendido${g > 0 ? `: ${plata(g)} es ganancia (${Math.round(g / v * 100)}% de margen)` : ''}.</div></span><span style="font-weight:600;max-width:42%">${falta(tot)}</span></div>`; })()}
+    ${(() => { const q = loQueQueda(), v = q.v, g = q.g, lv = q.lv; if (!(v > 0)) return ''; const tot = conDeuda + v; return `<div class="row" style="align-items:flex-start"><span style="flex:1;min-width:0">Si además vendés todo lo que te queda (${plata(tot)})<div class="k">Lo que te queda${lv > 0 ? ', contando lo que falta que llegue,' : ''} vale ${plata(v)} vendido${g > 0 ? `: ${plata(g)} es ganancia (${Math.round(g / v * 100)}% de margen)` : ''}.</div></span><span style="font-weight:600;max-width:42%">${falta(tot)}</span></div>`; })()}
   </div>
-  ${grafPlegado(medidorLote(cobrado, Number(k.teDeben) || 0, lote))}
+  ${grafPlegado(medidorLote(cobrado, Number(k.teDeben) || 0, lote, loQueQueda().v))}
   ${k.reinvertida < 0 ? `<div class="aviso sol" style="margin-top:8px"><i class="ti ti-alert-triangle"></i><span>Sacaste ${plata(-k.reinvertida)} más de lo que ganó el negocio. Para volver a estar en camino, poné ${plata(-k.reinvertida)}.</span></div>` : ''}
   <h2>De dónde sale tu plata</h2><div class="list">
     ${fs('Pusiste de tu bolsillo', plata(k.bolsillo), '+')}${fs('Ganancia real acumulada', plata(k.gananciaReal), '+')}${fs('Sacaste para vos', plata(k.retiros), '−')}${fs('<b>Vale tu negocio hoy</b>', plata(k.valeNegocio), '=')}
