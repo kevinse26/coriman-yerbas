@@ -135,6 +135,12 @@ nav.tabs button.vender.on{background:var(--hoja-osc)}
 .hbar{height:10px;background:var(--hoja-suave);border-radius:0 4px 4px 0;margin-top:5px}
 .hbar>div{height:100%;background:var(--hoja);border-radius:0 4px 4px 0}
 .mas-ic{width:38px;height:38px;border-radius:12px;background:var(--hoja-suave);color:var(--hoja);display:flex;align-items:center;justify-content:center;font-size:20px;flex:none}
+body{touch-action:manipulation}
+html.nav-zoom nav.tabs,html.nav-zoom #dispBarra{zoom:var(--zn,1)}
+html.marco-cel,html.marco-cel body{height:100%;overflow:hidden}
+html.marco-cel body{padding:0!important;margin:0;background:var(--kraft-osc)}
+html.marco-cel body>*:not(#marcoCel){display:none!important}
+#marcoCel{position:fixed;top:0;bottom:0;left:50%;width:430px;margin-left:-215px;height:100%;border:0;background:var(--fondo);box-shadow:0 0 40px rgba(0,0,0,.25)}
 @media (min-width: 700px){
   .app{max-width:760px}
   nav.tabs .in{max-width:760px}
@@ -255,6 +261,8 @@ body:has(#novBarra) #app{padding-bottom:130px}
 
 .cm-boton{width:54px;height:54px;border-radius:50%;padding:0;overflow:hidden;touch-action:none;cursor:grab;background:var(--papel);border:2px solid var(--papel);box-shadow:0 6px 18px rgba(20,27,51,.25);transition:transform .2s,width .2s,margin .2s}
 .cm-boton img{width:100%;height:100%;display:block}
+#cm img,.cms img{-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
+.cms-cuerpo{touch-action:none;cursor:grab}
 .cms{position:fixed;left:0;right:0;bottom:calc(var(--alto-nav,68px) + 4px);z-index:41;display:flex;flex-direction:column;align-items:center;pointer-events:none}
 .cms-globo{pointer-events:auto;max-width:300px;margin:0 18px 8px;background:var(--papel);color:var(--tinta);border-radius:18px;padding:13px 16px;font-size:16px;line-height:1.4;box-shadow:0 8px 24px rgba(20,27,51,.22);position:relative;opacity:0;transform:translateY(10px) scale(.96);transition:opacity .3s .35s,transform .3s .35s;cursor:pointer}
 .cms-globo::after{content:"";position:absolute;left:50%;bottom:-8px;width:16px;height:16px;background:var(--papel);transform:translateX(-50%) rotate(45deg);border-radius:3px}
@@ -341,6 +349,7 @@ body #cm.moviendo{z-index:62}
     <button data-v="mas" data-s="contador" class="subnav"><i class="ti ti-file-spreadsheet"></i>Para el contador</button>
     <button data-v="mas" data-s="avisos" class="subnav"><i class="ti ti-archive"></i>Avisos cerrados</button>
     <button data-v="mas" data-s="asistente" class="subnav"><i class="ti ti-message-chatbot"></i>Asistente</button>
+    <button class="subnav" data-nav="novedades"><i class="ti ti-sparkles"></i>Novedades</button>
     <button data-v="config" class="subnav"><i class="ti ti-settings"></i>Configuración</button>
     <button class="menos" data-nav="cerrar"><i class="ti ti-chevron-up"></i>Menos</button>
   </div>
@@ -349,7 +358,7 @@ body #cm.moviendo{z-index:62}
 <div id="cm"></div>
 <script>
 const ENVIVO = typeof google !== 'undefined' && google.script && google.script.run;
-const VERSION = '2026.12.07k';
+const VERSION = '2026.12.07u';
 const NEGOCIO0 = document.getElementById('navMarca').textContent.trim(), TITULO0 = document.title;
 let NEGOCIO = NEGOCIO0; try { NEGOCIO = localStorage.getItem('yerba_negocio') || NEGOCIO0; } catch (e) {}
 function ponerNombre(){
@@ -375,7 +384,41 @@ const GUIA_URL = 'https://docs.google.com/document/d/152mhs0PQLR-8Q6UzKP-7ugZpGC
 let PREF = { tema: 'auto', paleta: 'original', ocultarAlAbrir: true, pinVolver: 0, medio: 'Transferencia', vista: 'simple', medallas: true, saludo: true };
 try { Object.assign(PREF, JSON.parse(localStorage.getItem('yerba_pref') || '{}')); } catch (e) {}
 function guardarPref(){ try { localStorage.setItem('yerba_pref', JSON.stringify(PREF)); } catch (e) {} }
-const NOV_ID = '2026-12', NOV_HOY = '2026-12-07h';
+const DISP_NATURAL = Math.min(screen.width, screen.height) < 700 ? 'cel' : 'pc';
+const EN_MARCO = (() => { try { return window.self !== window.top && window.top.location.origin === location.origin; } catch (e) { return false; } })();
+let DISP_PROBAR = false; try { DISP_PROBAR = sessionStorage.getItem('yerba_dispProbar') === '1'; } catch (e) {}
+if (PREF.disp === 'pc' && DISP_NATURAL === 'cel') { const m = document.querySelector('meta[name="viewport"]'); if (m) m.setAttribute('content', 'width=1000, initial-scale=' + Math.round(screen.width / 1000 * 1000) / 1000 + ', viewport-fit=cover'); }
+const dispActual = () => PREF.disp || DISP_NATURAL;
+function ajustarNav(){
+  const r = document.documentElement, ancho = r.clientWidth;
+  const pantalla = matchMedia('(orientation: landscape)').matches ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+  const z = matchMedia('(pointer: coarse)').matches && ancho < 1024 && pantalla > 0 && ancho > pantalla * 1.3 ? Math.min(3, Math.round(ancho / pantalla * 100) / 100) : 1;
+  r.style.setProperty('--zn', z); r.classList.toggle('nav-zoom', z > 1);
+  const nav = document.getElementById('tabs');
+  if (nav) { const h = Math.round(nav.getBoundingClientRect().height); if (h) r.style.setProperty('--alto-nav', h + 'px'); }
+}
+window.addEventListener('resize', ajustarNav);
+function dispCambiar(v, probar){
+  if (v === dispActual()) return;
+  PREF.disp = v === DISP_NATURAL ? '' : v; guardarPref();
+  try { if (probar) sessionStorage.setItem('yerba_dispProbar', '1'); } catch (e) {}
+  try { (EN_MARCO ? window.top : window).location.reload(); } catch (e) { location.reload(); }
+}
+function dispBarra(){
+  let b = document.getElementById('dispBarra');
+  if (!b) { b = document.createElement('div'); b.id = 'dispBarra'; document.body.appendChild(b); }
+  b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(var(--alto-nav,68px) / var(--zn,1) + 10px);z-index:50;background:var(--papel);border:1.5px solid var(--hoja);border-radius:14px;padding:8px;box-shadow:0 6px 18px rgba(0,0,0,.16);max-width:420px;margin:0 auto';
+  const boton = (v, t, ic) => { const on = dispActual() === v; return `<button class="${on ? 'btn' : 'btn sec'}" data-db="${v}" style="flex:1;width:auto;margin:0;padding:9px 6px;font-size:15px;line-height:1.15;flex-direction:column;gap:2px"><span><i class="ti ${on ? 'ti-check' : ic}"></i> ${t}</span>${on ? '<span style="display:block;font-size:11px;font-weight:500;opacity:.85">Tocá de nuevo para elegirla</span>' : ''}</button>`; };
+  b.innerHTML = `<div class="k" style="text-align:center;font-size:12px;margin:0 0 6px">Tocá una para ver cómo queda la app</div>
+    <div style="display:flex;gap:8px;align-items:stretch">${boton('cel', 'Celular', 'ti-device-mobile')}${boton('pc', 'Computadora', 'ti-device-desktop')}</div>`;
+  b.querySelectorAll('[data-db]').forEach(x => x.onclick = () => {
+    const v = x.dataset.db;
+    if (v !== dispActual()) return dispCambiar(v, true);
+    DISP_PROBAR = false; try { sessionStorage.removeItem('yerba_dispProbar'); } catch (e) {}
+    b.remove(); toast('Listo: vista de ' + (v === 'cel' ? 'celular' : 'computadora') + '. La cambiás cuando quieras en Configuración.'); ir('config');
+  });
+}
+const NOV_ID = '2026-12', NOV_HOY = '2026-12-07u';
 let NOV_VOLVIO = false, NOV_HECHO = false, NOV_LISTO = false;
 try { NOV_VOLVIO = ['pref', 'pin', 'ses', 'ultVez', 'copia', 'medallas'].some(k => localStorage.getItem('yerba_' + k) != null); } catch (e) {}
 const mqOscuro = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
@@ -419,7 +462,7 @@ let V = nuevaVenta();
 try { ocultar = PREF.ocultarAlAbrir ? true : localStorage.getItem('yerba_ocultar') !== '0'; } catch (e) {}
 const PROPIO = 'Consumo propio';
 const costoDe = p => p ? (Number(p.costo) || Number(p.precio) || 0) : 0;
-function nuevaVenta(){ return {otros:[], cliente:'', producto:'', cantidad:1, especial:'', usarEspecial:false, descuento:0, medio:PREF.medio || 'Transferencia', estado:'Pagado', dia:'hoy', fecha:''}; }
+function nuevaVenta(){ return {otros:[], cliente:'', referido:'', refProg:false, refPq:0, refUsa:'', producto:'', cantidad:1, especial:'', usarEspecial:false, descuento:0, medio:PREF.medio || 'Transferencia', estado:'Pagado', dia:'hoy', fecha:''}; }
 const ERR_RED = 'No se pudo conectar. Revisá internet.';
 let SIN_RED = false, PENDIENTES = [], DATOS_DE = null, SUBIENDO = false, RECARGA = 0, PINTAR_LUEGO = false;
 function marcaAlDia(si){
@@ -480,6 +523,7 @@ if ('serviceWorker' in navigator && !ENVIVO && (location.protocol === 'https:' |
 }
 function marcarSalida(){ try { localStorage.setItem('yerba_salida', String(Date.now())); } catch (e) {} }
 function revisarBloqueo(){
+  if (marcoCel()) return;
   const min = Number(PREF.pinVolver) || 0;
   if (!min || !PIN || $('#bloqueo')) return;
   let t = 0; try { t = Number(localStorage.getItem('yerba_salida') || 0); } catch (e) {}
@@ -497,7 +541,7 @@ function bloquear(){
   cmEntrada('pin');
   activarOlvido();
   const entrar = () => {
-    if ($('#bqPin').value.trim() === PIN) { d.remove(); cmEntrada(null); try { localStorage.removeItem('yerba_salida'); } catch (e) {} }
+    if ($('#bqPin').value.trim() === PIN) { d.remove(); cmEntrada(null); try { localStorage.removeItem('yerba_salida'); } catch (e) {} if (typeof cmSaludar === 'function') cmSaludar(); }
     else { $('#bqErr').textContent = 'El PIN no es correcto.'; $('#bqPin').value = ''; $('#bqPin').focus(); }
   };
   $('#bqOk').onclick = entrar;
@@ -627,7 +671,15 @@ function recuperarPin(tok, msg){
   $('#rcPin').onkeydown = e => { if (e.key === 'Enter') $('#rcPin2').focus(); };
   setTimeout(() => $('#rcPin') && $('#rcPin').focus(), 100);
 }
+const marcoCel = () => !EN_MARCO && PREF.disp === 'cel' && DISP_NATURAL === 'pc' && MODO !== 'gas';
+function armarMarco(){
+  if (document.getElementById('marcoCel')) return;
+  document.documentElement.classList.add('marco-cel');
+  const fr = document.createElement('iframe'); fr.id = 'marcoCel'; fr.title = NEGOCIO; fr.setAttribute('allow', 'camera; clipboard-write; identity-credentials-get');
+  fr.src = location.href.split('#')[0]; document.body.appendChild(fr);
+}
 async function arrancar(){
+  if (marcoCel()) return armarMarco();
   const copia = MODO === 'api' ? leerCopia() : null;
   const conCopia = copia && !navigator.onLine;
   if (!conCopia && MODO === 'api' && CFG.clientId && !SESION && !tokenValido()) return pedirGoogle();
@@ -653,7 +705,7 @@ function pedirPin(msg){
     const v = $('#inPin').value.trim(); if (!v) return;
     $('#btPin').disabled = true; $('#btPin').textContent = 'Entrando…';
     PIN = v;
-    try { await llamar('probarPin'); try { localStorage.setItem('yerba_pin', v); } catch (e) {} await arrancar(); }
+    try { await llamar('probarPin'); try { localStorage.setItem('yerba_pin', v); } catch (e) {} await arrancar(); if (typeof cmSaludar === 'function') cmSaludar(); }
     catch (e) { if (!/PIN_|AUTH_/.test(String(e))) pedirPin('No se pudo conectar. Revisá internet y probá de nuevo.'); }
   };
   $('#btPin').onclick = entrar;
@@ -715,7 +767,17 @@ function wa(numero, texto){ const n = String(numero || '').replace(/\D/g,''); re
 function waElegir(c){ const nom = c ? String(c.nombre).split(' ')[0] : ''; toast('Elegí a ' + (c ? c.nombre : 'la persona') + ' en WhatsApp'); return abrir(wa('', (c && c.mensaje) || ('Hola ' + nom + '!'))); }
 function abrir(url){ window.open(url, '_blank'); }
 function prod(nombre){ return (D.productosTodos || D.productos).find(p => p.nombre === nombre); }
-function separarOcultas(){ if (!D || !D.productos) return; D.productosTodos = D.productos; D.productos = D.productos.filter(p => !p.oculta); }
+function separarOcultas(){ if (!D || !D.productos) return; D.productosTodos = D.productos; D.productos = D.productos.filter(p => !p.oculta); refMensajes(); }
+function refMensajes(){
+  if (!refOn() || !Array.isArray(D.clientes)) return;
+  D.clientes.forEach(c => {
+    if (!c.mensaje) return;
+    let m = String(c.mensaje).replace(/ Y como me recomendaste a .*? de descuento en tu próxima compra\./, '').replace(/ Como viniste recomendad[oa] por .*? de descuento en tu próxima compra\./, '');
+    const p = refPend(c.nombre);
+    if (p) m += p.rol === 'q' ? ' Y como me recomendaste a ' + p.por + ', tenés ' + Math.round(p.pct * 100) + '% de descuento en tu próxima compra.' : ' Como viniste recomendado por ' + p.por + ', tenés ' + Math.round(p.pct * 100) + '% de descuento en tu próxima compra.';
+    c.mensaje = m;
+  });
+}
 function hojaMenu(titulo, sub, ops, datos){
   const attrs = Object.keys(datos || {}).map(k => ` data-${k}="${esc(datos[k])}"`).join('');
   hoja(`<h2 style="margin-bottom:2px">${esc(titulo)}</h2>${sub ? `<div class="k" style="margin-bottom:12px">${esc(sub)}</div>` : ''}<div class="stack">
@@ -825,6 +887,7 @@ function cerrarHoja(){
 }
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
   if (b.dataset.nav === 'cerrar') return navAbrir(false);
+  if (b.dataset.nav === 'novedades') return D ? novHoy(true) : null;
   if (b.dataset.v === 'mas' && !b.dataset.s && matchMedia('(min-width: 1024px)').matches) return navAbrir(true);
   ir(b.dataset.v, b.dataset.s);
 });
@@ -859,7 +922,8 @@ function pintar(){
   if (D.negocio !== undefined) nombreAlDia(D.negocio);
   const np = document.getElementById('navPrest'); if (np) np.classList.toggle('no-hay', !D.prestamos);
   const nb = document.getElementById('novBarra'); if (nb && vista !== 'inicio') { nb.remove(); NOV_ORIGEN = ''; }
-  const nav = $('#tabs'); if (nav && nav.offsetHeight) document.documentElement.style.setProperty('--alto-nav', nav.offsetHeight + 'px');
+  ajustarNav();
+  if (DISP_PROBAR && !document.getElementById('dispBarra')) setTimeout(() => { if (DISP_PROBAR && !document.getElementById('dispBarra')) dispBarra(); }, 300);
   const ancho = matchMedia('(min-width: 1024px)').matches;
   const navAbierto = $('#tabs').classList.contains('abierto');
   document.querySelectorAll('#tabs button').forEach(b => {
@@ -928,28 +992,34 @@ function novedades(){
     });
   dibujar();
 }
-function novHoy(){
+function novHoy(desdeMas, alProbar){
   CM_VISTO['inicio:orden'] = 1; try { localStorage.setItem('yerba_cmVisto', JSON.stringify(CM_VISTO)); } catch (e) {}
   const item = (ic, t) => `<div style="display:flex;gap:10px;align-items:flex-start;margin-top:10px"><i class="ti ${ic}" style="font-size:20px;color:var(--hoja)"></i><span style="flex:1;font-size:14px;line-height:1.45">${t}</span></div>`;
   const { tarjeta } = novPiezas();
-  const dibujar = () => hoja(`<h2 style="margin-top:0"><i class="ti ti-sparkles"></i> Novedades de hoy</h2>
+  const dibujar = () => hoja(`<h2 style="margin-top:0"><i class="ti ti-sparkles"></i> ${desdeMas ? 'Novedades' : 'Novedades de hoy'}</h2>
     <div class="k" style="font-size:14px">Sumamos cosas para que veas mejor cómo viene tu negocio y la app quede a tu gusto.</div>
     <div class="opcion" style="margin-top:14px">¿Cómo querés ver el Inicio?</div>
     <div class="k" style="margin-bottom:8px">Hay dos formas. Elegí la que te quede más cómoda: la cambiás cuando quieras en Configuración.</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${tarjeta('completa', 'Completo', 'Todos los números a la vista.')}${tarjeta('simple', 'Simple', 'Cómo viene tu lote y cuánto podés sacar. El detalle, a un toque.')}</div>
     <button class="btn sec chico" id="nhVer" style="margin-top:8px"><i class="ti ti-eye"></i> Ver cómo queda en mi Inicio</button>
     <div class="opcion" style="margin-top:14px">Lo nuevo</div>
+    ${item('ti-barcode', '<b>Escanear:</b> en Vender, tocá <b>Escanear</b> y apuntá la cámara al código de barras. La primera vez te pregunta qué yerba es; después ya la reconoce sola.')}
+    ${item('ti-users', '<b>Referidos:</b> premiá a quien te recomienda. Al guardar una venta, la app te recuerda si ese cliente tiene un descuento para usar.')}
+    ${item('ti-chart-pie', '<b>Balance:</b> dos tortas nuevas te muestran cuánto invertiste en promociones y cuánto vendiste gracias a las recomendaciones, por mes o por lote.')}
+    ${item('ti-device-desktop', '<b>¿Celular o compu?</b> En Configuración → Apariencia elegís cómo se ve la app y lo probás antes de dejarlo.')}
+    ${item('ti-hand-finger', '<b>Cashimiro:</b> si lo arrastrás a la ✕ se apaga. ¿Lo necesitás un momento? Tocá 4 veces rápido la pantalla y aparece solo ahí.')}
     ${item('ti-arrows-move', '<b>Acomodá tu Inicio y tu Balance:</b> dejá apretado un bloque hasta que se sacuda y deslizalo adonde quieras. En la compu también lo pasás a la otra columna.')}
     ${item('ti-chart-donut', '<b>Balance:</b> un gráfico de torta te muestra cuánto dejó cada lote y cuánto de esa ganancia sacaste para vos.')}
     ${item('ti-calendar-stats', '<b>Historial</b> (en Más): cómo te fue mes a mes, lote por lote y en todo el año.')}
     ${item('ti-gift', '<b>Promociones</b> (en Más): si ya podés hacer promos, cuánto te cuesta una muestra y a quién conviene ofrecérsela.')}
     ${item('ti-tag', '<b>Precios que tuvo:</b> en Precios, tocá cada yerba y ves cómo fue cambiando su precio.')}
     ${D && D.prestamos ? item('ti-arrows-exchange', '<b>Préstamos</b> (en Más): anotá la mercadería que prestás o que te prestan, y cuándo te la devuelven.') : ''}
-    ${item('ti-message-chatbot', '<b>Cashimiro</b> ahora se queda donde lo dejes: llevalo a cualquier lugar de la pantalla.')}
+    ${item('ti-message-chatbot', '<b>Cashimiro</b> ahora se queda donde lo dejes: llevalo a cualquier lugar de la pantalla. Y te saluda cuando volvés a entrar con tu PIN.')}
     <button class="btn" id="nhProbar" style="margin-top:16px"><i class="ti ti-arrows-move"></i> Probar acomodar mi Inicio</button>
     <button class="btn sec chico" onclick="cerrarHoja()" style="margin-top:8px">¡Genial, a vender!</button>`, c => {
       c.querySelectorAll('[data-nv]').forEach(x => x.onclick = () => { PREF.vista = x.dataset.nv; guardarPref(); pintar(); dibujar(); });
-      c.querySelector('#nhVer').onclick = () => { cerrarHoja(); novProbar(); };
+      c.querySelector('#nhVer').onclick = () => { cerrarHoja(); novProbar(desdeMas ? 'novMas' : 'nov'); };
+      if (alProbar) { alProbar = false; setTimeout(() => { const h = c.querySelector('.hoja'); if (h) h.scrollTop = h.scrollHeight; }, 400); }
       c.querySelector('#nhProbar').onclick = () => { cerrarHoja(); if (vista !== 'inicio') ir('inicio'); setTimeout(iniEntrar, 350); };
     });
   dibujar();
@@ -969,6 +1039,7 @@ function novProbar(origen){
       b.remove();
       const t = 'Listo: Inicio ' + (PREF.vista === 'completa' ? 'Completo' : 'Simple') + '.';
       if (NOV_ORIGEN === 'config') { NOV_ORIGEN = ''; toast(t); return ir('config'); }
+      if (NOV_ORIGEN === 'nov' || NOV_ORIGEN === 'novMas') { const m = NOV_ORIGEN === 'novMas'; NOV_ORIGEN = ''; toast(t + ' Ahora podés probar acomodarlo.'); pintar(); return setTimeout(() => novHoy(m, true), 350); }
       NOV_ORIGEN = ''; toast(t + ' Lo cambiás cuando quieras en Configuración → Inicio.'); return pintar();
     }
     PREF.vista = v; guardarPref(); if (vista !== 'inicio') ir('inicio'); else pintar(); novProbar(); window.scrollTo(0, 0);
@@ -1226,7 +1297,7 @@ function vInicio(){
 const INI_MODS = [['plata', 'a', 'En caja y te deben'], ['mesLote', 'a', 'Este mes y este lote'], ['lote', 'a', 'Tu lote'], ['retiro', 'a', 'Cuánto podés sacar'], ['reparto', 'a', 'Dónde está la plata'], ['loteDet', 'b', 'Detalle del lote'], ['stock', 'b', 'Stock'], ['ganancia', 'b', 'Ganancia'], ['contactar', 'c', 'Escribirles hoy'], ['ultimas', 'c', 'Últimas ventas']];
 const INI_GRANDE = ['reparto', 'ganancia', 'ultimas'];
 let INI_EDIT = false, INI_TOQUE = 0;
-const BAL_MODS = [['vale', 'a', 'Lo que vale tu negocio'], ['formo', 'a', 'Cómo se formó'], ['torta', 'a', 'Cómo se reparte tu ganancia'], ['ganancia', 'b', 'Ganancia'], ['prods', 'b', 'Qué yerba te deja más'], ['desde', 'b', 'Desde que empezaste']];
+const BAL_MODS = [['vale', 'a', 'Lo que vale tu negocio'], ['formo', 'a', 'Cómo se formó'], ['torta', 'a', 'Cómo se reparte tu ganancia'], ['ganancia', 'b', 'Ganancia'], ['prods', 'b', 'Qué yerba te deja más'], ['desde', 'b', 'Desde que empezaste'], ['promos', 'a', 'Lo que invertiste en promociones'], ['recom', 'b', 'Ventas por recomendación']];
 const TABLEROS = { ini: { mods: INI_MODS, orden: 'ordenIni', col: 'colIni', nombre: 'tu Inicio', cols: 'abc' }, bal: { mods: BAL_MODS, orden: 'ordenBal', col: 'colBal', nombre: 'tu Balance', cols: 'ab' } };
 function ordenIni(id){
   const T = TABLEROS[id || 'ini'], def = T.mods.map(x => x[0]), guard = PREF[T.orden];
@@ -1419,18 +1490,21 @@ function vVender(){
   const desc = regalo ? 1 : V.descuento;
   const unit = p ? (V.propio ? costoDe(p) : V.usarEspecial && Number(V.especial) > 0 ? Number(V.especial) : p.precio * (1 - desc)) : 0;
   const total = unit * V.cantidad + totalOtros();
+  const nuevoCli = !V.editando && !V.propio && !!V.cliente.trim() && !c;
+  const pend = !nuevoCli && c && !V.propio && !V.editando ? refPend(c.nombre) : null;
+  const refChip = !nuevoCli ? '' : V.referido ? `<button class="chip on" data-a="refVenta"><i class="ti ti-heart-handshake"></i> Te recomendó: ${esc(V.referido)}</button><button class="chip" data-a="refQuitar" aria-label="Quitar quién te recomendó"><i class="ti ti-x"></i></button>` : '<button class="chip" data-a="refVenta"><i class="ti ti-heart-handshake"></i> ¿Te recomendó alguien?</button>';
   const sugs = !V.propio && V.cliente && !c ? D.clientes.filter(x => x.nombre !== PROPIO && norm(x.nombre).includes(norm(V.cliente))).slice(0, 6) : [];
   const nd = nivelDesc(c);
   return `${V.editando ? `<div style="display:flex;justify-content:space-between;align-items:center"><h1>Editar venta</h1><button class="chip" data-a="cancelarEdicion"><i class="ti ti-x"></i> Cancelar</button></div>
   <div class="aviso" style="background:var(--hoja-suave);margin-bottom:10px"><i class="ti ti-pencil ok"></i><span>Corregí lo que esté mal y tocá «Guardar cambios». ${V.editando.origen === 'celular' ? 'Como vino del formulario, la original queda anulada y se guarda la corregida.' : 'Se cambia en la misma fila de la planilla.'}</span></div>` : '<h1>Vender</h1>'}
   <div class="dos-col"><div class="col">
   ${V.propio ? `<div class="card" style="display:flex;gap:12px;align-items:center;border:1.5px solid var(--kraft-osc)"><span class="mas-ic" style="background:var(--sol-suave);color:#6B4A0C"><i class="ti ti-user"></i></span><span style="flex:1"><b>Es para vos, a precio de costo</b><div class="k">Sale del stock y no suma ganancia. Así el lote y la caja cierran.</div></span><button class="chip" data-a="propio">Cambiar</button></div>` : `<label class="campo"><span>Cliente</span><input id="inCliente" autocomplete="off" placeholder="Escribí el nombre" value="${esc(V.cliente)}"></label>
-  ${V.editando || (V.cliente && !D.prestamos) ? '' : `<div class="chips" style="margin-top:6px">${V.cliente ? '' : '<button class="chip" data-a="propio"><i class="ti ti-user"></i> Es para mí (a costo)</button>'}${D.prestamos ? '<button class="chip" data-a="prestamoV"><i class="ti ti-arrows-exchange"></i> ¿Préstamo?</button>' : ''}</div>`}`}
+  ${V.editando || (V.cliente && !D.prestamos && !nuevoCli) ? '' : `<div class="chips" style="margin-top:6px">${V.cliente ? '' : '<button class="chip" data-a="propio"><i class="ti ti-user"></i> Es para mí (a costo)</button>'}${refChip}${D.prestamos ? '<button class="chip" data-a="prestamoV"><i class="ti ti-arrows-exchange"></i> ¿Préstamo?</button>' : ''}</div>`}`}
   ${c && !V.propio ? `<div class="chips" style="margin-top:6px"><span class="chip">${esc(nivelTxt(c)) || 'Cliente'}</span>${c.compras ? `<span class="chip">${c.compras} ${c.compras === 1 ? 'compra' : 'compras'}</span>` : ''}${nd && !V.usarEspecial ? `<button class="chip ${V.descuento === nd ? 'on' : ''}" data-a="nivelDesc">Aplicar ${Math.round(nd * 100)}%</button>` : ''}</div>` : ''}
   <div id="sugs">${!V.propio && (sugs.length || (V.cliente && !c)) ? `<div class="sugs">${sugs.map(x => `<button data-a="elegirCli" data-c="${esc(x.nombre)}"><span>${esc(x.nombre)}</span><span class="k">${x.compras} compras</span></button>`).join('')}
     ${V.cliente && !c ? `<button data-a="elegirCli" data-c="${esc(V.cliente.trim())}"><span>Cliente nuevo: <b>${esc(V.cliente.trim())}</b></span><i class="ti ti-user-plus ok"></i></button>` : ''}</div>` : ''}</div>
   ${V.otros.length ? `<h2>En esta venta</h2><div class="list">${V.otros.map((l, i) => `<div class="row"><span><b>${cant(l.cantidad)} ${esc(corto(l.producto))}</b>${l.especial ? '<div class="k">precio especial ' + pesos(l.especial) + ' c/u</div>' : ''}</span><span style="display:flex;gap:10px;align-items:center;white-space:nowrap">${pesos(precioLinea(l.producto, l.cantidad, l.especial))}<button class="chip" data-a="quitarOtro" data-i="${i}" aria-label="Quitar ${esc(corto(l.producto))}"><i class="ti ti-x"></i></button></span></div>`).join('')}</div>` : ''}
-  <h2>${V.otros.length ? 'Otra yerba (opcional)' : 'Yerba'}</h2>
+  <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px"><h2>${V.otros.length ? 'Otra yerba (opcional)' : 'Yerba'}</h2><button class="chip" data-a="escanear" style="margin-bottom:8px;white-space:nowrap"><i class="ti ti-barcode"></i> Escanear</button></div>
   ${filtroVender()}
   ${D.productos.some(x => x.nombre === V.producto || pasaV(x)) ? '' : '<div class="sub" style="margin:6px 0">No hay productos con ese filtro.</div>'}
   <div class="paquetes">${D.productos.filter(x => x.nombre === V.producto || pasaV(x)).sort((a, b) => (b.stock > 0) - (a.stock > 0)).map(x => `
@@ -1439,6 +1513,7 @@ function vVender(){
       <b>${esc(corto(x.nombre))}</b>
       <div class="pie"><span>${x.precio ? pesos(x.precio) : 'sin precio'}</span><span>${x.stock <= 0 ? 'sin stock' : x.stock <= 3 ? '¡quedan ' + cant(x.stock) + '!' : 'quedan ' + cant(x.stock)}</span></div>
     </button>`).join('')}</div>
+  ${V.escaneo && V.escaneo.producto === V.producto ? `<div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="k"><i class="ti ti-barcode"></i> La reconocí por el código ${esc(V.escaneo.cod)}.</span><button class="chip" data-a="escCambiar">¿No es ${esc(corto(V.producto))}? Cambiar</button></div>` : ''}
   ${p && p.stock <= 0 ? `<div class="aviso sol" style="margin-top:8px"><i class="ti ti-alert-triangle"></i><span>No hay stock cargado de ${esc(corto(p.nombre))}. Si igual la vendiste, guardala y después cargá el lote.</span></div>` : ''}
   <h2>Cantidad</h2>
   <div class="card" style="display:flex;justify-content:space-between;align-items:center">
@@ -1454,7 +1529,9 @@ function vVender(){
       <button class="chip ${V.usarEspecial ? 'on' : ''}" data-a="especial">Precio especial</button>
     </div>
     ${V.usarEspecial ? `<label class="campo" style="background:var(--fondo);margin-top:8px"><span>Cuánto cobraste por paquete</span><input id="inEspecial" inputmode="numeric" placeholder="10000" value="${esc(V.especial)}"></label>` :
-      `<div class="chips" style="margin-top:10px">${[0, .05, .1].concat(nd && [0, .05, .1].indexOf(nd) < 0 ? [nd] : []).map(x => `<button class="chip ${!regalo && desc === x ? 'on' : ''}" data-a="desc" data-d="${x}">${x ? Math.round(x * 100) + '% off' : 'Sin descuento'}</button>`).join('')}<button class="chip ${regalo ? 'on' : ''}" data-a="regalo"><i class="ti ti-gift"></i> Regalo</button></div>`}
+      `<div class="chips" style="margin-top:10px">${[0, .05, .1].concat(nd && [0, .05, .1].indexOf(nd) < 0 ? [nd] : []).map(x => `<button class="chip ${!regalo && desc === x ? 'on' : ''}" data-a="desc" data-d="${x}">${x ? Math.round(x * 100) + '% off' : 'Sin descuento'}</button>`).join('')}<button class="chip ${regalo ? 'on' : ''}" data-a="regalo"><i class="ti ti-gift"></i> Regalo</button>${nuevoCli && V.referido && refOn() ? `<button class="chip ${V.refProg ? 'on' : ''}" data-a="refProg"><i class="ti ti-heart-handshake"></i> ${V.refProg ? 'Programa de referidos: ' + Math.round(V.descuento * 100) + '%' : '¿Programa de referidos?'}</button>` : ''}${pend ? `<button class="chip ${V.refUsa === pend.id ? 'on' : ''}" data-a="refUsa" data-i="${esc(pend.id)}" data-d="${pend.pct}"><i class="ti ti-heart-handshake"></i> Usar su ${Math.round(pend.pct * 100)}% de referidos</button>` : ''}</div>
+      ${nuevoCli && V.referido && V.refProg ? `<div class="k" style="margin-top:6px">${esc(V.cliente.trim())} tiene ${Math.round(V.descuento * 100)}% ahora y ${esc(V.referido)} va a tener ${Math.round((V.refPq || V.descuento) * 100)}% en su próxima compra.</div>` : ''}
+      ${pend && V.refUsa !== pend.id ? `<div class="k" style="margin-top:6px">${esc(c.nombre)} tiene ${Math.round(pend.pct * 100)}% de descuento ${pend.rol === 'q' ? 'por recomendarte a ' + esc(pend.por) : 'porque vino recomendado por ' + esc(pend.por)}.</div>` : ''}`}
   </div>`}
   ${V.propio ? `<h2>¿Pusiste la plata en la caja?</h2>
   <div class="chips"><button class="chip ${!V.propioRetiro ? 'on' : ''}" data-a="propioPago" data-r="0">Sí, la puse</button><button class="chip ${V.propioRetiro ? 'on' : ''}" data-a="propioPago" data-r="1">No, la saqué del negocio</button></div>
@@ -1575,6 +1652,169 @@ function tarjetaCliente(c){
     ${c.wa ? `<button class="k" data-a="editCli" data-c="${esc(c.nombre)}" style="margin-top:8px;text-decoration:underline">Editar WhatsApp o zona</button>` : `<div class="k" style="margin-top:8px">No tiene número cargado: «Enviar» abre WhatsApp para que lo elijas de tus contactos. <button data-a="editCli" data-c="${esc(c.nombre)}" style="text-decoration:underline;color:inherit">Cargar su número</button></div>`}
   </div>`;
 }
+function hojaRecomendo(){
+  const quien = V.cliente.trim();
+  const filas = q => {
+    q = String(q || '').trim().replace(/\s+/g, ' ');
+    const lista = D.clientes.filter(x => x.nombre !== PROPIO && norm(x.nombre) !== norm(quien) && (!q || norm(x.nombre).includes(norm(q)))).slice(0, 40);
+    const nuevo = q && norm(q) !== norm(quien) && !D.clientes.some(x => norm(x.nombre) === norm(q));
+    return lista.map(x => `<button data-r="${esc(x.nombre)}"><span>${esc(x.nombre)}</span><span class="k">${x.compras ? x.compras + (x.compras === 1 ? ' compra' : ' compras') : 'sin compras'}</span></button>`).join('')
+      + (nuevo ? `<button data-r="${esc(q)}"><span>Es nuevo: <b>${esc(q)}</b></span><i class="ti ti-user-plus ok"></i></button>` : '')
+      || '<div class="k" style="padding:11px 13px">Escribí el nombre de quien te recomendó.</div>';
+  };
+  hoja(`<h2 style="margin-top:0"><i class="ti ti-heart-handshake"></i> ¿Quién te recomendó?</h2>
+    <div class="k" style="margin-bottom:10px">Elegí a la persona que le habló bien de tu negocio a <b>${esc(quien)}</b>. Si no está en tu lista, escribí su nombre y se agrega como cliente.</div>
+    <label class="campo"><span>Buscar o escribir el nombre</span><input id="rfQ" autocomplete="off"></label>
+    <div class="sugs" id="rfLista" style="margin-top:8px;max-height:46vh;overflow:auto">${filas('')}</div>
+    <button class="btn sec chico" onclick="cerrarHoja()" style="margin-top:12px">Cancelar</button>`, c => {
+      const enganchar = () => c.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { V.referido = b.dataset.r; HOJA_SUCIA = false; cerrarHoja(); pintar(); });
+      enganchar();
+      c.querySelector('#rfQ').oninput = e => { c.querySelector('#rfLista').innerHTML = filas(e.target.value); enganchar(); };
+    });
+}
+const ESC_FMT = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf'];
+let ESC_CAM = null;
+const codLimpio = c => String(c == null ? '' : c).trim().replace(/\s+/g, '');
+const codValido = c => /^[0-9A-Za-z\-.]{4,40}$/.test(c);
+function prodPorCodigo(cod){ const k = codLimpio(cod); return k ? D.productos.find(p => (p.codigos || []).indexOf(k) >= 0) : null; }
+function escParar(){ if (!ESC_CAM) return; clearInterval(ESC_CAM.t); ESC_CAM.s.getTracks().forEach(t => t.stop()); ESC_CAM = null; }
+document.addEventListener('visibilitychange', () => { if (document.hidden && ESC_CAM) { escParar(); const m = $('#esMsg'); if (m) m.textContent = 'La cámara se apagó. Cerrá y tocá «Escanear» de nuevo.'; } });
+function hojaEscanear(){
+  escParar();
+  const cam = 'BarcodeDetector' in window && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  const tactil = matchMedia('(pointer: coarse)').matches;
+  hoja(`<h2 style="margin-top:0"><i class="ti ti-barcode"></i> Escanear yerba</h2>
+    ${cam ? `<div id="esCaja" style="position:relative;border-radius:14px;overflow:hidden;background:#111;aspect-ratio:4/3"><video id="esVid" playsinline muted autoplay style="width:100%;height:100%;object-fit:cover"></video><div style="position:absolute;left:10%;right:10%;top:36%;bottom:36%;border:2px solid rgba(255,255,255,.85);border-radius:10px"></div></div>
+    <div class="k" id="esMsg" style="margin:8px 0 10px">Apuntá la cámara al código de barras del paquete.</div>` : `<div class="k" id="esMsg" style="margin-bottom:10px">${tactil ? 'Este celular no lee códigos con la cámara desde la app. Escribí el número que está debajo de las barras.' : 'Si tenés un lector de códigos USB, escaneá ahora. Si no, escribí el número que está debajo de las barras.'}</div>`}
+    <label class="campo"><span>${cam ? 'O escribí el número' : 'Número del código'}</span><input id="esCod" inputmode="numeric" autocomplete="off" enterkeyhint="search"></label>
+    <div class="stack" style="margin-top:10px"><button class="btn" id="esOk">Buscar</button><button class="btn sec" onclick="cerrarHoja()">Cancelar</button></div>`, c => {
+    const inp = c.querySelector('#esCod');
+    const buscar = () => { const k = codLimpio(inp.value); if (!codValido(k)) return toast('Ese código no parece válido'); escParar(); usarCodigo(k); };
+    c.querySelector('#esOk').onclick = buscar;
+    inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); buscar(); } };
+    if (!cam || !tactil) setTimeout(() => inp.focus(), 60);
+    if (cam) escPrender(c);
+  });
+}
+async function escPrender(c){
+  const vid = c.querySelector('#esVid'), msg = c.querySelector('#esMsg');
+  const fallo = t => { escParar(); const caja = c.querySelector('#esCaja'); if (caja) caja.remove(); if (msg) msg.textContent = t; };
+  try {
+    const sop = BarcodeDetector.getSupportedFormats ? await BarcodeDetector.getSupportedFormats() : ESC_FMT;
+    const fmt = ESC_FMT.filter(f => sop.indexOf(f) >= 0);
+    if (!fmt.length) return fallo('Este celular no lee códigos con la cámara desde la app. Escribí el número que está debajo de las barras.');
+    const det = new BarcodeDetector({ formats: fmt });
+    const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+    if (!document.body.contains(vid)) { s.getTracks().forEach(t => t.stop()); return; }
+    escParar();
+    const cam = ESC_CAM = { s: s, t: 0, ocupado: false };
+    vid.srcObject = s; try { await vid.play(); } catch (e) {}
+    cam.t = setInterval(async () => {
+      if (ESC_CAM !== cam) return clearInterval(cam.t);
+      if (!document.body.contains(vid)) return escParar();
+      if (cam.ocupado || vid.readyState < 2) return;
+      cam.ocupado = true;
+      try {
+        const r = await det.detect(vid);
+        const k = r && r[0] ? codLimpio(r[0].rawValue) : '';
+        if (k && codValido(k) && ESC_CAM === cam) { escParar(); try { if (navigator.vibrate) navigator.vibrate(60); } catch (e) {} return usarCodigo(k); }
+      } catch (e) {}
+      cam.ocupado = false;
+    }, 250);
+  } catch (e) {
+    fallo(e && e.name === 'NotAllowedError' ? 'No tengo permiso para usar la cámara. Podés darlo en los ajustes del navegador, o escribir el número acá abajo.' : 'No pude abrir la cámara. Escribí el número que está debajo de las barras.');
+  }
+}
+function usarCodigo(k){
+  const p = prodPorCodigo(k);
+  if (!p) return hojaQueProducto(k);
+  if ($('#capa').innerHTML) cerrarHoja();
+  toast(elegirEscaneado(p.nombre, k));
+}
+function elegirEscaneado(nombre, cod){
+  V.otros = V.otros || [];
+  let t;
+  if (V.producto === nombre) { V.cantidad = V.cantidad === .5 ? 1 : V.cantidad + 1; t = corto(nombre) + ': ahora son ' + cant(V.cantidad); }
+  else if (V.producto && !V.editando && !V.propio) {
+    if (V.usarEspecial && !(Number(V.especial) > 0)) { pintar(); return 'Poné el precio especial de ' + corto(V.producto) + ' o sacalo, y escaneá de nuevo'; }
+    V.otros.push({ producto: V.producto, cantidad: V.cantidad, especial: V.usarEspecial ? Number(V.especial) : '' });
+    t = 'Sumé ' + corto(V.producto) + ' a la venta. Ahora: ' + corto(nombre);
+    V.producto = nombre; V.cantidad = 1; V.usarEspecial = false; V.especial = '';
+  } else { V.producto = nombre; t = 'Listo: ' + corto(nombre); }
+  V.escaneo = cod ? { cod: cod, producto: nombre } : null;
+  pintar();
+  return t;
+}
+function hojaQueProducto(cod, mover){
+  const actual = mover && V.escaneo ? V.escaneo.producto : '';
+  const filas = q => D.productos.filter(x => x.nombre !== actual && pasaTexto(x, String(q || '').trim())).slice(0, 60)
+    .map(x => `<button data-p="${esc(x.nombre)}"><span>${esc(x.nombre)}</span><span class="k">${x.stock <= 0 ? 'sin stock' : 'quedan ' + cant(x.stock)}</span></button>`).join('')
+    || '<div class="k" style="padding:11px 13px">No encontré yerbas con ese nombre.</div>';
+  hoja(`<h2 style="margin-top:0"><i class="ti ti-barcode"></i> ¿Qué yerba es?</h2>
+    <div class="k" style="margin-bottom:10px">${mover ? `El código <b>${esc(cod)}</b> quedó guardado en ${esc(actual)}. Elegí la correcta y lo cambio.` : `Es la primera vez que escaneás el código <b>${esc(cod)}</b>. Elegí cuál es de tu lista y la próxima vez la app lo reconoce sola.`}</div>
+    <label class="campo"><span>Buscar</span><input id="qpQ" type="search" autocomplete="off"></label>
+    <div class="sugs" id="qpLista" style="margin-top:8px;max-height:42vh;overflow:auto">${filas('')}</div>
+    ${mover ? '' : `<div class="k" style="margin-top:12px">¿No está en la lista? Si es una yerba nueva, cargá el lote donde llegó y el código queda guardado.</div>
+    <button class="chip" id="qpLote" style="margin-top:6px"><i class="ti ti-plus"></i> Cargar una yerba nueva</button>`}
+    <button class="btn sec chico" onclick="cerrarHoja()" style="margin-top:12px">Cancelar</button>`, c => {
+    const enganchar = () => c.querySelectorAll('[data-p]').forEach(b => b.onclick = () => elegir(b.dataset.p, !!mover));
+    const elegir = async (nombre, mov) => {
+      if (SIN_RED) { HOJA_SUCIA = false; cerrarHoja(); if (mover && V.producto === actual) { V.producto = nombre; V.escaneo = null; pintar(); } else elegirEscaneado(nombre, ''); return toast('Sin conexión: elegí ' + corto(nombre) + ', pero el código no se guardó. Cuando vuelva internet, escanealo de nuevo.'); }
+      c.querySelectorAll('[data-p]').forEach(x => x.disabled = true);
+      try {
+        await llamar('guardarCodigo', nombre, cod, mov);
+        D.productos.forEach(x => { if (x.codigos) x.codigos = x.codigos.filter(k => k !== cod); });
+        const p = prod(nombre); if (p) p.codigos = (p.codigos || []).concat(cod);
+        HOJA_SUCIA = false; cerrarHoja();
+        if (mover && V.producto === actual) { V.producto = nombre; V.escaneo = { cod: cod, producto: nombre }; pintar(); return toast('Listo: ese código ahora es de ' + corto(nombre)); }
+        toast(elegirEscaneado(nombre, cod) + '. Guardé el código para la próxima');
+      } catch (e) {
+        c.querySelectorAll('[data-p]').forEach(x => x.disabled = false);
+        const m = String(e && e.message || e);
+        if (!mov && /ya está guardado en/.test(m)) {
+          c.querySelector('#qpLista').innerHTML = `<div class="k" style="padding:11px 13px">${esc(m)} ¿Lo paso a <b>${esc(nombre)}</b>?</div><button id="qpMover"><span>Sí, que sea de ${esc(corto(nombre))}</span><i class="ti ti-check ok"></i></button>`;
+          c.querySelector('#qpMover').onclick = () => elegir(nombre, true);
+          return;
+        }
+        error(e);
+      }
+    };
+    enganchar();
+    c.querySelector('#qpQ').oninput = e => { c.querySelector('#qpLista').innerHTML = filas(e.target.value); enganchar(); };
+    const nl = c.querySelector('#qpLote');
+    if (nl) nl.onclick = () => {
+      if (SIN_RED) return toast('Sin conexión: para cargar un lote necesitás internet');
+      cerrarHoja();
+      hojaLote({ items: [{ producto: '__nueva', nNombre: '', nPres: '1kg', nPrecio: '', paquetes: '', costoKg: '' }], alGuardar: async r => {
+        const n = r && r.nuevos && r.nuevos.length === 1 ? r.nuevos[0] : '';
+        if (!n) return;
+        try { await llamar('guardarCodigo', n, cod, false); if (vista === 'vender') elegirEscaneado(n, cod); } catch (e) {}
+      } });
+    };
+  });
+}
+(() => {
+  let buf = '', t0 = 0, ult = 0;
+  document.addEventListener('keydown', e => {
+    if (!D || vista !== 'vender' || PREGUNTA || $('#capa').innerHTML) { buf = ''; return; }
+    const a = document.activeElement;
+    const campo = !!(a && a.matches && a.matches('input, textarea, select, [contenteditable]'));
+    if (campo && !a.matches('#inCliente, #fProd')) { buf = ''; return; }
+    const ahora = e.timeStamp || Date.now();
+    if (e.key === 'Enter') {
+      const k = buf, rapido = k.length >= 6 && (ult - t0) / (k.length - 1) < 50;
+      buf = '';
+      if (!rapido || !codValido(k)) return;
+      e.preventDefault(); e.stopPropagation();
+      if (campo && a.value.endsWith(k)) { a.value = a.value.slice(0, -k.length); a.dispatchEvent(new Event('input', { bubbles: true })); }
+      const f = document.activeElement; if (f && f.blur) f.blur();
+      return usarCodigo(k);
+    }
+    if (e.key.length !== 1 || e.ctrlKey || e.altKey || e.metaKey) { buf = ''; return; }
+    if (ahora - ult > 100) { buf = ''; t0 = ahora; }
+    buf += e.key; ult = ahora;
+  }, true);
+})();
 function hojaCliente(c){
   const nuevo = !c;
   hoja(`<h2>${nuevo ? 'Cliente nuevo' : esc(c.nombre)}</h2><div class="stack">
@@ -1582,7 +1822,7 @@ function hojaCliente(c){
     <label class="campo"><span>WhatsApp</span><input id="fWa" inputmode="tel" placeholder="+54 9 343 555-0000" value="${esc(c ? c.wa : '')}"></label>
     ${'contacts' in navigator && navigator.contacts && navigator.contacts.select ? '<button class="chip" id="fAgenda" style="align-self:flex-start"><i class="ti ti-address-book"></i> Elegir de mis contactos</button>' : ''}
     <label class="campo"><span>Barrio o zona</span><input id="fZona" value="${esc(c ? c.zona : '')}"></label>
-    ${nuevo ? `<label class="campo"><span>Quién te lo recomendó (opcional)</span><select id="fRef"><option value="">Nadie</option>${D.clientes.map(x => `<option>${esc(x.nombre)}</option>`).join('')}</select></label>` : ''}
+    ${nuevo ? `<label class="campo"><span>¿Fuiste recomendado? ¿Quién lo hizo?</span><select id="fRef"><option value="">Nadie</option>${D.clientes.map(x => `<option>${esc(x.nombre)}</option>`).join('')}</select></label>` : ''}
     <button class="btn" id="fOk">Guardar</button><button class="btn sec" onclick="pedirCerrarHoja()">Cancelar</button></div>`, () => {
     const ag = $('#fAgenda');
     if (ag) ag.onclick = async () => {
@@ -1629,9 +1869,10 @@ function vMas(){
     ${item('caja', 'Caja y retiros', 'Hoy podés sacar ' + plata(plataLibre().libre) + ' sin frenar el negocio', 'ti-cash')}
     ${item('balance', 'Balance y ganancias', 'Dónde está la plata y cuánto ganás', 'ti-chart-bar')}
     ${item('historial', 'Historial', 'Cómo te fue cada mes y cada lote', 'ti-calendar-stats')}
-    ${item('promos', 'Promociones', promoVeredicto().ok ? 'Este mes podés hacer promociones' : 'Muestras, regalos y referidos', 'ti-gift')}
+    ${item('promos', 'Promociones', refOn() && D.referidos.some(r => r.est === 'sugerido') ? 'Tenés recomendaciones para revisar' : promoVeredicto().ok ? 'Este mes podés hacer promociones' : 'Muestras, regalos y referidos', 'ti-gift')}
     ${item('contador', 'Para el contador', 'Excel con ventas, compras y gastos del mes o del lote', 'ti-file-spreadsheet')}
     <button class="card" style="text-align:left;display:flex;gap:12px;align-items:center" data-a="sub" data-s="asistente"><span class="mas-ic"><i class="ti ti-message-chatbot"></i></span><span style="flex:1"><span style="font-weight:600;font-size:16px">Asistente</span><div class="k">${CM_OFF ? 'Apagado · tocá para volver a tenerlo' : CM_ESC ? 'Escondido · su saludo y dónde aparece' : 'Cashimiro, su saludo de cada día y dónde aparece'}</div></span><i class="ti ti-chevron-right" style="font-size:20px;color:var(--gris)"></i></button>
+    <button class="card" style="text-align:left;display:flex;gap:12px;align-items:center" data-a="verNovedades"><span class="mas-ic"><i class="ti ti-sparkles"></i></span><span style="flex:1"><span style="font-weight:600;font-size:16px">Novedades</span><div class="k">Lo último que sumamos a la app</div></span><i class="ti ti-chevron-right" style="font-size:20px;color:var(--gris)"></i></button>
     ${item('avisos', 'Avisos cerrados', AVC.lista.length ? AVC.lista.length + (AVC.lista.length === 1 ? ' aviso guardado' : ' avisos guardados') : 'Los que cierres desde Inicio quedan acá', 'ti-archive')}
   </div>
   <button class="btn sec chico" data-a="recargar" style="margin-top:16px"><i class="ti ti-refresh"></i> Actualizar datos</button>
@@ -1689,6 +1930,51 @@ function vHistorial(){
   return `${volver()}${cabecera('Historial')}${chips}${cuerpo}
   <button class="btn sec chico" data-a="irBalance" style="margin-top:16px"><i class="ti ti-chart-bar"></i> Ver el balance y los gráficos</button>`;
 }
+function refOn(){ return !!(D && D.promos && Array.isArray(D.referidos)); }
+function refPend(nombre){
+  if (!refOn() || !nombre) return null;
+  const k = norm(nombre);
+  for (const r of D.referidos) {
+    if (r.est !== 'activo') continue;
+    if (norm(r.quien) === k && !r.usoQ && r.pq > 0) return { id: r.id, rol: 'q', pct: r.pq, por: r.nuevo };
+    if (norm(r.nuevo) === k && !r.usoN && r.pn > 0) return { id: r.id, rol: 'n', pct: r.pn, por: r.quien };
+  }
+  return null;
+}
+function refRecordar(seguir){
+  const c = !V.editando && !V.propio ? cliente(V.cliente) : null;
+  const p = c ? refPend(c.nombre) : null;
+  if (!p || V.refUsa === p.id || V.medio === 'Sorteo / regalo') return seguir();
+  const pct = Math.round(p.pct * 100);
+  const otro = V.usarEspecial && Number(V.especial) > 0 ? 'especial' : V.descuento > 0 ? Math.round(V.descuento * 100) : 0;
+  const porque = p.rol === 'q' ? `por recomendarte a <b>${esc(p.por)}</b>` : `por haber llegado de parte de <b>${esc(p.por)}</b>`;
+  const si = otro === pct ? `Sí, ese ${pct}% es el de referidos` : otro ? `Sí, usar su ${pct}% de referidos en vez ${otro === 'especial' ? 'del precio especial' : 'del ' + otro + '%'}` : `Sí, aplicar su ${pct}% de referidos`;
+  hoja(`<h2 style="margin-top:0"><i class="ti ti-heart-handshake"></i> ¿Le aplicás su descuento de referidos?</h2>
+    <div style="font-size:15px;line-height:1.45;margin-bottom:14px"><b>${esc(c.nombre)}</b> tiene ${pct}% de descuento guardado ${porque}.${otro ? ` Ahora le estás haciendo ${otro === 'especial' ? 'un precio especial' : otro + '% off'}.` : ''}</div>
+    <div class="stack"><button class="btn" id="rrSi"><i class="ti ti-heart-handshake"></i> ${si}</button>
+    <button class="btn sec" id="rrNo">No, que lo use en otra compra</button>
+    <button class="btn sec chico" id="rrVolver">Volver a la venta</button></div>`, () => {
+    $('#rrSi').onclick = () => { cerrarHoja(); V.refUsa = p.id; V.descuento = p.pct; V.usarEspecial = false; V.refProg = false; V.refPq = 0; pintar(); seguir(); };
+    $('#rrNo').onclick = () => { cerrarHoja(); seguir(); };
+    $('#rrVolver').onclick = () => cerrarHoja();
+  });
+}
+function refMargen(p){
+  const con = D.productos.filter(x => x.costo > 0);
+  if (!con.length) return null;
+  const costo = con.reduce((a, x) => a + x.costo / (x.peso || 1), 0) / con.length, precio = con.reduce((a, x) => a + x.precio / (x.peso || 1), 0) / con.length;
+  return costo ? (precio * (1 - p) - costo) / costo : null;
+}
+function refRecomendado(){
+  const pr = D.promos || {}, base = Number(pr.refNuevo) || .05, min = Number(pr.gananciaMin) || .15;
+  const ops = [.03, .05, .1].concat([.03, .05, .1].includes(base) ? [] : [base]).sort((a, b) => a - b);
+  const ok = ops.filter(p => { const m = refMargen(p); return m === null || m >= min; });
+  const v = promoVeredicto();
+  if (!ok.length) return { ops, pct: ops[0], txt: 'Ojo: con cualquier descuento quedás por debajo de tu ganancia mínima. Si querés premiarlos igual, que sea poco.' };
+  if (!v.ok) return { ops, pct: ok[0], txt: 'Como todavía no recuperaste lo que pagaste por el lote, te recomiendo poco: ' + Math.round(ok[0] * 100) + '%. Cuando el lote se recupere podés ser más generoso.' };
+  const p = ok.includes(base) ? base : ok[ok.length - 1], m = refMargen(p);
+  return { ops, pct: p, txt: 'Con cómo viene el lote, ' + Math.round(p * 100) + '% conviene' + (m !== null ? ': te sigue quedando un ' + Math.round(m * 100) + '% de ganancia.' : '.') };
+}
 function promoVeredicto(){
   const l = loteAbierto();
   const mes = porMes().find(x => x.mes === D.hoy.slice(0, 7));
@@ -1699,6 +1985,45 @@ function promoVeredicto(){
   if (vendido >= pagado && ganMes > 0) return { ok: true, txt: 'Sí: ya recuperaste lo que pagaste por el lote ' + l.id + ' y el mes da ganancia.', pct, ganMes, l };
   if (vendido < pagado) return { ok: false, txt: 'Todavía no: ' + (ocultar ? 'te falta vender un poco más' : 'te faltan ' + plata(pagado - vendido) + ' de ventas') + ' para recuperar lo que pagaste por el lote ' + l.id + '.', pct, ganMes, l };
   return { ok: false, txt: 'Todavía no: el mes todavía no da ganancia real.', pct, ganMes, l };
+}
+function hojaProgRef(){
+  const rec = refRecomendado(), quien = V.cliente.trim();
+  let p = V.refProg ? V.descuento : rec.pct;
+  if (!rec.ops.includes(p)) rec.ops = rec.ops.concat([p]).sort((a, b) => a - b);
+  const dibujar = () => hoja(`<h2 style="margin-top:0"><i class="ti ti-heart-handshake"></i> Programa de referidos</h2>
+    <div style="font-size:15px"><b>${esc(quien)}</b> te compra por recomendación de <b>${esc(V.referido)}</b>.</div>
+    <div class="k" style="margin:6px 0">Si así lo querés, podés beneficiar a los dos: ${esc(quien)} en esta compra y ${esc(V.referido)} en su próxima compra. Elegí el %:</div>
+    <div class="chips">${rec.ops.map(x => `<button class="chip ${p === x ? 'on' : ''}" data-rp="${x}">${Math.round(x * 100)}%${x === rec.pct ? ' <i class="ti ti-star"></i>' : ''}</button>`).join('')}</div>
+    <div class="k" style="margin-top:6px"><i class="ti ti-star"></i> ${esc(rec.txt)}</div>
+    <div style="display:flex;gap:8px;margin-top:12px"><button class="btn chico" id="rpDar" style="flex:1;margin:0">Darles ${Math.round(p * 100)}%</button><button class="btn sec chico" id="rpNo" style="flex:1;margin:0">Ahora no</button></div>
+    <div class="k" style="margin-top:8px">Si elegís «Ahora no», te queda la sugerencia en Más → Promociones para decidir después.</div>`, c => {
+      c.querySelectorAll('[data-rp]').forEach(b => b.onclick = () => { p = Number(b.dataset.rp); dibujar(); });
+      c.querySelector('#rpDar').onclick = () => { V.refProg = true; V.refPq = p; V.descuento = p; V.usarEspecial = false; if (V.medio === 'Sorteo / regalo') V.medio = PREF.medio || 'Transferencia'; cerrarHoja(); pintar(); };
+      c.querySelector('#rpNo').onclick = () => { if (V.refProg) { V.refProg = false; V.refPq = 0; V.descuento = 0; } cerrarHoja(); pintar(); };
+    });
+  dibujar();
+}
+function refSugerencias(){
+  if (!refOn()) return '';
+  const sug = D.referidos.filter(r => r.est === 'sugerido');
+  const act = D.referidos.filter(r => r.est === 'activo' && ((!r.usoQ && r.pq > 0) || (!r.usoN && r.pn > 0)));
+  if (!sug.length && !act.length) return '';
+  const rec = refRecomendado();
+  const tarjeta = r => {
+    const p = REF_PCT[r.id] != null ? REF_PCT[r.id] : rec.pct;
+    return `<div class="card" style="margin-bottom:8px;border:1.5px solid var(--hoja)"><div style="font-size:15px"><i class="ti ti-heart-handshake" style="color:var(--hoja)"></i> <b>${esc(r.nuevo)}</b> te compró por recomendación de <b>${esc(r.quien)}</b>.</div>
+      <div class="k" style="margin:6px 0">Si así lo querés, podés beneficiar a los dos con un descuento en su próxima compra. Elegí el %:</div>
+      <div class="chips">${rec.ops.map(x => `<button class="chip ${p === x ? 'on' : ''}" data-a="refPct" data-i="${esc(r.id)}" data-d="${x}">${Math.round(x * 100)}%${x === rec.pct ? ' <i class="ti ti-star"></i>' : ''}</button>`).join('')}</div>
+      <div class="k" style="margin-top:6px"><i class="ti ti-star"></i> ${esc(rec.txt)}</div>
+      <div style="display:flex;gap:8px;margin-top:10px"><button class="btn chico" style="flex:1;margin:0" data-a="refDecidir" data-i="${esc(r.id)}" data-x="dar" data-d="${p}">Darles ${Math.round(p * 100)}%</button><button class="btn sec chico" style="flex:1;margin:0" data-a="refDecidir" data-i="${esc(r.id)}" data-x="no" data-d="0">Ahora no</button></div></div>`;
+  };
+  const lineas = [];
+  act.forEach(r => {
+    if (!r.usoQ && r.pq > 0) lineas.push(`<div class="row"><span>${esc(r.quien)}</span><span class="k" style="text-align:right">${Math.round(r.pq * 100)}% por recomendarte a ${esc(r.nuevo)}</span></div>`);
+    if (!r.usoN && r.pn > 0) lineas.push(`<div class="row"><span>${esc(r.nuevo)}</span><span class="k" style="text-align:right">${Math.round(r.pn * 100)}% por venir recomendado</span></div>`);
+  });
+  return `${sug.length ? `<div class="opcion" style="margin-bottom:6px">Recomendaciones para revisar</div>${sug.map(tarjeta).join('')}` : ''}
+    ${lineas.length ? `<div class="opcion" style="margin:10px 0 6px">Descuentos que esperan su próxima compra</div><div class="list" style="margin-bottom:10px">${lineas.join('')}</div><div class="k" style="margin-bottom:10px">Cuando le vendas, en Vender te aparece el botón para usarlo.</div>` : ''}`;
 }
 function vPromos(){
   const k = D.caja, v = promoVeredicto();
@@ -1745,10 +2070,11 @@ function vPromos(){
   ${candidatos.length ? `<div class="list">${candidatos.map(filaContacto).join('')}</div><div class="k" style="margin-top:6px">Te compran seguido y nunca probaron ${esc(corto(PROMO.prod))}.</div>` : `<div class="card sub">Ningún cliente frecuente quedó sin probarla. ¡Bien ahí!</div>`}` : '<div class="card sub">Cuando tus yerbas tengan costo cargado, acá calculás cuánto te cuesta regalar una muestra.</div>'}
   </div><div class="col">
   <h2 style="margin-top:0">Programa de referidos</h2>
+  ${refSugerencias()}
   ${ref}
-  <div class="k" style="margin:8px 0">Al cargar un cliente nuevo, elegí quién te lo recomendó. Cuando compra, al que lo recomendó le aparece el premio en su mensaje de WhatsApp.</div>
+  <div class="k" style="margin:8px 0">Cuando le vendés a alguien nuevo, tocá <b>¿Te recomendó alguien?</b> y después <b>¿Programa de referidos?</b> para darle el descuento a los dos. Si no lo usás en el momento, te queda la sugerencia acá arriba.</div>
   <h2>Clientes que te recomendaron</h2>
-  ${recom.length ? `<div class="list">${recom.map(c => `<div class="row"><span>${esc(c.nombre)}</span><span class="k">${c.referidos === 1 ? 'recomendó a 1 cliente' : 'recomendó a ' + c.referidos + ' clientes'}</span></div>`).join('')}</div>` : '<div class="card sub">Todavía nadie recomendó a otro cliente. ¡Pediles a tus mejores clientes que te recomienden!</div>'}
+  ${recom.length ? `<div class="list">${recom.map(c => { const tra = D.clientes.filter(x => x.referido && norm(x.referido) === norm(c.nombre)).reduce((s, x) => s + (Number(x.compras) || 0), 0); return `<div class="row"><span>${esc(c.nombre)}</span><span class="k" style="text-align:right">${c.referidos === 1 ? 'recomendó a 1 cliente' : 'recomendó a ' + c.referidos + ' clientes'}${tra ? '<br>' + (tra === 1 ? '1 compra' : tra + ' compras') + ' gracias a su recomendación' : ''}</span></div>`; }).join('')}</div>` : '<div class="card sub">Todavía nadie recomendó a otro cliente. ¡Pediles a tus mejores clientes que te recomienden!</div>'}
   </div></div>`;
 }
 function preciosQueTuvo(nombre){
@@ -1864,6 +2190,79 @@ function tortaGanancia(){
     ${neg.length ? `<div class="k" style="margin-top:4px">${neg.map(x => esc(x.nombre) + (ocultar ? ' dio pérdida' : ' dio ' + plata(x.gan))).join(', ')}: no entra${neg.length === 1 ? '' : 'n'} en la torta.</div>` : ''}
     ${D.gastos.length ? '<div class="k" style="margin-top:4px">Es la ganancia antes de restar los gastos.</div>' : ''}</div>`;
 }
+let PBAL = { vista: 'mes', id: null, sel: {} };
+const PROMO_CATS = [['ref', 'Descuentos por referidos'], ['nivel', 'Descuentos por ser Frecuente o VIP'], ['regalo', 'Regalos y sorteos'], ['otros', 'Otros descuentos y precios especiales']];
+function promoVentas(){
+  const ids = PBAL.vista === 'lote' ? D.lotes.map(l => l.id) : [...new Set(D.ventas.map(v => mesDe(v.fecha)).filter(Boolean))].sort();
+  if (PBAL.id !== '' && !ids.includes(PBAL.id)) PBAL.id = ids.length ? ids[ids.length - 1] : '';
+  const vs = D.ventas.filter(v => v.cliente !== PROPIO && !/reserv/i.test(String(v.estado || '')) && (!PBAL.id || (PBAL.vista === 'lote' ? v.lote === PBAL.id : mesDe(v.fecha) === PBAL.id)));
+  return { vs, ids };
+}
+function promoSelector(ids){
+  const nom = id => !id ? 'Todo' : PBAL.vista === 'lote' ? id : nombreMes(id) + (id.slice(0, 4) !== D.hoy.slice(0, 4) ? ' ' + id.slice(2, 4) : '');
+  return `<div class="chips" style="margin-bottom:6px">${[['mes', 'Por mes'], ['lote', 'Por lote']].map(x => `<button class="chip ${PBAL.vista === x[0] ? 'on' : ''}" data-a="promoVista" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>
+  <div class="chips" style="margin-bottom:8px">${ids.slice(-6).concat(['']).map(id => `<button class="chip ${PBAL.id === id ? 'on' : ''}" data-a="promoId" data-v="${esc(id)}">${esc(nom(id))}</button>`).join('')}</div>`;
+}
+function promoClase(v){
+  if (v.cliente === PROPIO) return null;
+  const lista = (Number(v.precio) || 0) * (Number(v.cantidad) || 0), dejo = Math.max(0, lista - (Number(v.total) || 0));
+  if (/regalo|sorteo/i.test(String(v.medio || ''))) return lista > 0 ? { k: 'regalo', v: lista } : null;
+  if (dejo < 1) return null;
+  const f = String(v.fecha || '').slice(0, 10), n = norm(v.cliente);
+  if (v.descuento > 0 && (D.referidos || []).some(r => (norm(r.nuevo) === n && String(r.usoN || '').slice(0, 10) === f) || (norm(r.quien) === n && String(r.usoQ || '').slice(0, 10) === f))) return { k: 'ref', v: dejo };
+  const c = cliente(v.cliente);
+  if (v.descuento > 0 && c && Math.abs(nivelDesc(c) - v.descuento) < .001) return { k: 'nivel', v: dejo };
+  return { k: 'otros', v: dejo };
+}
+function dona(partes, key, centro, aria){
+  const total = partes.reduce((a, x) => a + x.v, 0) || 1;
+  const sel = partes.find(x => x.id === PBAL.sel[key]) || null;
+  const pct = v => Math.round(v / total * 100) + '%';
+  const corta = t => t.length > 20 ? t.slice(0, 19) + '…' : t;
+  const R = 62, C = 2 * Math.PI * R, gap = partes.length > 1 ? 2 : 0;
+  let acc = 0;
+  const arcos = partes.map(x => {
+    const len = x.v / total * C, apagado = sel && sel !== x;
+    const s = `<circle cx="100" cy="100" r="${R}" fill="none" stroke="${x.color}" stroke-width="${apagado ? 18 : 24}" opacity="${apagado ? .4 : 1}" stroke-dasharray="${Math.max(.1, len - gap).toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-acc).toFixed(2)}" transform="rotate(-90 100 100)" data-a="promoSel" data-k="${key}" data-l="${esc(x.id)}" style="cursor:pointer"><title>${esc(x.nombre)}: ${ocultar ? pct(x.v) : pesos(x.v) + ' (' + pct(x.v) + ')'}</title></circle>`;
+    acc += len; return s; }).join('');
+  const c = sel ? [corta(sel.nombre), plata(sel.v), pct(sel.v) + ' del total'] : centro;
+  const svg = `<svg viewBox="0 0 200 200" role="img" aria-label="${esc(aria)}: ${partes.map(x => esc(x.nombre) + ' ' + pct(x.v)).join(', ')}">${arcos}
+    <text x="100" y="86" text-anchor="middle" font-size="11" fill="var(--gris)">${esc(c[0])}</text>
+    <text x="100" y="106" text-anchor="middle" font-size="17" font-weight="700" fill="var(--tinta)">${esc(c[1])}</text>
+    <text x="100" y="123" text-anchor="middle" font-size="10" fill="var(--gris)">${esc(c[2])}</text></svg>`;
+  const filas = partes.map(x => `<button class="row" data-a="promoSel" data-k="${key}" data-l="${esc(x.id)}" style="width:100%;text-align:left;padding:7px 0;${sel === x ? 'font-weight:700' : ''}"><span><span class="punto" style="background:${x.color}"></span>${esc(x.nombre)}${x.nota ? ' <span class="k">· ' + esc(x.nota) + '</span>' : ''}</span><span style="white-space:nowrap"><span class="k" style="margin-right:8px">${pct(x.v)}</span><b>${plata(x.v)}</b></span></button>`).join('');
+  return `<div class="torta">${svg}<div class="leyenda">${filas}</div></div>`;
+}
+function bloquePromos(){
+  if (!D.ventas.some(v => promoClase(v))) return '';
+  const { vs, ids } = promoVentas();
+  const suma = {}; let n = 0, costoRegalo = 0;
+  vs.forEach(v => { const c = promoClase(v); if (!c) return; suma[c.k] = (suma[c.k] || 0) + c.v; n++; if (c.k === 'regalo') costoRegalo += Number(v.costo) || 0; });
+  const partes = PROMO_CATS.map((x, i) => ({ id: x[0], nombre: x[1], v: suma[x[0]] || 0, color: 'var(--s' + (i + 1) + ')' })).filter(x => x.v > 0);
+  const total = partes.reduce((a, x) => a + x.v, 0), vendido = vs.reduce((a, v) => a + (Number(v.total) || 0), 0);
+  const cuerpo = partes.length ? `${dona(partes, 'promos', ['Invertiste', plata(total), n + (n === 1 ? ' venta' : ' ventas')], 'Lo que invertiste en promociones')}
+    <div class="k" style="margin-top:8px">Es lo que dejaste de cobrar para atraer y cuidar clientes: el precio de lista menos lo que cobraste${vendido + total > 0 ? ', el ' + Math.round(total / (vendido + total) * 100) + '% de lo que hubieras cobrado' : ''}.${costoRegalo ? ' Lo que regalaste te había costado ' + plata(costoRegalo) + '.' : ''} Tocá una parte para verla.</div>`
+    : '<div class="sub">En este período no hiciste promociones.</div>';
+  return `<h2>Lo que invertiste en promociones</h2>${promoSelector(ids)}<div class="card">${cuerpo}</div>`;
+}
+function bloqueRecom(){
+  const recos = D.clientes.filter(c => String(c.referido || '').trim());
+  if (!recos.length) return '';
+  const quien = {}; recos.forEach(c => { quien[norm(c.nombre)] = String(c.referido).trim(); });
+  const todos = [...new Set(recos.map(c => String(c.referido).trim()))].sort((a, b) => a.localeCompare(b));
+  const { vs, ids } = promoVentas();
+  const suma = {}, clis = {};
+  vs.forEach(v => { const q = quien[norm(v.cliente)]; if (!q) return; suma[q] = (suma[q] || 0) + (Number(v.total) || 0); (clis[q] = clis[q] || new Set()).add(norm(v.cliente)); });
+  let partes = Object.keys(suma).filter(q => suma[q] > 0).map(q => ({ id: q, nombre: q, v: suma[q], i: todos.indexOf(q), nota: clis[q].size + (clis[q].size === 1 ? ' cliente' : ' clientes') })).sort((a, b) => b.v - a.v);
+  if (partes.length > 6) { const resto = partes.slice(5); partes = partes.slice(0, 5).concat([{ id: '__otros', nombre: 'Otros que recomendaron', v: resto.reduce((a, x) => a + x.v, 0), i: -1, nota: resto.length + ' personas' }]); }
+  const fijo = todos.length <= 6;
+  partes.forEach((x, k) => { x.color = x.i < 0 ? 'var(--gris)' : 'var(--s' + ((fijo ? x.i : k) + 1) + ')'; });
+  const total = partes.reduce((a, x) => a + x.v, 0), vendido = vs.reduce((a, v) => a + (Number(v.total) || 0), 0);
+  const cuerpo = partes.length ? `${dona(partes, 'recom', ['Por recomendación', plata(total), vendido ? Math.round(total / vendido * 100) + '% de tus ventas' : ''], 'Ventas por recomendación')}
+    <div class="k" style="margin-top:8px">Son las ventas a clientes que llegaron recomendados, separadas por quién los recomendó. Así ves quién te trae más clientes y a quién conviene agradecerle. Tocá una parte para verla.</div>`
+    : '<div class="sub">En este período no hubo ventas a clientes recomendados.</div>';
+  return `<h2>Ventas por recomendación</h2>${promoSelector(ids)}<div class="card">${cuerpo}</div>`;
+}
 function vBalance(){
   const k = D.caja;
   const partes = partesPlata(k);
@@ -1899,6 +2298,8 @@ function vBalance(){
       <div class="k" style="margin-top:3px">${cant(x.n)} vendidos${x.total ? ', ganás el ' + Math.round(x.gan / x.total * 100) + '% de lo que cobrás' : ''}</div></div>`).join('') : '<span class="sub">Todavía no hay ventas.</span>'}</div>`,
     torta: `<h2>Cómo se reparte tu ganancia</h2>
   ${tortaGanancia()}`,
+    promos: bloquePromos(),
+    recom: bloqueRecom(),
     desde: `<h2>Desde que empezaste</h2>
   <div class="grid2 cuatro">
     <div class="card"><div class="k">Vendiste</div><div class="num" style="font-size:20px">${plata(tot)}</div></div>
@@ -2071,6 +2472,9 @@ function vConfig(){
     <div class="k" style="margin-top:8px">Al tocar uno te muestro tu Inicio así, para que veas la diferencia y elijas. <b>Simple:</b> cómo viene tu lote y cuánto podés sacar, con el detalle a un toque. <b>Completo:</b> todos los números a la vista.</div>
     <div class="k" style="margin-top:8px"><b>Tu orden:</b> en Inicio y en Balance, mantené apretado un bloque hasta que tiemble y arrastralo adonde quieras (en la compu, también a otra columna).</div>
     ${Array.isArray(PREF.ordenIni) || PREF.colIni || Array.isArray(PREF.ordenBal) || PREF.colBal ? '<button class="chip" data-a="ordenOriginal" style="margin-top:8px"><i class="ti ti-arrow-back-up"></i> Volver al orden original</button>' : ''}</div>
+  ${MODO === 'gas' && DISP_NATURAL === 'pc' ? '' : `<div class="card" style="margin-top:8px"><div class="opcion">Cómo se ve la app</div>
+    <div class="chips">${[['cel', '<i class="ti ti-device-mobile"></i> Celular'], ['pc', '<i class="ti ti-device-desktop"></i> Computadora']].map(([v, t]) => `<button class="chip ${dispActual() === v ? 'on' : ''}" data-a="dispProbar" data-v="${v}">${t}</button>`).join('')}</div>
+    <div class="k" style="margin-top:8px">Al tocar una te muestro la app así, para que veas cómo queda y elijas. ${DISP_NATURAL === 'cel' ? '<b>Computadora:</b> entra más en la pantalla, con dos columnas y la letra más chica (agrandala con dos dedos). La botonera de abajo queda grande, para tocarla fácil.' : '<b>Celular:</b> la ves angosta, como en el teléfono.'} Se guarda en este aparato.</div></div>`}
   <div class="card" style="margin-top:8px"><div class="opcion">Medallas</div>
     <div class="chips">${op('medallas', true, '<i class="ti ti-award"></i> Prendidas')}${op('medallas', false, 'Apagadas')}</div>
     <div class="k" style="margin-top:8px">Premios por lo que vas logrando. Si las apagás, no aparecen en Inicio.</div></div>
@@ -2139,6 +2543,12 @@ function hojaMov(tipo, montoIni){
 let PL = (() => { try { return JSON.parse(localStorage.getItem('yerba_plan')) || {}; } catch (e) { return {}; } })();
 function planGuardarLocal(){ try { localStorage.setItem('yerba_plan', JSON.stringify(PL)); } catch (e) {} }
 if (PL.guardado) { const g = PL.guardado; PL = Object.assign({}, g.plan || {}, PL.pedido ? { pedido: PL.pedido } : {}); planGuardarLocal(); }
+(() => {
+  const ok = v => /^\d{1,10}$/.test(String(v)); let cambio = false;
+  ['pres', 'paq', 'minimo'].forEach(k => { if (PL[k] != null && PL[k] !== '' && !ok(PL[k])) { delete PL[k]; cambio = true; } });
+  ['costo', 'fijo', 'sk'].forEach(k => { if (PL[k] && typeof PL[k] === 'object') Object.keys(PL[k]).forEach(n => { if (!ok(PL[k][n])) { delete PL[k][n]; cambio = true; } }); });
+  if (cambio) planGuardarLocal();
+})();
 let SOC = (() => { try { return JSON.parse(localStorage.getItem('yerba_socios')) || null; } catch (e) { return null; } })() || { t: 0, lista: [{ id: 's1', nombre: '' }] };
 function socGuardarLocal(){ try { localStorage.setItem('yerba_socios', JSON.stringify(SOC)); } catch (e) {} }
 if (PL.socio && !PL.sk) { PL.sk = SOC.lista[0] ? { [SOC.lista[0].id]: PL.socio } : {}; delete PL.socio; planGuardarLocal(); }
@@ -3407,7 +3817,8 @@ function enlazar(){
     tml.addEventListener('pointerup', e => { if (e.pointerType === 'mouse') fin(e.clientX, e.clientY); });
   }
   app.querySelectorAll('[data-pl]').forEach(el => el.oninput = () => {
-    const v = el.value.replace(/\D/g, ''), t = el.dataset.pl;
+    const v = el.value.replace(/\D/g, '').slice(0, 10), t = el.dataset.pl;
+    if (el.value !== v) el.value = v;
     if (t === 'costo' || t === 'fijo' || t === 'sk') { PL[t] = PL[t] || {}; if (v === '') delete PL[t][el.dataset.n]; else PL[t][el.dataset.n] = v; } else PL[t] = v;
     planGuardarLocal(); planPintarRes();
   });
@@ -3434,11 +3845,20 @@ async function accion(a, el){
     case 'accesos': return hojaAccesos();
     case 'nombreNeg': return hojaNombre();
     case 'vistaProbar': PREF.vista = d.v; guardarPref(); return novProbar('config');
+    case 'dispProbar': return dispCambiar(d.v, true);
     case 'irBalance': return ir('mas', 'balance');
     case 'verContactar': filtroClientes = 'hoy'; return ir('clientes');
     case 'elegirCli': V.cliente = d.c; return pintar();
+    case 'refVenta': return hojaRecomendo();
+    case 'refQuitar': V.referido = ''; if (V.refProg) { V.refProg = false; V.refPq = 0; V.descuento = 0; } return pintar();
+    case 'refProg': return hojaProgRef();
+    case 'refUsa': if (V.refUsa === d.i) { V.refUsa = ''; V.descuento = 0; } else { V.refUsa = d.i; V.descuento = Number(d.d); V.usarEspecial = false; if (V.medio === 'Sorteo / regalo') V.medio = PREF.medio || 'Transferencia'; } return pintar();
+    case 'refDecidir': return refDecidir(el, d.i, d.x, Number(d.d));
+    case 'refPct': REF_PCT[d.i] = Number(d.d); return pintar();
     case 'nivelDesc': V.descuento = V.descuento === nivelDesc(cliente(V.cliente)) ? 0 : nivelDesc(cliente(V.cliente)); return pintar();
     case 'prod': V.producto = d.p; return pintar();
+    case 'escanear': return hojaEscanear();
+    case 'escCambiar': return V.escaneo ? hojaQueProducto(V.escaneo.cod, true) : null;
     case 'otraYerba':
       if (V.usarEspecial && !(Number(V.especial) > 0)) return toast('Poné el precio especial o sacalo');
       V.otros.push({ producto: V.producto, cantidad: V.cantidad, especial: V.usarEspecial ? Number(V.especial) : '' });
@@ -3448,16 +3868,16 @@ async function accion(a, el){
     case 'menos': V.cantidad = V.cantidad <= 1 ? .5 : V.cantidad - 1; return pintar();
     case 'mas': V.cantidad = V.cantidad === .5 ? 1 : V.cantidad + 1; return pintar();
     case 'medio': V.cantidad = .5; return pintar();
-    case 'especial': V.usarEspecial = !V.usarEspecial; if (V.usarEspecial) { V.descuento = 0; if (V.medio === 'Sorteo / regalo') V.medio = 'Transferencia'; } pintar(); if (V.usarEspecial) setTimeout(() => $('#inEspecial') && $('#inEspecial').focus(), 50); return;
-    case 'desc': V.descuento = Number(d.d); if (V.medio === 'Sorteo / regalo') V.medio = 'Transferencia'; return pintar();
-    case 'regalo': if (V.medio === 'Sorteo / regalo') { V.medio = 'Transferencia'; } else { V.medio = 'Sorteo / regalo'; V.estado = 'Pagado'; V.usarEspecial = false; } return pintar();
+    case 'especial': V.usarEspecial = !V.usarEspecial; V.refProg = false; V.refPq = 0; V.refUsa = ''; if (V.usarEspecial) { V.descuento = 0; if (V.medio === 'Sorteo / regalo') V.medio = 'Transferencia'; } pintar(); if (V.usarEspecial) setTimeout(() => $('#inEspecial') && $('#inEspecial').focus(), 50); return;
+    case 'desc': V.refProg = false; V.refPq = 0; V.refUsa = ''; V.descuento = Number(d.d); if (V.medio === 'Sorteo / regalo') V.medio = 'Transferencia'; return pintar();
+    case 'regalo': V.refProg = false; V.refPq = 0; V.refUsa = ''; if (V.medio === 'Sorteo / regalo') { V.medio = 'Transferencia'; } else { V.medio = 'Sorteo / regalo'; V.estado = 'Pagado'; V.usarEspecial = false; } return pintar();
     case 'medio_pago': V.medio = d.m; return pintar();
     case 'estado': V.estado = d.e; return pintar();
     case 'propio': if (V.propio) { V.propio = false; V.cliente = ''; } else { V.propio = true; V.propioRetiro = false; V.cliente = PROPIO; V.usarEspecial = false; V.descuento = 0; V.estado = 'Pagado'; if (V.medio === 'Sorteo / regalo') V.medio = PREF.medio || 'Transferencia'; } return pintar();
     case 'prestamoV': return hojaPrestamo({ quien: V.cliente && V.cliente !== PROPIO ? V.cliente.trim() : '', producto: V.producto, paquetes: V.producto ? V.cantidad : '', desdeVender: true });
     case 'propioPago': V.propioRetiro = d.r === '1'; return pintar();
     case 'dia': V.dia = d.d; return pintar();
-    case 'guardarVenta': return guardarVenta(el);
+    case 'guardarVenta': return refRecordar(() => guardarVenta(el));
     case 'cancelarEdicion': V = nuevaVenta(); return ir('ventas');
     case 'filtroV': filtroVentas = d.f; return pintar();
     case 'venta': return hojaVenta(Number(d.i));
@@ -3475,10 +3895,14 @@ async function accion(a, el){
     case 'balVista': balVista = d.v; return pintar();
     case 'histVista': HIST.vista = d.v; return pintar();
     case 'tortaVista': TORTA.vista = d.v; TORTA.sel = null; return pintar();
+    case 'promoVista': PBAL.vista = d.v; PBAL.id = null; PBAL.sel = {}; return pintar();
+    case 'promoId': PBAL.id = d.v; PBAL.sel = {}; return pintar();
+    case 'promoSel': PBAL.sel[d.k] = PBAL.sel[d.k] === d.l ? null : d.l; return pintar();
     case 'tortaSel': TORTA.sel = TORTA.sel === d.l ? null : d.l; return pintar();
     case 'histAnio': HIST.anio = d.v; return pintar();
     case 'promoProd': PROMO.prod = d.p; return pintar();
     case 'promoMedio': PROMO.medio = d.v === '1'; return pintar();
+    case 'verNovedades': return novHoy(true);
     case 'ordenOriginal': PREF.ordenBal = null; PREF.colBal = null; ordenOriginal('ini'); return toast('Tu Inicio y tu Balance volvieron al orden de siempre');
     case 'fP': FP[d.k] = d.v; return pintar();
     case 'fV': FV[d.k] = d.v; return pintar();
@@ -3530,7 +3954,7 @@ async function accion(a, el){
     case 'medallas': return hojaMedallas();
     case 'medVer': { const v = lsLeer('medallas', null); lsGuardar('medallas', d.id === '*' || v === null ? medallas().filter(x => x.ok).map(x => x.id) : v.concat([d.id])); pintar(); return hojaMedallas(); }
     case 'cmModo': { const m = d.m; if (m === (CM_OFF ? 'off' : CM_ESC ? 'esc' : 'on')) return;
-      CM_OFF = m === 'off'; CM_ESC = m === 'esc'; if (CM_OFF) cmCerrar(); cmGuardarOff(); cmGuardarEsc();
+      CM_OFF = m === 'off'; CM_ESC = m === 'esc'; CM.temp = null; if (CM_OFF) cmCerrar(); cmGuardarOff(); cmGuardarEsc();
       toast(m === 'off' ? 'Cashimiro quedó apagado. Lo volvés a prender acá cuando quieras.' : m === 'esc' ? 'Cashimiro quedó escondido en el costado.' : '¡Cashimiro volvió! Está abajo, para lo que necesites.');
       cmRender(); return pintar(); }
     case 'cmPreguntar': return cmAbrir();
@@ -3639,6 +4063,11 @@ async function guardarVenta(bt){
   const venta = { fecha: V.dia === 'hoy' && !V.editando ? fecha + 'T' + horaLocal() : fecha, cliente: V.cliente.trim(), producto: V.producto, cantidad: V.cantidad,
     descuento: V.medio === 'Sorteo / regalo' ? 1 : V.descuento, medio: V.medio, estado: V.estado,
     precioEspecial: V.usarEspecial ? Number(V.especial) : '', idLocal: idVenta() };
+  if (V.referido && !V.propio && !V.editando && !cliente(venta.cliente)) {
+    venta.referido = V.referido;
+    if (V.refProg && refOn() && !V.usarEspecial) venta.refProg = { pn: V.descuento, pq: V.refPq || V.descuento };
+  }
+  if (V.refUsa && !V.propio && !V.editando && !V.usarEspecial) venta.refUsa = V.refUsa;
   if (V.propio) {
     const pp = prod(V.producto), costo = costoDe(pp);
     if (!costo) return toast('Esa yerba no tiene costo cargado todavía');
@@ -3666,11 +4095,29 @@ async function guardarVenta(bt){
     const r = await llamar('guardarVenta', venta);
     const quien = venta.cliente, era = !cliente(quien);
     V = nuevaVenta(); await recargar(); window.scrollTo(0, 0);
-    toast((venta.estado === 'Reservado' ? 'Reserva para ' : 'Venta a ') + quien + ' guardada' + (era ? '. Cliente nuevo agregado' : ''), async () => { await llamar('anularVenta', 'compu', r.fila, true); await recargar(); toast('Venta anulada'); });
+    toast((venta.estado === 'Reservado' ? 'Reserva para ' : 'Venta a ') + quien + ' guardada' + (era ? '. Cliente nuevo agregado' + (venta.referido && cliente(quien) && cliente(quien).referido ? ': llegó porque ' + cliente(quien).referido + ' te recomendó' : '') : '') + refAviso(venta, quien), async () => { await llamar('anularVenta', 'compu', r.fila, true); await recargar(); toast('Venta anulada'); });
   } catch (e) {
     if (e === ERR_RED && PUEDE_OFFLINE && MODO !== 'gas') return guardarSinRed(venta);
     bt.disabled = false; pintar(); error(e);
   }
+}
+function refAviso(v, quien){
+  if (!refOn() || !v) return '';
+  const r = D.referidos.find(x => norm(x.nuevo) === norm(quien));
+  if (v.referido && r && r.est === 'activo') return '. ' + r.quien + ' tiene ' + Math.round(r.pq * 100) + '% para su próxima compra.';
+  if (v.referido && r && r.est === 'sugerido') return '. Te dejé una sugerencia en Promociones para premiar a los dos.';
+  if (v.refUsa) return '. Ya usó su descuento de referidos.';
+  return '';
+}
+let REF_PCT = {};
+async function refDecidir(bt, id, accion, pct){
+  bt.disabled = true;
+  try {
+    await llamar('decidirReferido', id, accion, pct);
+    await recargar();
+    const r = D.referidos.find(x => x.id === id);
+    toast(accion === 'dar' && r ? 'Listo: ' + r.nuevo + ' y ' + r.quien + ' tienen ' + Math.round(pct * 100) + '% en su próxima compra.' : 'Listo, no se les da descuento.');
+  } catch (e) { bt.disabled = false; error(e); }
 }
 async function guardarVarias(bt){
   if (V.producto && V.usarEspecial && !(Number(V.especial) > 0)) return toast('Poné el precio especial o sacalo');
@@ -3680,7 +4127,10 @@ async function guardarVarias(bt){
   const fechaH = V.dia === 'hoy' ? fecha + 'T' + horaLocal() : fecha;
   const ventas = lineas.map(l => ({ fecha: fechaH, cliente: V.cliente.trim(), producto: l.producto, cantidad: l.cantidad,
     descuento: V.medio === 'Sorteo / regalo' ? 1 : V.descuento, medio: V.medio, estado: V.estado, precioEspecial: l.especial || '', idLocal: idVenta() }));
-  const quien = V.cliente.trim(), era = !cliente(quien), n = ventas.length;
+  const quien = V.cliente.trim(), era = !cliente(quien), n = ventas.length, refe = era && V.referido ? V.referido : '';
+  if (refe) ventas.forEach(v => { v.referido = refe; });
+  if (refe && V.refProg && refOn() && ventas.length) ventas[0].refProg = { pn: V.descuento, pq: V.refPq || V.descuento };
+  if (V.refUsa && ventas.length) ventas[0].refUsa = V.refUsa;
   bt.disabled = true; bt.textContent = 'Guardando…';
   const sinRed = async (resto) => {
     for (const v of resto) await colaPoner({ id: v.idLocal, t: Date.now(), venta: v });
@@ -3697,7 +4147,7 @@ async function guardarVarias(bt){
     bt.disabled = false; await recargar(); return toast(filas.length ? 'Se guardaron ' + filas.length + ' de ' + n + ' yerbas. Revisá en Ventas y cargá la que falta.' : 'No se pudo guardar. Revisá la conexión y probá de nuevo.');
   }
   V = nuevaVenta(); await recargar(); window.scrollTo(0, 0);
-  toast((ventas[0].estado === 'Reservado' ? 'Reserva para ' : 'Venta a ') + quien + ' guardada (' + n + ' yerbas)' + (era ? '. Cliente nuevo agregado' : ''),
+  toast((ventas[0].estado === 'Reservado' ? 'Reserva para ' : 'Venta a ') + quien + ' guardada (' + n + ' yerbas)' + (era ? '. Cliente nuevo agregado' + (refe && cliente(quien) && cliente(quien).referido ? ': llegó porque ' + cliente(quien).referido + ' te recomendó' : '') : '') + refAviso(ventas[0], quien),
     async () => { for (const f of filas) await llamar('anularVenta', 'compu', f, true); await recargar(); toast('Venta anulada'); });
 }
 async function guardarSinRed(venta){
@@ -3842,6 +4292,7 @@ const CM_AYUDA = [
   { en: ['vender', 'ventas', 'mas:prestamos'], p: '¿Cómo anoto un préstamo desde Vender?', r: 'En Vender tocá <b>¿Préstamo?</b>: completás a quién, qué y cuántos, y queda en Más → Préstamos (no como venta). En Ventas, el filtro <b>Préstamos</b> te los muestra todos.', k: 'prestamo vender anotar boton filtro ventas' },
   { en: ['mas:caja'], p: '¿Dónde veo la plata que saqué o puse?', r: 'En Caja, más abajo: <b>Plata que pusiste y sacaste</b> muestra cada aporte y cada retiro con su fecha y detalle.', k: 'historial retiro retire saque puse aporte movimientos caja plata' },
   { en: ['inicio'], p: '¿Qué pasa si toco En caja o la ganancia?', r: 'Te lleva al detalle: <b>En caja</b> abre Caja y retiros, <b>Te deben</b> muestra quién te debe y la <b>ganancia</b> abre Balance y ganancias. Con «Inicio», arriba a la izquierda, volvés.', k: 'tocar caja ganancia te deben detalle ir' },
+  { en: ['mas', 'inicio'], p: '¿Dónde veo otra vez las novedades?', r: 'En <b>Más → Novedades</b>. Ahí está todo lo último que sumamos a la app, y también elegís si ver el Inicio Simple o Completo.', ir: 'mas', k: 'novedades nuevo cambios actualizacion version que hay de nuevo ver otra vez' },
   { en: ['mas:balance', 'config'], p: '¿Puedo cambiar el orden de Balance?', r: 'Sí, igual que en Inicio: mantené apretado un gráfico hasta que tiemble y arrastralo adonde quieras. En la compu también lo podés pasar a la otra columna, así ponés primero lo que más mirás. Tocá <b>Listo</b> cuando termines, o <b>Orden original</b> para volver al de siempre.', k: 'orden ordenar mover acomodar bloques graficos balance arrastrar cambiar lugar columna costado' },
   { en: ['inicio', 'config'], p: '¿Puedo cambiar el orden de Inicio?', r: 'Sí: mantené apretado un bloque hasta que tiemble y arrastralo adonde quieras; los otros se corren solos. En la compu también lo podés llevar para el costado y pasarlo a otra columna. Tocá <b>Listo</b> cuando termines. Si querés el de siempre, tocá <b>Orden original</b> (también está en Configuración → Inicio).', k: 'orden ordenar mover acomodar bloques modulos inicio arrastrar cambiar lugar columna costado lado' },
   { en: ['mas:balance'], p: '¿Qué es la torta de Balance?', r: 'Muestra cómo se reparte tu ganancia entre tus lotes (o tus meses, con <b>Por mes</b>), con el total en el medio. El <b>anillo de afuera</b> es la parte que sacaste para vos: así ves cuánto te llevaste y cuánto quedó en el negocio. Tocá un lote para ver su parte.', ir: 'mas:balance', k: 'torta grafico circular reparto ganancia lotes retiro saque anillo' },
@@ -3850,9 +4301,20 @@ const CM_AYUDA = [
   { en: ['mas:historial'], p: '¿Qué es lo de haber subido precios?', r: 'Es la parte de la ganancia que viene de vender más caro que antes. Te ayuda a ver si ganás más porque vendés más o porque subiste el precio.', k: 'aumento precio subi ganancia' },
   { en: ['mas:promos', 'mas:caja'], p: '¿Cuándo conviene hacer promociones?', r: 'Cuando ya recuperaste lo que pagaste por el lote y el mes da ganancia. En Más → <b>Promociones</b> te lo digo con un sí o un todavía no, y cuánto hay en el fondo para promociones.', ir: 'mas:promos', k: 'promocion promo conviene descuento regalo fondo cuando' },
   { en: ['mas:promos'], p: '¿Cómo regalo una muestra?', r: 'En Promociones elegí qué querés regalar: te digo cuánto te cuesta y cuánto tiene que comprarte ese cliente para recuperarla. Para anotarla, en Vender elegí al cliente y el medio <b>Sorteo / regalo</b>.', k: 'muestra regalo regalar probar sorteo' },
-  { en: ['mas:promos', 'clientes'], p: '¿Cómo funcionan los referidos?', r: 'Cuando cargás un cliente nuevo, elegís quién te lo recomendó. El nuevo tiene descuento en su primera compra y el que lo recomendó, en la próxima. En Promociones ves si el descuento conviene y quiénes te recomendaron.', k: 'referido recomendo recomendar amigo traer cliente' },
+  { en: ['mas:promos', 'clientes'], p: '¿Cómo funcionan los referidos?', r: 'Cuando un cliente le habla bien de tu negocio a un amigo y ese amigo te compra, anotás quién te recomendó: en <b>Vender</b> con <b>¿Te recomendó alguien?</b>, o al cargar un cliente nuevo. El nuevo tiene descuento en su primera compra y el que te recomendó, en la próxima. En Promociones ves si el descuento conviene, quiénes te recomendaron y cuántas compras trajeron.', k: 'referido recomendo recomendar amigo traer cliente' },
+  { en: ['vender', 'mas:promos'], p: '¿Por qué me pregunta por el descuento de referidos al guardar?', r: 'Si el cliente tiene un descuento de referidos guardado y no lo usaste, al tocar <b>Guardar venta</b> te lo recuerdo. Elegís <b>Sí</b> y se aplica (si ya le hacías otro descuento, lo reemplaza), <b>No</b> y le queda para otra compra, o <b>Volver a la venta</b> para cambiar algo.', ir: 'vender', k: 'referidos descuento guardar recordar aviso pregunta aplicar pendiente' },
+  { en: ['mas:balance', 'mas:promos'], p: '¿Qué muestran las tortas de promociones en Balance?', r: 'Aparecen solas cuando empezás a hacer promociones. <b>Lo que invertiste en promociones</b> muestra cuánto dejaste de cobrar en descuentos por referidos, por ser Frecuente o VIP, regalos y sorteos, y otros descuentos. <b>Ventas por recomendación</b> muestra cuánto te compraron los clientes que llegaron recomendados, separado por quién los recomendó. Las dos se ven por mes o por lote.', ir: 'mas:balance', k: 'torta grafico promociones marketing descuentos regalos referidos recomendacion balance invertiste' },
+  { en: ['vender', 'mas:promos'], p: '¿Qué es el botón Programa de referidos?', r: 'Aparece en Vender cuando elegís quién te recomendó. Si lo tocás, elegís el % (te marco con una estrella el que conviene según cómo viene el lote): el cliente nuevo tiene ese descuento en esta compra y el que te recomendó lo tiene guardado para su próxima compra: cuando le vendas, te aparece <b>Usar su % de referidos</b>. Si no lo tocás, te queda la sugerencia en Más → <b>Promociones</b>, donde elegís el % (te marco con una estrella el que conviene según cómo viene el lote) o le decís que no.', ir: 'mas:promos', k: 'programa referidos descuento premio recomendacion beneficio porcentaje ambos' },
+  { en: ['vender', 'clientes', 'mas:promos'], p: '¿Cómo anoto quién me recomendó?', r: 'Cuando le vendés a alguien nuevo, escribí su nombre y tocá <b>¿Te recomendó alguien?</b>. Elegí de tu lista al cliente que le habló de tu negocio; si no está, escribí su nombre y se agrega como cliente. Queda guardado en la planilla y lo ves en Más → <b>Promociones</b>.', ir: 'vender', k: 'recomendo recomendacion referido amigo trajo vino por quien recomendado viene' },
+  { en: ['vender'], p: '¿Cómo vendo escaneando el código de barras?', r: 'En Vender tocá <b>Escanear</b>, al lado de Yerba, y apuntá la cámara del celular al código del paquete. La app elige sola la yerba. Si escaneás la misma otra vez, suma una más; si escaneás otra, la anterior queda en la venta y sigue con la nueva.', ir: 'vender', k: 'codigo barras escanear escaner camara lector paquete scanner' },
+  { en: ['vender'], p: '¿Qué pasa la primera vez que escaneo un código?', r: 'Te pregunto <b>¿Qué yerba es?</b> y elegís de tu lista. Guardo el código y la próxima vez la reconozco solo. Si es una yerba nueva, tocá <b>Cargar una yerba nueva</b>: al guardar el lote, el código queda anotado. No hace falta cargar los códigos antes.', ir: 'vender', k: 'codigo barras primera vez nuevo guardar escanear producto' },
+  { en: ['vender'], p: 'Escaneé y salió otra yerba', r: 'Debajo de las yerbas aparece <b>¿No es…? Cambiar</b>. Elegí la correcta y el código pasa a esa: la próxima vez sale bien.', ir: 'vender', k: 'codigo barras equivocado mal error cambiar escanear otro' },
+  { en: ['vender'], p: '¿Puedo usar un lector de códigos USB o escribir el número?', r: 'Sí. En la compu, con Vender abierto, escaneá con el lector y listo: no hace falta tocar nada. También podés tocar <b>Escanear</b> y escribir el número que está debajo de las barras. Eso sirve si la cámara no lee el código o si tu celular no lo permite (en iPhone, por ahora, se escribe el número).', ir: 'vender', k: 'lector usb pistola escribir numero camara iphone no lee codigo barras' },
   { en: ['mas:precios'], p: '¿Dónde veo los precios que tuvo una yerba?', r: 'Tocá su precio en Precios y stock: abajo de todo aparecen <b>Precios que tuvo</b>, con la fecha desde la que rigió cada uno.', k: 'historial precios anterior viejo antes subio' },
-  { en: ['inicio', 'mas:asistente'], p: 'Cashimiro me saluda todos los días', r: 'Es su forma de acompañarte. Si te cansa: Más → <b>Asistente</b> → Saludo de cada día → Apagado. Ya no te saluda, pero sigue abajo para lo que necesites.', ir: 'mas:asistente', k: 'saludo diario cashimiro zorro apagar molesta cansa todos los dias' },
+  { en: ['inicio', 'mas:asistente'], p: 'Cashimiro me saluda todos los días', r: 'Es su forma de acompañarte: te saluda una vez por día y cada vez que volvés a entrar con tu PIN. Si te cansa: Más → <b>Asistente</b> → Saludo de cada día → Apagado. Ya no te saluda, pero sigue abajo para lo que necesites.', ir: 'mas:asistente', k: 'saludo diario cashimiro zorro apagar molesta cansa todos los dias' },
+  { en: ['inicio', 'mas:asistente'], p: '¿Cómo apago a Cashimiro y cómo lo vuelvo a tener?', r: 'Para apagarlo, arrastralo hasta la <b>✕</b> que aparece abajo. Para volver a tenerlo siempre, prendelo en Más → <b>Asistente</b>. Si lo necesitás un momento, tocá 4 veces rápido en un lugar vacío de la pantalla: aparece ahí mismo y te pregunta si necesitás ayuda; cuando cambiás de pantalla se vuelve a apagar.', ir: 'mas:asistente', k: 'apagar prender cashimiro zorro sacar quitar cruz x volver tener cuatro toques' },
+  { en: ['config', 'inicio'], p: '¿Puedo ver la app como en la computadora (o como en el celular)?', r: 'Sí: Configuración → Apariencia → <b>Cómo se ve la app</b>. Al tocar Celular o Computadora te muestro cómo queda y la elegís tocándola de nuevo. En el celular, la vista de computadora muestra más cosas juntas con la letra más chica (agrandala con dos dedos), y la botonera de abajo queda grande para tocarla fácil.', ir: 'config', k: 'vista computadora celular escritorio pc version grande chica pantalla columnas movil' },
+  { en: ['inicio', 'mas:asistente', 'pin'], p: '¿Por qué Cashimiro me saluda cuando pongo el PIN?', r: 'Cuando salís de la app y volvés a entrar con tu PIN, te da la bienvenida. Si preferís entrar directo: Más → <b>Asistente</b> → Saludo de cada día → Apagado.', ir: 'mas:asistente', k: 'saludo pin entrar volver bienvenida bloqueo cashimiro apagar directo' },
   { en: ['todas'], p: '¿Puedo apagar partes de la app que no uso?', r: 'Algunas sí: las <b>medallas</b> se apagan en Configuración, y a <b>Cashimiro</b>, el asistente, lo escondés o apagás en Más → <b>Asistente</b>. Ahí mismo lo volvés a prender.', k: 'apagar ocultar desactivar sacar pantallas' },
   { en: ['todas'], p: '¿Hace factura, cobro con QR o lector de códigos?', r: 'Todavía no está. Por ahora la app no hace factura electrónica, cobro con QR, lector de códigos, combos, comprobante en PDF ni catálogo online.', k: 'factura afip qr codigo barras comprobante pdf combos catalogo tienda online web' }
 ];
@@ -3870,11 +4332,11 @@ function vAsistente(){
   ${modo !== 'off' ? `<button class="btn" data-a="cmPreguntar" style="margin-top:8px"><i class="ti ti-message-chatbot"></i> Preguntarle algo</button>` : ''}
   <div class="card" style="margin-top:8px"><div class="opcion">Dónde aparece</div>
     <div class="chips">${chip('on', 'Abajo, a mano')}${chip('esc', 'Escondido al costado')}${chip('off', 'Apagado')}</div>
-    <div class="k" style="margin-top:8px">${modo === 'off' ? 'Apagado no aparece en ninguna pantalla. Elegí «Abajo, a mano» para volver a tenerlo.' : modo === 'esc' ? 'Queda una pestañita al costado: tocala para abrirlo.' : 'Lo podés arrastrar para ponerlo donde te quede cómodo.'}</div>
+    <div class="k" style="margin-top:8px">${modo === 'off' ? 'Apagado no aparece en ninguna pantalla. Para volver a tenerlo, elegí «Abajo, a mano». Si lo necesitás un momento, tocá 4 veces seguidas, rápido, en un lugar vacío: aparece ahí y se vuelve a apagar cuando cambiás de pantalla.' : modo === 'esc' ? 'Queda una pestañita al costado: tocala para abrirlo.' : 'Lo podés arrastrar para ponerlo donde te quede cómodo. Si lo llevás a la ✕, se apaga.'}</div>
     ${modo !== 'off' && movido ? `<button class="chip" data-cm="lugar" style="margin-top:8px"><i class="ti ti-arrow-back-up"></i> Volver a su lugar</button>` : ''}</div>
   ${modo !== 'off' ? `<div class="card" style="margin-top:8px"><div class="opcion">Saludo de cada día</div>
     <div class="chips">${op('saludo', true, 'Prendido')}${op('saludo', false, 'Apagado')}</div>
-    <div class="k" style="margin-top:8px">Al principio el saludo de Cashimiro de cada día es tierno, pero si te cansa, apagalo acá. Ya no te va a saludar todos los días, pero va a seguir abajo, listo para ayudarte.</div></div>` : ''}`;
+    <div class="k" style="margin-top:8px">Cashimiro te saluda una vez por día y cada vez que volvés a entrar con tu PIN. Si te cansa, apagalo acá: vas a entrar directo y él va a seguir abajo, listo para ayudarte.</div></div>` : ''}`;
 }
 function cmGuardarOff(){ try { localStorage.setItem('yerba_cmOff', CM_OFF ? '1' : '0'); } catch (e) {} }
 const CM_POSES = ['cashimiro/cashimiro-3d.webp', 'cashimiro/cashimiro-3d-piensa.webp', 'cashimiro/cashimiro-3d-senala.webp', 'cashimiro/cashimiro-3d-festeja.webp', 'cashimiro/cashimiro-truco-socio.webp', 'cashimiro/cashimiro-3d-celu.webp', 'cashimiro/cashimiro-3d-casco.webp'];
@@ -3896,7 +4358,7 @@ const CM_POSES = ['cashimiro/cashimiro-3d.webp', 'cashimiro/cashimiro-3d-piensa.
   ];
   const CLAVE = 'yerba_cmSaludoDia', dia = new Date().toLocaleDateString('sv');
   const reducido = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let capa = null, timer = 0, intentos = 0;
+  let capa = null, timer = 0, intentos = 0, forzado = 0;
   function conexionBuena(){
     if (!navigator.onLine) return false;
     const c = navigator.connection;
@@ -3915,13 +4377,17 @@ const CM_POSES = ['cashimiro/cashimiro-3d.webp', 'cashimiro/cashimiro-3d-piensa.
     return b;
   }
   function esperar(){
-    if (PREF.saludo === false || yaSaludo() || !conexionBuena() || ++intentos > 1200) return;
+    if (capa || PREF.saludo === false) return;
+    if (forzado) { if (++forzado > 40) { forzado = 0; return; } }
+    else if (yaSaludo() || !conexionBuena() || ++intentos > 1200) return;
     if (!listo()) return setTimeout(esperar, 500);
     const img = new Image();
     img.onload = () => { if (listo()) mostrar(img.src); };
     img.src = POSES[Math.floor(Math.random() * POSES.length)];
   }
   function mostrar(src){
+    if (capa) return;
+    forzado = 0;
     try { localStorage.setItem(CLAVE, dia); } catch (e) {}
     clearTimeout(CM.tipT); CM.tip = ''; cmRender();
     const s = document.createElement('div'); s.className = 'cms';
@@ -3930,7 +4396,29 @@ const CM_POSES = ['cashimiro/cashimiro-3d.webp', 'cashimiro/cashimiro-3d-piensa.
     document.body.classList.add('cms-activo');
     capa = s;
     requestAnimationFrame(() => requestAnimationFrame(() => s.classList.add('ve')));
-    s.querySelector('.cms-globo').onclick = s.querySelector('.cms-cuerpo').onclick = achicar;
+    const cu = s.querySelector('.cms-cuerpo');
+    s.querySelector('.cms-globo').onclick = cu.onclick = achicar;
+    cu.ondragstart = e => e.preventDefault();
+    cu.onpointerdown = e => {
+      if (e.button > 0) return;
+      const x0 = e.clientX, y0 = e.clientY; let mov = false;
+      try { cu.setPointerCapture(e.pointerId); } catch (er) {}
+      clearTimeout(timer);
+      cu.onpointermove = ev => {
+        const dx = ev.clientX - x0, dy = ev.clientY - y0;
+        if (!mov && Math.hypot(dx, dy) < 8) return;
+        mov = true; cu.style.transition = 'none'; cu.dataset.dx = dx; cu.dataset.dy = dy;
+        cu.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+      };
+      cu.onpointerup = cu.onpointercancel = ev => {
+        cu.onpointermove = cu.onpointerup = cu.onpointercancel = null;
+        if (!mov) return;
+        const x = Math.min(Math.max(ev.clientX, 27), innerWidth - 27), y = Math.min(Math.max(ev.clientY, 27), innerHeight - 27);
+        const np = { lado: x < innerWidth / 2 ? 'izq' : 'der', y: Math.round(innerHeight - y - 27), x: Math.round(x - 27) };
+        if (CM.temp) CM.temp.pos = np; else { CM_POS = np; cmGuardarPos(); }
+        cmUbicar(); cu.style.transition = ''; achicar();
+      };
+    };
     timer = setTimeout(achicar, 5000);
   }
   function achicar(){
@@ -3940,7 +4428,8 @@ const CM_POSES = ['cashimiro/cashimiro-3d.webp', 'cashimiro/cashimiro-3d-piensa.
     const cuerpo = s.querySelector('.cms-cuerpo'), b = document.querySelector('#cm .cm-boton');
     if (b) {
       const a = cuerpo.getBoundingClientRect(), r = b.getBoundingClientRect();
-      cuerpo.style.transform = 'translate(' + ((r.left + r.width / 2) - (a.left + a.width / 2)) + 'px,' + (r.bottom - a.bottom) + 'px) scale(' + (r.height / a.height) + ')';
+      const ox = Number(cuerpo.dataset.dx) || 0, oy = Number(cuerpo.dataset.dy) || 0;
+      cuerpo.style.transform = 'translate(' + ((r.left + r.width / 2) - (a.left + a.width / 2) + ox) + 'px,' + (r.bottom - a.bottom + oy) + 'px) scale(' + (r.height / a.height) + ')';
     }
     s.classList.add('va');
     setTimeout(() => {
@@ -3950,6 +4439,11 @@ const CM_POSES = ['cashimiro/cashimiro-3d.webp', 'cashimiro/cashimiro-3d-piensa.
       if (bb) { bb.classList.remove('feliz'); void bb.offsetWidth; bb.classList.add('feliz'); }
     }, reducido ? 0 : 600);
   }
+  window.cmSaludar = () => {
+    if (capa || PREF.saludo === false || CM_OFF) return;
+    const iba = forzado; forzado = 1;
+    if (!iba) setTimeout(esperar, 600);
+  };
   setTimeout(esperar, 800);
 })();
 function cmClave(){ if (document.body.classList.contains('cm-pin')) return 'pin'; if (vista === 'config' || sub === 'config') return 'config'; return vista === 'mas' && sub ? 'mas:' + sub : vista; }
@@ -4001,7 +4495,7 @@ function cmRender(){
       <button class="cm-x" data-cmx="cerrar" aria-label="Cerrar la ayuda"><i class="ti ti-x"></i></button></div>
       <div class="cm-cuerpo" id="cmCuerpo">${cmCuerpo()}</div>
       <form class="cm-pie" id="cmForm"><input id="cmIn" type="search" enterkeyhint="search" placeholder="Escribí tu duda…" autocomplete="off" value="${esc(CM.q)}"><button aria-label="Buscar"><i class="ti ti-search"></i></button></form>
-      <div class="cm-pie2">Arrastrá al zorrito para moverlo, o llevalo a la ✕ para guardarlo · <button class="cm-esconder" data-cmx="esconder">Esconderlo</button></div></div>`
+      <div class="cm-pie2">Arrastrá al zorrito para moverlo, o llevalo a la ✕ para apagarlo · <button class="cm-esconder" data-cmx="esconder">Esconderlo</button></div></div>`
     : CM.tip ? `<div class="cm-tip" data-cmx="abrir">${CM.tip}</div>` : '')
     + `<button class="cm-boton ${CM.abierto && CM.poseOk ? 'entero ' : ''}${CM.animo}" data-cmx="${CM.abierto ? 'cerrar' : 'abrir'}" aria-label="${CM.abierto ? 'Cerrar la ayuda' : 'Pedile ayuda a Cashimiro'}"><img src="${CM.abierto && CM.poseOk ? CM.pose : CM_IMG}" alt=""></button>`;
   CM.animo = ''; CM.entra = false;
@@ -4026,15 +4520,15 @@ function cmEnlazar(c){
 }
 function cmUbicar(){
   const c = $('#cm'); if (!c || c.classList.contains('moviendo')) return;
-  const ancho = matchMedia('(min-width: 1024px)').matches, nav = $('#tabs');
-  const navAlto = ancho ? 0 : (nav ? nav.offsetHeight : 68), lado = ancho ? 24 : 14, boton = 54;
+  const ancho = matchMedia('(min-width: 1024px)').matches, nav = $('#tabs'), P = CM.temp ? CM.temp.pos : CM_POS;
+  const navAlto = ancho ? 0 : (nav ? Math.round(nav.getBoundingClientRect().height) || 68 : 68), lado = ancho ? 24 : 14, boton = 54;
   const piso = navAlto + (ancho ? 24 : vista === 'vender' ? 82 : 12), techo = Math.max(piso, innerHeight - boton - 12);
-  const y = CM_POS.y == null ? piso : Math.min(Math.max(CM_POS.y, piso), techo);
+  const y = P.y == null ? piso : Math.min(Math.max(P.y, piso), techo);
   const ent = ancho ? null : c.querySelector('.cm-boton.entero'), extra = ent ? Math.max(0, ent.offsetHeight - boton) : 0;
-  const izq = CM_POS.lado === 'izq', arriba = y + boton / 2 > innerHeight / 2;
+  const izq = P.lado === 'izq', arriba = y + boton / 2 > innerHeight / 2;
   c.classList.toggle('izq', izq); c.classList.toggle('arriba', arriba);
   const minX = ancho ? 216 + lado : 8, maxX = innerWidth - boton - 8;
-  const x = CM_POS.x == null ? null : Math.min(Math.max(CM_POS.x, minX), Math.max(minX, maxX));
+  const x = P.x == null ? null : Math.min(Math.max(P.x, minX), Math.max(minX, maxX));
   c.style.left = izq ? (x == null ? minX : x) + 'px' : 'auto';
   c.style.right = izq ? 'auto' : (x == null ? lado : Math.max(8, innerWidth - x - boton)) + 'px';
   const bt = x == null ? null : c.querySelector('.cm-boton:not(.entero)');
@@ -4058,7 +4552,7 @@ function cmArrastre(b){
         mov = true; clearTimeout(CM.tipT); c.classList.add('moviendo');
         if (b.classList.contains('entero')) { b.classList.remove('entero', 'crece'); b.querySelector('img').src = CM_IMG; }
         cruz = document.createElement('div'); cruz.className = 'cm-cruz'; cruz.setAttribute('aria-hidden', 'true'); cruz.innerHTML = '<i class="ti ti-x"></i>';
-        const nv = $('#tabs'), anchoC = matchMedia('(min-width: 1024px)').matches; cruz.style.bottom = (anchoC ? 40 : (nv ? nv.offsetHeight : 68) + 26) + 'px';
+        const nv = $('#tabs'), anchoC = matchMedia('(min-width: 1024px)').matches; cruz.style.bottom = (anchoC ? 40 : (nv ? Math.round(nv.getBoundingClientRect().height) || 68 : 68) + 26) + 'px';
         document.body.append(cruz); requestAnimationFrame(() => cruz && cruz.classList.add('ve'));
       }
       const r = 27;
@@ -4076,17 +4570,53 @@ function cmArrastre(b){
       c.classList.remove('moviendo');
       if (cruz) { const q = cruz; cruz = null; q.classList.remove('ve'); setTimeout(() => q.remove(), 220); }
       if (cerca) {
-        CM_ESC = true; cmGuardarEsc(); CM.tip = '';
+        CM_OFF = true; CM_ESC = false; cmGuardarOff(); cmGuardarEsc(); CM.tip = ''; CM.temp = null;
         if (CM.abierto) cmCerrar(); else cmRender();
-        return toast('Listo, Cashimiro queda guardado al costado. Tocá la pestañita cuando lo necesites.');
+        if (vista === 'mas' && sub === 'asistente') pintar();
+        return toast('Listo, Cashimiro quedó apagado. Para volver a tenerlo, prendelo en Más → Asistente. Si lo necesitás un momento, tocá 4 veces rápido en un lugar vacío de la pantalla.');
       }
-      CM_POS = { lado: ev.clientX < innerWidth / 2 ? 'izq' : 'der', y: Math.round(innerHeight - ev.clientY - 27), x: Math.round(ev.clientX - 27) };
-      cmGuardarPos(); CM.tip = '';
+      const np = { lado: ev.clientX < innerWidth / 2 ? 'izq' : 'der', y: Math.round(innerHeight - ev.clientY - 27), x: Math.round(ev.clientX - 27) };
+      if (CM.temp) CM.temp.pos = np; else { CM_POS = np; cmGuardarPos(); }
+      CM.tip = '';
       if (CM.abierto) cmCerrar(); else cmRender();
     };
   };
 }
 window.addEventListener('resize', () => cmUbicar());
+document.addEventListener('dragstart', e => { if (e.target.closest && e.target.closest('#cm, .cms')) e.preventDefault(); });
+document.addEventListener('drop', e => {
+  const dt = e.dataTransfer; if (!dt) return;
+  const t = (dt.getData('text/uri-list') || dt.getData('text/plain') || '').trim();
+  if (/^data:image\//i.test(t) || /cashimiro\/[^\s]*\.(webp|png)/i.test(t)) e.preventDefault();
+}, true);
+(() => {
+  let n = 0, t = 0, x0 = 0, y0 = 0;
+  document.addEventListener('pointerdown', e => {
+    const tb = $('#tabs');
+    if (!(CM_OFF || CM_ESC) || !D || e.button > 0 || $('#capa').innerHTML || PREGUNTA || $('#bloqueo') || (tb && tb.classList.contains('oculto'))) { n = 0; return; }
+    if (e.target.closest && e.target.closest('button, a, input, select, textarea, label, summary, [data-a], [role="button"], [contenteditable], .pk, nav, #cm, .toast, #novBarra, #dispBarra')) { n = 0; return; }
+    const ahora = Date.now();
+    if (!n || ahora - t > 450 || Math.hypot(e.clientX - x0, e.clientY - y0) > 60) { n = 0; x0 = e.clientX; y0 = e.clientY; }
+    n++; t = ahora;
+    if (n < 4) return;
+    n = 0; cmVolver(e.clientX, e.clientY);
+  });
+})();
+function cmVolver(x, y){
+  CM.temp = { k: cmClave(), off: CM_OFF, esc: CM_ESC, pos: { lado: x < innerWidth / 2 ? 'izq' : 'der', y: Math.round(innerHeight - y - 27), x: Math.round(x - 27) } };
+  CM_OFF = false; CM_ESC = false;
+  clearTimeout(CM.tipT); CM.tip = '¡Acá estoy! ¿Necesitás ayuda? Preguntame lo que quieras.'; CM.tipEn = CM.temp.k; CM.tipAbre = null; CM.animo = 'feliz';
+  const c = $('#cm'); if (c) c.dataset.listo = '1';
+  cmRender();
+  try { if (navigator.vibrate) navigator.vibrate(30); } catch (e) {}
+  CM.tipT = setTimeout(() => { if (CM.tip && !CM.abierto) { CM.tip = ''; cmRender(); } }, 6000);
+}
+function cmFinTemp(){
+  const t = CM.temp; if (!t) return;
+  CM.temp = null; CM_OFF = t.off; CM_ESC = t.esc;
+  clearTimeout(CM.tipT); CM.tip = '';
+  if (CM.abierto) cmCerrar(); else cmRender();
+}
 function cmAbrir(){
   if (CM_ESC) { CM_ESC = false; cmGuardarEsc(); }
   const abre = CM.tip && CM.tipAbre ? CM_AYUDA.find(x => x.p === CM.tipAbre) || null : null;
@@ -4149,6 +4679,7 @@ function cmPintar(){
   const c = $('#cm'); if (!c) return;
   document.body.classList.toggle('cm-vender', vista === 'vender');
   const k = cmClave();
+  if (CM.temp && CM.temp.k !== k) cmFinTemp();
   if (CM.abierto && CM.en !== k) cmCerrar();
   if (!c.dataset.listo) { c.dataset.listo = '1'; cmRender(); }
   $('#app').querySelectorAll('[data-cm]').forEach(b => b.onclick = () => {
@@ -4163,7 +4694,26 @@ function cmPintar(){
 }
 window.addEventListener('popstate', () => { if (CM.abierto && !(PILA[PILA.length - 1] || {}).cm) { CM.abierto = false; cmRender(); } });
 document.addEventListener('pointerdown', e => { if (CM.abierto && !e.target.closest('#cm')) cmCerrar(); }, true);
+function mockCliente(nombre, referido){
+  const cs = Mock.d.clientes, k = norm(nombre), busca = n => cs.find(x => norm(x.nombre) === norm(n));
+  const crear = n => { const c = { fila: 0, id: '', nombre: n, wa: '', zona: '', compras: 0, kilos: 0, nivel: 'Nuevo', ultima: '', proximo: '', estado: 'Sin compras', mensaje: '', referido: '', referidos: 0, lotes: '' }; cs.push(c); return c; };
+  const c = busca(nombre) || crear(String(nombre).trim());
+  c.compras = (Number(c.compras) || 0) + 1;
+  const ref = String(referido || '').trim().replace(/\s+/g, ' ');
+  if (!ref || norm(ref) === k || c.referido) return;
+  const r = busca(ref) || crear(ref);
+  c.referido = r.nombre; r.referidos = (Number(r.referidos) || 0) + 1;
+}
+function mockReferido(v){
+  const l = Mock.d.referidos = Mock.d.referidos || [];
+  const c = Mock.d.clientes.find(x => norm(x.nombre) === norm(v.cliente));
+  if (v.refUsa) { const r = l.find(x => x.id === v.refUsa); if (r && r.est === 'activo') { if (norm(r.quien) === norm(v.cliente)) r.usoQ = v.fecha; else if (norm(r.nuevo) === norm(v.cliente)) r.usoN = v.fecha; } }
+  if (!v.referido || !c || !c.referido || l.some(x => norm(x.nuevo) === norm(c.nombre))) return;
+  const p = v.refProg;
+  l.push({ id: 'r' + Date.now().toString(36), f: v.fecha, nuevo: c.nombre, quien: c.referido, est: p ? 'activo' : 'sugerido', pn: p ? Number(p.pn) || 0 : 0, pq: p ? Number(p.pq) || 0 : 0, usoN: p ? v.fecha : '', usoQ: '' });
+}
 const Mock = { llamar(){ return Promise.reject(new Error('Sin conexión')); } };
+revisarBloqueo();
 arrancar();
 </script>
 </body>
