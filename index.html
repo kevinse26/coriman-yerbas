@@ -403,7 +403,7 @@ body #cm.moviendo{z-index:62}
 <div id="cm"></div>
 <script>
 const ENVIVO = typeof google !== 'undefined' && google.script && google.script.run;
-const VERSION = '2026.12.08j';
+const VERSION = '2026.12.08k';
 const NEGOCIO0 = document.getElementById('navMarca').textContent.trim(), TITULO0 = document.title;
 let NEGOCIO = NEGOCIO0; try { NEGOCIO = localStorage.getItem('yerba_negocio') || NEGOCIO0; } catch (e) {}
 function ponerNombre(){
@@ -463,7 +463,7 @@ function dispBarra(){
     b.remove(); toast('Listo: vista de ' + (v === 'cel' ? 'celular' : 'computadora') + '. La cambiás cuando quieras en Configuración.'); ir('config');
   });
 }
-const NOV_ID = '2026-12', NOV_HOY = '2026-12-08j';
+const NOV_ID = '2026-12', NOV_HOY = '2026-12-08k';
 let NOV_VOLVIO = false, NOV_HECHO = false, NOV_LISTO = false;
 try { NOV_VOLVIO = ['pref', 'pin', 'ses', 'ultVez', 'copia', 'medallas'].some(k => localStorage.getItem('yerba_' + k) != null); } catch (e) {}
 const mqOscuro = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
@@ -1065,6 +1065,7 @@ function novHoy(desdeMas, alProbar){
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${tarjeta('completa', 'Completo', 'Todos los números a la vista.')}${tarjeta('simple', 'Simple', 'Cómo viene tu lote y cuánto podés sacar. El detalle, a un toque.')}</div>
     <button class="btn sec chico" id="nhVer" style="margin-top:8px"><i class="ti ti-eye"></i> Ver cómo queda en mi Inicio</button>
     <div class="opcion" style="margin-top:14px">Lo nuevo</div>
+    ${item('ti-calculator', '<b>Próximo lote más claro:</b> en Caja, además de lo que te falta con lo que cobraste hoy, ves <b>si vendés todo lo que te queda</b>: cuánto vale, cuánto es ganancia y el margen. Así no te asustás con el «te faltan». En «Si cobrás lo que te deben» ves cuántas personas son, y si lo tocás te llevo a Ventas → A cobrar.')}
     ${item('ti-trash', '<b>Sorteos que se borran:</b> si hiciste un sorteo de prueba, en Más → Sorteos tocá el tachito al lado y lo borrás. Los premios para anotar en Vender aparecen solo para los sorteos hechos desde esta versión.')}
     ${D && D.prestamos ? item('ti-arrows-exchange', '<b>Préstamos más completos:</b> prestá o devolvé yerbas, plata o las dos cosas, con más de una yerba a la vez. Las elegís con un buscador propio de la app o escaneando el código. Si te devuelven otra yerba, se anota como un cambio a precio de costo y antes de guardar te muestro cómo queda.') : ''}
     ${item('ti-flag-check', '<b>Cierre de lote más inteligente:</b> contá lo del lote más la ganancia, toda la caja o solo la ganancia. Me doy cuenta según el monto: te digo cuánto es lo que costó el lote y cuánto es tu ganancia, o comparo la ganancia con la de la app, y te doy ideas.')}
@@ -3165,8 +3166,9 @@ function vCaja(){
   <button class="chip" data-a="cajaMeta" style="margin-top:8px"><i class="ti ti-target-arrow"></i> Cambiar mi meta</button></details>
   ${grafPlegado(cascada([{ t: 'Tenés en caja', v: cobrado, tipo: '+' }, { t: 'Te deben', v: Number(k.teDeben) || 0, tipo: '+' }, { t: 'Falta vender', v: proy, tipo: '+' }, { t: 'Falta que llegue', v: enCamino(), tipo: '+' }, { t: 'A favor', v: aFavor(), tipo: '+' }, { t: 'Próximo lote', v: r.lote, tipo: '-' }, { t: 'Gastos del mes', v: r.gastosMes, tipo: '-' }, { t: 'Para crecer', v: r.crecer, tipo: '-' }, { t: 'Sacaste de más', v: r.deMas, tipo: '-' }, { t: 'Podés sacar hoy', v: r.libre, tipo: '=' }], 'Lo que podés sacar nunca pasa de lo que hay en caja hoy, aunque la cuenta dé más.'))}</div>
   ${pend ? tarjetaCierre(pend) : ''}
-  <h2>Para el próximo lote</h2><div class="list">
-    ${f('Lo que cuesta (igual al último)', plata(lote))}${f('Con lo que ya cobraste (' + plata(cobrado) + ')', falta(cobrado))}${Number(k.teDeben) ? f('Si cobrás lo que te deben (' + plata(conDeuda) + ')', falta(conDeuda)) : ''}
+  <h2>Para el próximo lote</h2><div class="k" style="margin:-4px 0 8px">Va de la plata que tenés hoy a la que vas a tener si vendés todo. A medida que vendés, lo que falta baja.</div><div class="list">
+    ${f('Lo que cuesta (igual al último)', plata(lote))}${f('Hoy, con lo que ya cobraste (' + plata(cobrado) + ')', falta(cobrado))}${Number(k.teDeben) ? (() => { const np = new Set(D.recientes.filter(r => !r.anulada && r.estado === 'Pendiente').map(r => norm(r.cliente))).size; return `<button class="row" data-a="cajaCobrar" style="width:100%;text-align:left;align-items:center"><span style="flex:1;min-width:0">Si cobrás lo que te deben${np ? ' (' + np + (np === 1 ? ' persona' : ' personas') + ')' : ''} (${plata(conDeuda)})<div class="k">Tocá para ver quiénes son</div></span><span style="font-weight:600;max-width:38%">${falta(conDeuda)}</span><i class="ti ti-chevron-right" style="color:var(--gris);margin-left:6px"></i></button>`; })() : ''}
+    ${(() => { const pr = proyeccion(); let lv = 0, lg = 0; (D.porLlegar || []).filter(x => x.estado === 'Por llegar').forEach(x => { const p = prod(x.producto), n = Number(x.paquetes) || 0; if (p && p.precio > 0 && n > 0) { lv += n * p.precio; lg += n * p.precio - (Number(x.valor) > 0 ? Number(x.valor) : n * (Number(p.costo) || 0)); } }); const v = Math.round((pr.ventas || 0) + lv), g = Math.round((pr.gan || 0) + lg); if (!(v > 0)) return ''; const tot = conDeuda + v; return `<div class="row" style="align-items:flex-start"><span style="flex:1;min-width:0">Si además vendés todo lo que te queda (${plata(tot)})<div class="k">Lo que te queda${lv > 0 ? ', contando lo que falta que llegue,' : ''} vale ${plata(v)} vendido${g > 0 ? `: ${plata(g)} es ganancia (${Math.round(g / v * 100)}% de margen)` : ''}.</div></span><span style="font-weight:600;max-width:42%">${falta(tot)}</span></div>`; })()}
   </div>
   ${grafPlegado(medidorLote(cobrado, Number(k.teDeben) || 0, lote))}
   ${k.reinvertida < 0 ? `<div class="aviso sol" style="margin-top:8px"><i class="ti ti-alert-triangle"></i><span>Sacaste ${plata(-k.reinvertida)} más de lo que ganó el negocio. Para volver a estar en camino, poné ${plata(-k.reinvertida)}.</span></div>` : ''}
@@ -5056,6 +5058,7 @@ async function accion(a, el){
       catch (e) { error(e); }
       return; }
     case 'irDeben': return ir('mas', 'deben');
+    case 'cajaCobrar': filtroVentas = 'cobrar'; return ir('ventas');
     case 'irMas': if (Date.now() - INI_DESLIZO < 500) return; VOLVER_INI = d.s; return ir('mas', d.s);
     case 'irInicio': VOLVER_INI = ''; return ir('inicio');
     case 'nuevoPrestamo': return hojaPrestamo();
@@ -5320,7 +5323,7 @@ const CM_AYUDA = [
   { en: ['mas:proximo'], p: '¿Cuántas paquetes me sugerís comprar?', r: 'Si dejás vacío <b>Paquetes que comprás vos</b>, te armo lo máximo que alcanza con la plata que pusiste para invertir. Si querés otra cantidad, escribila.', k: 'cuantos comprar paquetes maximo alcanza invertir' },
   { en: ['mas:proximo'], p: '¿Para qué me preguntás lo de mi socio?', r: 'Es opcional. Solo lo uso para ver si entre los dos llegan a la compra mínima de la distribuidora. Si no sabés, dejalo vacío.', k: 'socio kilos opcional minimo distribuidora' },
   { en: ['mas:caja', 'inicio'], p: '¿«Hoy podés sacar» es lo que gané?', r: 'No. Es lo que podés sacar hoy sin frenar el negocio: ya deja aparte el próximo lote, los gastos del mes y lo que te propusiste crecer. Lo que ganaste está en Balance.', k: 'retirar podrias podes sacar hoy ganancia gane' },
-  { en: ['mas:caja', 'inicio'], p: '¿Me alcanza para el próximo pedido?', r: 'Mirá la tarjeta <b>Tu lote</b> del Inicio: te lo dice en una palabra (<b>Viene bien</b>, <b>Casi</b> o <b>Más justo</b>) contando lo que ya tenés y lo que te falta vender. La cuenta con lo cobrado está en Más → Caja y retiros → <b>Para el próximo lote</b>.', ir: 'mas:caja', k: 'alcanza proximo pedido lote reponer' },
+  { en: ['mas:caja', 'inicio'], p: '¿Me alcanza para el próximo pedido?', r: 'Mirá la tarjeta <b>Tu lote</b> del Inicio: te lo dice en una palabra (<b>Viene bien</b>, <b>Casi</b> o <b>Más justo</b>) contando lo que ya tenés y lo que te falta vender. En Más → Caja y retiros → <b>Para el próximo lote</b> lo ves en tres pasos: con lo que ya cobraste hoy, si te pagan lo que te deben (tocalo y ves quiénes son) y si además vendés todo lo que te queda, con la ganancia y el margen de eso que falta vender.', ir: 'mas:caja', k: 'alcanza proximo pedido lote reponer' },
   { en: ['mas:caja'], p: 'El fondo para promociones está en $0', r: 'Puede ser por dos cosas: el fondo nunca usa la plata que hace falta para el próximo pedido, o lo prendiste hace poco y todavía no hubo ganancia desde ese día. Si dice <b>Apagado</b>, prendelo con el interruptor de al lado del título.', k: 'fondo promociones cero' },
   { en: ['mas:caja'], p: '¿Qué muestran los gráficos de Caja?', r: 'Cada parte de Caja tiene un botón <b>Ver gráfico</b> que arranca cerrado. Ahí ves de dónde sale lo que podés sacar (cada cosa suma o resta), cuánto te falta para el próximo lote, dónde está tu plata repartida, cómo te fue en cada cierre y lo que pusiste y sacaste por mes. Tocá <b>Ocultar gráfico</b> para cerrarlo.', k: 'grafico graficos caja ver cascada barras columnas' },
   { en: ['mas:caja'], p: '¿Para qué cuento la plata al cerrar un lote?', r: 'Los números de la app salen de lo que anotaste. Si contás la plata que te quedó de verdad (efectivo, banco y billetera), la comparo: si sobra o falta, te digo por qué puede ser y te doy ideas. Y te digo cómo te fue contra tu meta de crecimiento. Se hace en Caja, con <b>Hacer el cierre real</b>.', k: 'cierre real contar plata bolsillo lote como me fue' },
