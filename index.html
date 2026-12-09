@@ -78,6 +78,20 @@ label.campo input,label.campo select{display:block;width:100%;border:0;backgroun
 .pk b{font-family:var(--display);font-weight:600;font-size:18px;line-height:1.1}
 .pk .pie{display:flex;justify-content:space-between;font-size:13px}
 .pk.sel{outline:3px solid var(--hoja);outline-offset:2px}
+.foto-mini{width:46px;height:46px;border-radius:11px;flex:none;padding:0;overflow:hidden;border:1px solid var(--linea);background:var(--hoja-suave)}
+.foto-mini img{width:100%;height:100%;object-fit:cover;display:block}
+.foto-vacia{display:flex;align-items:center;justify-content:center;background:var(--fondo);color:var(--gris);font-size:21px;border:1.5px dashed var(--borde)}
+.ficha-foto{width:160px;height:160px;border-radius:18px;object-fit:cover;display:flex;font-size:46px}
+.pk .pkfoto{position:absolute;top:9px;right:9px;width:42px;height:42px;border-radius:10px;object-fit:cover;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.pk.confoto b{padding-right:46px}
+.catalogo{display:grid;grid-template-columns:repeat(auto-fill,minmax(102px,1fr));gap:10px;margin-top:10px;max-height:58vh;overflow:auto;padding:2px}
+.catalogo button{display:flex;flex-direction:column;gap:4px;text-align:left;background:var(--papel);border:1px solid var(--linea);border-radius:12px;padding:6px;color:var(--tinta)}
+.catalogo button.sel{outline:3px solid var(--hoja);outline-offset:1px}
+.catalogo img,.catalogo .sinfoto{width:100%;aspect-ratio:1;border-radius:9px;object-fit:cover;background:var(--fondo)}
+.catalogo .sinfoto{display:flex;align-items:center;justify-content:center;font-size:30px;color:var(--gris);border:1.5px dashed var(--borde)}
+.catalogo .nom{font-weight:600;font-size:13.5px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.catalogo .k{font-size:12px;line-height:1.3}
+.catalogo button.vacio{opacity:.6}
 .pk.vacio{background:var(--vacio);color:#8B9086}
 .pk.vacio::before{background:#C9C6BA}
 .stepper{display:flex;align-items:center;gap:6px}
@@ -405,7 +419,7 @@ body #cm.moviendo{z-index:62}
 <div id="cm"></div>
 <script>
 const ENVIVO = typeof google !== 'undefined' && google.script && google.script.run;
-const VERSION = '2026.12.08o';
+const VERSION = '2026.12.08p';
 const NEGOCIO0 = document.getElementById('navMarca').textContent.trim(), TITULO0 = document.title;
 let NEGOCIO = NEGOCIO0; try { NEGOCIO = localStorage.getItem('yerba_negocio') || NEGOCIO0; } catch (e) {}
 function ponerNombre(){
@@ -465,7 +479,7 @@ function dispBarra(){
     b.remove(); toast('Listo: vista de ' + (v === 'cel' ? 'celular' : 'computadora') + '. La cambiás cuando quieras en Configuración.'); ir('config');
   });
 }
-const NOV_ID = '2026-12', NOV_HOY = '2026-12-08n';
+const NOV_ID = '2026-12', NOV_HOY = '2026-12-08p';
 let NOV_VOLVIO = false, NOV_HECHO = false, NOV_LISTO = false;
 try { NOV_VOLVIO = ['pref', 'pin', 'ses', 'ultVez', 'copia', 'medallas'].some(k => localStorage.getItem('yerba_' + k) != null); } catch (e) {}
 const mqOscuro = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
@@ -802,6 +816,7 @@ async function recargar(fondo){
   await avcSincronizar();
   if (n !== RECARGA) return;
   if (fondo) pintarSinMolestar(); else pintar();
+  fotosSync();
 }
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1037,11 +1052,17 @@ function novedades(){
   NOV_LISTO = true;
   let visto = ''; try { visto = localStorage.getItem('yerba_nov') || ''; } catch (e) {}
   if (visto === NOV_HOY) return;
-  const marcar = () => { try { localStorage.setItem('yerba_nov', NOV_HOY); } catch (e) {} };
+  const marcar = () => { try { localStorage.setItem('yerba_nov', NOV_HOY); localStorage.setItem('yerba_novT', String(Date.now())); } catch (e) {} };
   if (!NOV_VOLVIO) return marcar();
+  const yaVio = visto === NOV_ID || visto.indexOf(NOV_ID + '-') === 0;
+  if (yaVio) {
+    let t = 0; try { t = Number(localStorage.getItem('yerba_novT')) || 0; } catch (e) {}
+    if (t && Date.now() - t < 7 * 864e5) return;
+    if (!novLista(visto).length) return marcar();
+  }
   if ($('#capa').innerHTML || $('#bloqueo')) { NOV_HECHO = false; return; }
   marcar();
-  if (visto === NOV_ID || visto.indexOf(NOV_ID + '-') === 0) return novHoy();
+  if (yaVio) return novHoy(false, false, visto);
   Object.assign(PREF, { tema: 'claro', paleta: 'calabaza', vista: 'completa' }); guardarPref(); aplicarTema(); pintar();
   const { tarjeta } = novPiezas();
   const item = (ic, t) => `<div style="display:flex;gap:10px;align-items:flex-start;margin-top:8px"><i class="ti ${ic}" style="font-size:20px;color:var(--hoja)"></i><span style="flex:1;font-size:14px;line-height:1.45">${t}</span></div>`;
@@ -1062,61 +1083,70 @@ function novedades(){
     });
   dibujar();
 }
-function novHoy(desdeMas, alProbar){
+function novItems(){
+  return [
+    ['2026-12-08p', 'ti-layout-grid', '<b>Catálogo con fotos:</b> en Más → Precios y stock tocá el cuadradito con la cámara para sacarle una foto a cada yerba y, si querés, escanear su código. También podés agregar una yerba nueva con foto, nombre y código. Después, en Vender, el botón <b>Catálogo</b> te muestra cada yerba con su foto: la reconocés de un vistazo aunque no te acuerdes el nombre.'],
+    ['2026-12-08n', 'ti-discount', '<b>Descuentos a la vista:</b> en Ventas, las ventas con descuento o precio especial muestran el % al lado del monto, y si las tocás ves el precio de lista, lo que cobraste y cuánto descontaste. En Vender, al poner un <b>precio especial</b> te muestro al toque el % de descuento y cuánto ganás igual, y te sugiero precios con el mismo semáforo de referidos.'],
+    ['2026-12-08k', 'ti-calculator', '<b>Próximo lote más claro:</b> en Caja, además de lo que te falta con lo que cobraste hoy, ves <b>si vendés todo lo que te queda</b>: cuánto vale, cuánto es ganancia y el margen. Así no te asustás con el «te faltan». El gráfico también lo muestra, en verde. En «Si cobrás lo que te deben» ves cuántas personas son, y si lo tocás te llevo a Ventas → A cobrar.'],
+    ['2026-12-08j', 'ti-trash', '<b>Sorteos que se borran:</b> si hiciste un sorteo de prueba, en Más → Sorteos tocá el tachito al lado y lo borrás. Los premios para anotar en Vender aparecen solo para los sorteos hechos desde esta versión.'],
+    D && D.prestamos ? ['2026-12-08i', 'ti-arrows-exchange', '<b>Préstamos más completos:</b> prestá o devolvé yerbas, plata o las dos cosas, con más de una yerba a la vez. Las elegís con un buscador propio de la app o escaneando el código. Si te devuelven otra yerba, se anota como un cambio a precio de costo y antes de guardar te muestro cómo queda.'] : null,
+    ['2026-12-08i', 'ti-flag-check', '<b>Cierre de lote más inteligente:</b> contá lo del lote más la ganancia, toda la caja o solo la ganancia. Me doy cuenta según el monto: te digo cuánto es lo que costó el lote y cuánto es tu ganancia, o comparo la ganancia con la de la app, y te doy ideas.'],
+    ['2026-12-08i', 'ti-pig-money', '<b>¿Reinvertís todo?</b> En la meta del Inicio ahora podés elegir <b>Reinvierto todo</b> si este mes no sacás nada para vos.'],
+    ['2026-12-08i', 'ti-filter', '<b>Ventas con más filtros:</b> Referidos y Sorteos y regalos. En cada venta ves de parte de quién vino el cliente.'],
+    ['2026-12-08i', 'ti-layout-list', '<b>Vender más corto:</b> las yerbas sin stock quedan en una fila chiquita abajo, así scrolleás menos.'],
+    D && refOn() ? ['2026-12-08i', 'ti-bell-ringing', '<b>Descuento de referido que no se olvida:</b> si dejaste pendiente el premio de quien te recomendó, te lo recuerdo en cada venta hasta que lo apliques, o hasta que toques «No volver a mostrar».'] : null,
+    ['2026-12-08a', 'ti-crown', '<b>Cashimiro con refranes:</b> si superás tu meta te devuelve la corona que se te cayó, si das en el clavo te lo festeja, y si un lote sale al horno te ayuda a arreglarlo. Te avisa con «¡Ojo al piojo!» cuando algo se termina, te dice «¡Al toque!» al guardar una venta y más. En Más → Asistente elegís si te dice papi, mami o tu nombre.'],
+    ['2026-12-08i', 'ti-confetti', '<b>Sorteos</b>, en Más: los clientes con 5 compras o más entran solos, o hacé un <b>sorteo especial</b> con todos. Ahora podés <b>sortear premios distintos</b> en el mismo sorteo (en cada vuelta sale un premio y un ganador al azar) y, al guardar, <b>anotás todos los premios en Ventas de una vez</b>: los encontrás con el filtro Sorteos y regalos. Hay un <b>Modo sorteo</b> para grabar sin que se vea la plata. Cashimiro se sorprende con cada ganador, lo felicita y te pregunta si vamos por la otra vuelta.'],
+    ['2026-12-08h', 'ti-cash', '<b>Diferencias que se arreglan:</b> en Caja → Diferencias y cierres tocá el lote que pagaste de más. Si el proveedor te devolvió la plata, un toque y la caja la suma sola. También lo corregís o lo dejás así.'],
+    ['2026-12-08c', 'ti-traffic-lights', '<b>Referidos con semáforo:</b> al elegir el % para los dos, te muestro en verde, amarillo o rojo cómo está el negocio y qué te conviene: prudente, equilibrado o jugado para ganarte el cliente. Debajo de cada % te explico por qué. Cuando el negocio está excelente, las opciones pasan a 5, 10 y 15%.'],
+    ['2026-12-08a', 'ti-circle-check', '<b>Guardado con estilo:</b> al guardar una venta, el botón se agranda, brilla, gira y se cierra con un ✓, para que sepas que quedó guardada.'],
+    ['2026-12-08a', 'ti-pencil', '<b>Corregí un cierre:</b> en Caja → Diferencias y cierres, tocá el cierre para corregir lo que contaste, borrarlo o ver de nuevo el mensaje.'],
+    ['2026-12-08a', 'ti-discount-check', '<b>Descuentos más claros:</b> miro cómo viene tu ganancia mes a mes y la caja. Si no llega al 5% te digo «todavía no» y hasta cuánto podés ofrecer, y si se puede, te sugiero premiar a tu mejor cliente.'],
+    ['2026-12-08a', 'ti-stack-2', '<b>Lleva varias:</b> al vender, si te llevan 3 o más (aunque sean de distintas marcas), te muestro el descuento de cada una y el total. Lo aplicás con un toque, o no.'],
+    ['2026-12-08a', 'ti-shopping-cart', '<b>Armar pedido:</b> «Quiero sí o sí» arranca vacío cada vez que entrás, así la sugerencia usa todo lo que querés invertir.'],
+    ['2026-12-07w', 'ti-adjustments', '<b>Inicio a tu gusto:</b> en Configuración elegí <b>Personalizado</b>, sacá con la ✕ los bloques que no usás y acomodá el resto. Los volvés a poner cuando quieras.'],
+    ['2026-12-07w', 'ti-gift', '<b>Momento de premiar:</b> cuando cumplís tus metas y te sobra plata, te sugiero cómo premiar a tus clientes sin frenar el negocio.'],
+    ['2026-12-07w', 'ti-chart-bar', '<b>Gráficos en Caja:</b> cada parte tiene su gráfico, cerrado hasta que tocás <b>Ver gráfico</b>.'],
+    ['2026-12-07w', 'ti-power', '<b>Fondo para marketing con interruptor:</b> lo prendés o lo apagás en Caja. Al prenderlo, empieza a juntar desde ese día.'],
+    ['2026-12-07v', 'ti-flag-check', '<b>Cerrá cada lote:</b> en Caja contás la plata que te quedó y te muestro cómo te fue de verdad. Queda en el historial de Caja.'],
+    ['2026-12-07v', 'ti-discount', '<b>Descuentos sugeridos</b> (en Promociones): para referidos, para quien lleva varias y para clientes fieles. Se ajustan solos y nunca te hacen perder.'],
+    ['2026-12-07v', 'ti-trending-up', '<b>Cómo creció tu negocio</b> (en Balance): un gráfico lote a lote, con la proyección si cumplís tu meta.'],
+    ['2026-12-07v', 'ti-speakerphone', '<b>Fondo para marketing</b> (en Caja): te digo si hoy conviene usarlo y cuánto podés gastar.'],
+    ['2026-12-07u', 'ti-barcode', '<b>Escanear:</b> en Vender, tocá <b>Escanear</b> y apuntá la cámara al código de barras. La primera vez te pregunta qué yerba es; después ya la reconoce sola.'],
+    ['2026-12-07u', 'ti-users', '<b>Referidos:</b> premiá a quien te recomienda. Al guardar una venta, la app te recuerda si ese cliente tiene un descuento para usar.'],
+    ['2026-12-07u', 'ti-chart-pie', '<b>Balance:</b> dos tortas nuevas te muestran cuánto invertiste en promociones y cuánto vendiste gracias a las recomendaciones, por mes o por lote.'],
+    ['2026-12-07u', 'ti-device-desktop', '<b>¿Celular o compu?</b> En Configuración → Apariencia elegís cómo se ve la app y lo probás antes de dejarlo.'],
+    ['2026-12-07u', 'ti-hand-finger', '<b>Cashimiro:</b> si lo arrastrás a la ✕ se apaga. ¿Lo necesitás un momento? Tocá 4 veces rápido la pantalla y aparece solo ahí.'],
+    ['2026-12-07k', 'ti-arrows-move', '<b>Acomodá tu Inicio y tu Balance:</b> dejá apretado un bloque hasta que se sacuda y deslizalo adonde quieras. En la compu también lo pasás a la otra columna.'],
+    ['2026-12-07k', 'ti-chart-donut', '<b>Balance:</b> un gráfico de torta te muestra cuánto dejó cada lote y cuánto de esa ganancia sacaste para vos.'],
+    ['2026-12-07k', 'ti-calendar-stats', '<b>Historial</b> (en Más): cómo te fue mes a mes, lote por lote y en todo el año.'],
+    ['2026-12-07k', 'ti-gift', '<b>Promociones</b> (en Más): si ya podés hacer promos, cuánto te cuesta una muestra y a quién conviene ofrecérsela.'],
+    ['2026-12-07k', 'ti-tag', '<b>Precios que tuvo:</b> en Precios, tocá cada yerba y ves cómo fue cambiando su precio.'],
+    D && D.prestamos ? ['2026-12-07k', 'ti-arrows-exchange', '<b>Préstamos</b> (en Más): anotá la mercadería que prestás o que te prestan, y cuándo te la devuelven.'] : null,
+    ['2026-12-07k', 'ti-message-chatbot', '<b>Cashimiro</b> ahora se queda donde lo dejes: llevalo a cualquier lugar de la pantalla. Y te saluda cuando volvés a entrar con tu PIN.'],
+
+  ].filter(Boolean);
+}
+const novLista = desde => novItems().filter(x => !desde || x[0] > desde);
+function novHoy(desdeMas, alProbar, desde){
   CM_VISTO['inicio:orden'] = 1; try { localStorage.setItem('yerba_cmVisto', JSON.stringify(CM_VISTO)); } catch (e) {}
   const item = (ic, t) => `<div style="display:flex;gap:10px;align-items:flex-start;margin-top:10px"><i class="ti ${ic}" style="font-size:20px;color:var(--hoja)"></i><span style="flex:1;font-size:14px;line-height:1.45">${t}</span></div>`;
   const { tarjeta } = novPiezas();
-  const dibujar = () => hoja(`<h2 style="margin-top:0"><i class="ti ti-sparkles"></i> ${desdeMas ? 'Novedades' : 'Novedades de hoy'}</h2>
-    <div class="k" style="font-size:14px">Sumamos cosas para que veas mejor cómo viene tu negocio y la app quede a tu gusto.</div>
-    <div class="opcion" style="margin-top:14px">¿Cómo querés ver el Inicio?</div>
+  const solo = !!desde;
+  const dibujar = () => hoja(`<h2 style="margin-top:0"><i class="ti ti-sparkles"></i> ${desdeMas ? 'Novedades' : solo ? 'Lo nuevo desde la última vez' : 'Novedades de hoy'}</h2>
+    <div class="k" style="font-size:14px">${solo ? 'Esto es lo que sumamos desde la última vez que viste las novedades. Si querés verlas todas, están en Más → <b>Novedades</b>.' : 'Sumamos cosas para que veas mejor cómo viene tu negocio y la app quede a tu gusto.'}</div>
+    ${solo ? '' : `<div class="opcion" style="margin-top:14px">¿Cómo querés ver el Inicio?</div>
     <div class="k" style="margin-bottom:8px">Hay dos formas. Elegí la que te quede más cómoda: la cambiás cuando quieras en Configuración.</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${tarjeta('completa', 'Completo', 'Todos los números a la vista.')}${tarjeta('simple', 'Simple', 'Cómo viene tu lote y cuánto podés sacar. El detalle, a un toque.')}</div>
     <button class="btn sec chico" id="nhVer" style="margin-top:8px"><i class="ti ti-eye"></i> Ver cómo queda en mi Inicio</button>
-    <div class="opcion" style="margin-top:14px">Lo nuevo</div>
-    ${item('ti-discount', '<b>Descuentos a la vista:</b> en Ventas, las ventas con descuento o precio especial muestran el % al lado del monto, y si las tocás ves el precio de lista, lo que cobraste y cuánto descontaste. En Vender, al poner un <b>precio especial</b> te muestro al toque el % de descuento y cuánto ganás igual, y te sugiero precios con el mismo semáforo de referidos.')}
-    ${item('ti-calculator', '<b>Próximo lote más claro:</b> en Caja, además de lo que te falta con lo que cobraste hoy, ves <b>si vendés todo lo que te queda</b>: cuánto vale, cuánto es ganancia y el margen. Así no te asustás con el «te faltan». El gráfico también lo muestra, en verde. En «Si cobrás lo que te deben» ves cuántas personas son, y si lo tocás te llevo a Ventas → A cobrar.')}
-    ${item('ti-trash', '<b>Sorteos que se borran:</b> si hiciste un sorteo de prueba, en Más → Sorteos tocá el tachito al lado y lo borrás. Los premios para anotar en Vender aparecen solo para los sorteos hechos desde esta versión.')}
-    ${D && D.prestamos ? item('ti-arrows-exchange', '<b>Préstamos más completos:</b> prestá o devolvé yerbas, plata o las dos cosas, con más de una yerba a la vez. Las elegís con un buscador propio de la app o escaneando el código. Si te devuelven otra yerba, se anota como un cambio a precio de costo y antes de guardar te muestro cómo queda.') : ''}
-    ${item('ti-flag-check', '<b>Cierre de lote más inteligente:</b> contá lo del lote más la ganancia, toda la caja o solo la ganancia. Me doy cuenta según el monto: te digo cuánto es lo que costó el lote y cuánto es tu ganancia, o comparo la ganancia con la de la app, y te doy ideas.')}
-    ${item('ti-pig-money', '<b>¿Reinvertís todo?</b> En la meta del Inicio ahora podés elegir <b>Reinvierto todo</b> si este mes no sacás nada para vos.')}
-    ${item('ti-filter', '<b>Ventas con más filtros:</b> Referidos y Sorteos y regalos. En cada venta ves de parte de quién vino el cliente.')}
-    ${item('ti-layout-list', '<b>Vender más corto:</b> las yerbas sin stock quedan en una fila chiquita abajo, así scrolleás menos.')}
-    ${D && refOn() ? item('ti-bell-ringing', '<b>Descuento de referido que no se olvida:</b> si dejaste pendiente el premio de quien te recomendó, te lo recuerdo en cada venta hasta que lo apliques, o hasta que toques «No volver a mostrar».') : ''}
-    ${item('ti-crown', '<b>Cashimiro con refranes:</b> si superás tu meta te devuelve la corona que se te cayó, si das en el clavo te lo festeja, y si un lote sale al horno te ayuda a arreglarlo. Te avisa con «¡Ojo al piojo!» cuando algo se termina, te dice «¡Al toque!» al guardar una venta y más. En Más → Asistente elegís si te dice papi, mami o tu nombre.')}
-    ${item('ti-confetti', '<b>Sorteos</b>, en Más: los clientes con 5 compras o más entran solos, o hacé un <b>sorteo especial</b> con todos. Ahora podés <b>sortear premios distintos</b> en el mismo sorteo (en cada vuelta sale un premio y un ganador al azar) y, al guardar, <b>anotás todos los premios en Ventas de una vez</b>: los encontrás con el filtro Sorteos y regalos. Hay un <b>Modo sorteo</b> para grabar sin que se vea la plata. Cashimiro se sorprende con cada ganador, lo felicita y te pregunta si vamos por la otra vuelta.')}
-    ${item('ti-cash', '<b>Diferencias que se arreglan:</b> en Caja → Diferencias y cierres tocá el lote que pagaste de más. Si el proveedor te devolvió la plata, un toque y la caja la suma sola. También lo corregís o lo dejás así.')}
-    ${item('ti-traffic-lights', '<b>Referidos con semáforo:</b> al elegir el % para los dos, te muestro en verde, amarillo o rojo cómo está el negocio y qué te conviene: prudente, equilibrado o jugado para ganarte el cliente. Debajo de cada % te explico por qué. Cuando el negocio está excelente, las opciones pasan a 5, 10 y 15%.')}
-    ${item('ti-circle-check', '<b>Guardado con estilo:</b> al guardar una venta, el botón se agranda, brilla, gira y se cierra con un ✓, para que sepas que quedó guardada.')}
-    ${item('ti-pencil', '<b>Corregí un cierre:</b> en Caja → Diferencias y cierres, tocá el cierre para corregir lo que contaste, borrarlo o ver de nuevo el mensaje.')}
-    ${item('ti-discount-check', '<b>Descuentos más claros:</b> miro cómo viene tu ganancia mes a mes y la caja. Si no llega al 5% te digo «todavía no» y hasta cuánto podés ofrecer, y si se puede, te sugiero premiar a tu mejor cliente.')}
-    ${item('ti-stack-2', '<b>Lleva varias:</b> al vender, si te llevan 3 o más (aunque sean de distintas marcas), te muestro el descuento de cada una y el total. Lo aplicás con un toque, o no.')}
-    ${item('ti-shopping-cart', '<b>Armar pedido:</b> «Quiero sí o sí» arranca vacío cada vez que entrás, así la sugerencia usa todo lo que querés invertir.')}
-    ${item('ti-adjustments', '<b>Inicio a tu gusto:</b> en Configuración elegí <b>Personalizado</b>, sacá con la ✕ los bloques que no usás y acomodá el resto. Los volvés a poner cuando quieras.')}
-    ${item('ti-gift', '<b>Momento de premiar:</b> cuando cumplís tus metas y te sobra plata, te sugiero cómo premiar a tus clientes sin frenar el negocio.')}
-    ${item('ti-chart-bar', '<b>Gráficos en Caja:</b> cada parte tiene su gráfico, cerrado hasta que tocás <b>Ver gráfico</b>.')}
-    ${item('ti-power', '<b>Fondo para marketing con interruptor:</b> lo prendés o lo apagás en Caja. Al prenderlo, empieza a juntar desde ese día.')}
-    ${item('ti-flag-check', '<b>Cerrá cada lote:</b> en Caja contás la plata que te quedó y te muestro cómo te fue de verdad. Queda en el historial de Caja.')}
-    ${item('ti-discount', '<b>Descuentos sugeridos</b> (en Promociones): para referidos, para quien lleva varias y para clientes fieles. Se ajustan solos y nunca te hacen perder.')}
-    ${item('ti-trending-up', '<b>Cómo creció tu negocio</b> (en Balance): un gráfico lote a lote, con la proyección si cumplís tu meta.')}
-    ${item('ti-speakerphone', '<b>Fondo para marketing</b> (en Caja): te digo si hoy conviene usarlo y cuánto podés gastar.')}
-    ${item('ti-barcode', '<b>Escanear:</b> en Vender, tocá <b>Escanear</b> y apuntá la cámara al código de barras. La primera vez te pregunta qué yerba es; después ya la reconoce sola.')}
-    ${item('ti-users', '<b>Referidos:</b> premiá a quien te recomienda. Al guardar una venta, la app te recuerda si ese cliente tiene un descuento para usar.')}
-    ${item('ti-chart-pie', '<b>Balance:</b> dos tortas nuevas te muestran cuánto invertiste en promociones y cuánto vendiste gracias a las recomendaciones, por mes o por lote.')}
-    ${item('ti-device-desktop', '<b>¿Celular o compu?</b> En Configuración → Apariencia elegís cómo se ve la app y lo probás antes de dejarlo.')}
-    ${item('ti-hand-finger', '<b>Cashimiro:</b> si lo arrastrás a la ✕ se apaga. ¿Lo necesitás un momento? Tocá 4 veces rápido la pantalla y aparece solo ahí.')}
-    ${item('ti-arrows-move', '<b>Acomodá tu Inicio y tu Balance:</b> dejá apretado un bloque hasta que se sacuda y deslizalo adonde quieras. En la compu también lo pasás a la otra columna.')}
-    ${item('ti-chart-donut', '<b>Balance:</b> un gráfico de torta te muestra cuánto dejó cada lote y cuánto de esa ganancia sacaste para vos.')}
-    ${item('ti-calendar-stats', '<b>Historial</b> (en Más): cómo te fue mes a mes, lote por lote y en todo el año.')}
-    ${item('ti-gift', '<b>Promociones</b> (en Más): si ya podés hacer promos, cuánto te cuesta una muestra y a quién conviene ofrecérsela.')}
-    ${item('ti-tag', '<b>Precios que tuvo:</b> en Precios, tocá cada yerba y ves cómo fue cambiando su precio.')}
-    ${D && D.prestamos ? item('ti-arrows-exchange', '<b>Préstamos</b> (en Más): anotá la mercadería que prestás o que te prestan, y cuándo te la devuelven.') : ''}
-    ${item('ti-message-chatbot', '<b>Cashimiro</b> ahora se queda donde lo dejes: llevalo a cualquier lugar de la pantalla. Y te saluda cuando volvés a entrar con tu PIN.')}
-    <button class="btn" id="nhProbar" style="margin-top:16px"><i class="ti ti-arrows-move"></i> Probar acomodar mi Inicio</button>
+    <div class="opcion" style="margin-top:14px">Lo nuevo</div>`}
+    ${novLista(desde).map(x => item(x[1], x[2])).join('')}
+    ${solo ? '' : '<button class="btn" id="nhProbar" style="margin-top:16px"><i class="ti ti-arrows-move"></i> Probar acomodar mi Inicio</button>'}
     <button class="btn sec chico" onclick="cerrarHoja()" style="margin-top:8px">¡Genial, a vender!</button>`, c => {
       c.querySelectorAll('[data-nv]').forEach(x => x.onclick = () => { PREF.vista = x.dataset.nv; guardarPref(); pintar(); dibujar(); });
-      c.querySelector('#nhVer').onclick = () => { cerrarHoja(); novProbar(desdeMas ? 'novMas' : 'nov'); };
+      const nv = c.querySelector('#nhVer'); if (nv) nv.onclick = () => { cerrarHoja(); novProbar(desdeMas ? 'novMas' : 'nov'); };
       if (alProbar) { alProbar = false; setTimeout(() => { const h = c.querySelector('.hoja'); if (h) h.scrollTop = h.scrollHeight; }, 400); }
-      c.querySelector('#nhProbar').onclick = () => { cerrarHoja(); if (vista !== 'inicio') ir('inicio'); setTimeout(iniEntrar, 350); };
+      const np = c.querySelector('#nhProbar'); if (np) np.onclick = () => { cerrarHoja(); if (vista !== 'inicio') ir('inicio'); setTimeout(iniEntrar, 350); };
     });
   dibujar();
 }
@@ -1668,12 +1698,12 @@ function vVender(){
   <div id="sugs">${!V.propio && (sugs.length || (V.cliente && !c)) ? `<div class="sugs">${sugs.map(x => `<button data-a="elegirCli" data-c="${esc(x.nombre)}"><span>${esc(x.nombre)}</span><span class="k">${x.compras} compras</span></button>`).join('')}
     ${V.cliente && !c ? `<button data-a="elegirCli" data-c="${esc(V.cliente.trim())}"><span>Cliente nuevo: <b>${esc(V.cliente.trim())}</b></span><i class="ti ti-user-plus ok"></i></button>` : ''}</div>` : ''}</div>
   ${V.otros.length ? `<h2>En esta venta</h2><div class="list">${V.otros.map((l, i) => `<div class="row"><span><b>${cant(l.cantidad)} ${esc(corto(l.producto))}</b>${l.especial ? '<div class="k">precio especial ' + pesos(l.especial) + ' c/u</div>' : ''}</span><span style="display:flex;gap:10px;align-items:center;white-space:nowrap">${pesos(precioLinea(l.producto, l.cantidad, l.especial))}<button class="chip" data-a="quitarOtro" data-i="${i}" aria-label="Quitar ${esc(corto(l.producto))}"><i class="ti ti-x"></i></button></span></div>`).join('')}</div>` : ''}
-  <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px"><h2>${V.otros.length ? 'Otra yerba (opcional)' : 'Yerba'}</h2><button class="chip" data-a="escanear" style="margin-bottom:8px;white-space:nowrap"><i class="ti ti-barcode"></i> Escanear</button></div>
+  <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px"><h2>${V.otros.length ? 'Otra yerba (opcional)' : 'Yerba'}</h2><span style="display:flex;gap:6px;margin-bottom:8px">${hayFotos() ? '<button class="chip" data-a="catalogo" style="white-space:nowrap"><i class="ti ti-layout-grid"></i> Catálogo</button>' : ''}<button class="chip" data-a="escanear" style="white-space:nowrap"><i class="ti ti-barcode"></i> Escanear</button></span></div>
   ${filtroVender()}
   ${D.productos.some(x => x.nombre === V.producto || pasaV(x)) ? '' : '<div class="sub" style="margin:6px 0">No hay productos con ese filtro.</div>'}
   <div class="paquetes">${D.productos.filter(x => x.nombre === V.producto || (x.stock > 0 && pasaV(x))).sort((a, b) => (b.stock > 0) - (a.stock > 0)).map(x => `
-    <button class="pk ${x.stock <= 0 ? 'vacio' : x.stock <= 3 ? 'poco' : ''} ${V.producto === x.nombre ? 'sel' : ''}" data-a="prod" data-p="${esc(x.nombre)}" aria-pressed="${V.producto === x.nombre}">
-      <div class="lleno" style="height:${x.stock > 0 ? Math.max(8, Math.round(Math.min(1, x.stock / max) * 100)) : 0}%"></div>
+    <button class="pk ${x.stock <= 0 ? 'vacio' : x.stock <= 3 ? 'poco' : ''} ${V.producto === x.nombre ? 'sel' : ''} ${fotoDe(x.nombre) ? 'confoto' : ''}" data-a="prod" data-p="${esc(x.nombre)}" aria-pressed="${V.producto === x.nombre}">
+      <div class="lleno" style="height:${x.stock > 0 ? Math.max(8, Math.round(Math.min(1, x.stock / max) * 100)) : 0}%"></div>${fotoDe(x.nombre) ? `<img class="pkfoto" src="${fotoDe(x.nombre)}" alt="">` : ''}
       <b>${esc(corto(x.nombre))}</b>
       <div class="pie"><span>${x.precio ? pesos(x.precio) : 'sin precio'}</span><span>${x.stock <= 0 ? 'sin stock' : x.stock <= 3 ? '¡quedan ' + cant(x.stock) + '!' : 'quedan ' + cant(x.stock)}</span></div>
     </button>`).join('')}</div>
@@ -1922,6 +1952,154 @@ function elegirEscaneado(nombre, cod){
   pintar();
   return t;
 }
+let FOTOS = {}, FOTOS_PIDIENDO = false, FICHA = null;
+const hayFotos = () => !!(D && D.fotosVer);
+const fotoOk = f => typeof f === 'string' && f.length <= 40000 && /^data:image\/(jpeg|webp);base64,[A-Za-z0-9+\/=]+$/.test(f);
+function fotoDe(n){ const x = FOTOS[n]; return x && D && D.fotosVer && D.fotosVer[n] && fotoOk(x.f) ? x.f : ''; }
+function fotosGuardarCache(){ if ('indexedDB' in window) bdHacer('cfg', 'readwrite', st => st.put(FOTOS, 'fotos')).catch(() => {}); }
+async function fotosCargar(){ if (!('indexedDB' in window)) return; try { const f = await bdHacer('cfg', 'readonly', st => st.get('fotos')); if (f && typeof f === 'object') FOTOS = Object.assign(f, FOTOS); } catch (e) {} }
+async function fotosSync(){
+  if (!hayFotos() || FOTOS_PIDIENDO || SIN_RED) return;
+  const ver = D.fotosVer; let cambio = false;
+  Object.keys(FOTOS).forEach(n => { if (!ver[n]) { delete FOTOS[n]; cambio = true; } });
+  const faltan = Object.keys(ver).filter(n => !FOTOS[n] || FOTOS[n].v !== ver[n]);
+  if (faltan.length) {
+    FOTOS_PIDIENDO = true;
+    try { const r = await llamar('fotos', faltan) || {}; faltan.forEach(n => { if (fotoOk(r[n])) FOTOS[n] = { v: ver[n], f: r[n] }; else delete FOTOS[n]; }); cambio = true; } catch (e) {}
+    FOTOS_PIDIENDO = false;
+  }
+  if (cambio) { fotosGuardarCache(); pintarSinMolestar(); }
+}
+fotosCargar().then(() => { if (D) pintarSinMolestar(); });
+function fotoAchicar(file){
+  return new Promise((ok, mal) => {
+    const img = new Image(), u = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(u);
+      const s = Math.min(img.naturalWidth, img.naturalHeight); if (!s) return mal(new Error('foto'));
+      let f = '';
+      for (const L of [240, 180, 140]) {
+        const cv = document.createElement('canvas'); cv.width = cv.height = L;
+        const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, L, L);
+        x.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, L, L);
+        for (let q = .82; q > .3; q -= .12) { f = cv.toDataURL('image/jpeg', q); if (f.length <= 30000) break; }
+        if (fotoOk(f)) return ok(f);
+      }
+      mal(new Error('foto'));
+    };
+    img.onerror = () => { URL.revokeObjectURL(u); mal(new Error('foto')); };
+    img.src = u;
+  });
+}
+function fotoCuadro(p){
+  if (!hayFotos()) return '';
+  const f = fotoDe(p.nombre);
+  return `<button class="foto-mini ${f ? '' : 'foto-vacia'}" data-a="ficha" data-p="${esc(p.nombre)}" aria-label="${f ? 'Cambiar la foto' : 'Ponerle foto'} de ${esc(corto(p.nombre))}">${f ? `<img src="${f}" alt="">` : '<i class="ti ti-camera-plus"></i>'}</button>`;
+}
+function fichaAbrir(nombre, cod){
+  if (SIN_RED) return toast('Sin conexión: para esto necesitás internet');
+  if (!hayFotos()) return toast('Para poner fotos hay que actualizar la planilla de la app');
+  const p = nombre ? prod(nombre) : null;
+  FICHA = { nombre: p ? p.nombre : '', foto: p ? fotoDe(p.nombre) : '', fotoCambio: false, codigo: cod ? codLimpio(cod) : '', mover: '', nom: '', cat: '', precio: '', sucia: false };
+  hojaFicha();
+}
+function hojaFicha(){
+  const F = FICHA, p = F.nombre ? prod(F.nombre) : null, cods = p ? (p.codigos || []) : [];
+  hoja(`<h2 style="margin-top:0"><i class="ti ti-camera"></i> ${p ? 'Foto y código' : 'Agregar una yerba con foto'}</h2>
+    <div style="display:flex;flex-direction:column;align-items:center;gap:8px;margin-bottom:12px">
+      ${F.foto ? `<img class="ficha-foto" src="${F.foto}" alt="Foto">` : '<div class="ficha-foto foto-vacia"><i class="ti ti-photo"></i></div>'}
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center">
+        <label class="chip" style="cursor:pointer"><i class="ti ti-camera"></i> ${F.foto ? 'Cambiar la foto' : 'Sacar o elegir foto'}<input id="fiArch" type="file" accept="image/*" hidden></label>
+        ${F.foto ? '<button class="chip" id="fiSacar"><i class="ti ti-trash"></i> Quitar</button>' : ''}
+      </div>
+    </div>
+    ${p ? `<div class="k">Yerba</div><div style="font-weight:600;font-size:17px;margin-bottom:10px">${esc(p.nombre)}</div>` : `
+    <label class="campo"><span>Nombre</span><input id="fiNom" autocomplete="off" maxlength="60" value="${esc(F.nom)}" placeholder="Ej: Playadito"></label>
+    <label class="campo"><span>Categoría (opcional)</span><input id="fiCat" autocomplete="off" maxlength="40" list="fiCats" value="${esc(F.cat)}"></label>
+    <datalist id="fiCats">${categorias().filter(x => x.c !== SIN_CAT).map(x => `<option value="${esc(x.c)}">`).join('')}</datalist>
+    <label class="campo"><span>Precio de venta (opcional)</span><input id="fiPre" inputmode="numeric" autocomplete="off" value="${esc(F.precio)}"></label>`}
+    <div class="k" style="margin-top:8px">Código de barras${cods.length || F.codigo ? '' : ' (opcional)'}</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0">
+      ${cods.map(k => `<span class="chip"><i class="ti ti-barcode"></i> ${esc(k)}</span>`).join('')}
+      ${F.codigo && cods.indexOf(F.codigo) < 0 ? `<span class="chip on"><i class="ti ti-barcode"></i> ${esc(F.codigo)}</span>` : ''}
+      <button class="chip" id="fiEsc"><i class="ti ti-scan"></i> ${cods.length || F.codigo ? 'Escanear otro' : 'Escanear código'}</button>
+    </div>
+    ${F.mover ? `<div class="k warn" style="margin-bottom:6px">Ese código estaba guardado en ${esc(F.mover)}: al guardar lo paso a esta.</div>` : ''}
+    ${p ? '' : '<div class="k" style="margin-top:6px">Queda en tu lista sin stock. El stock entra cuando cargás el lote donde llegó, así la app sabe cuánto te costó.</div>'}
+    <div class="stack" style="margin-top:12px"><button class="btn" id="fiOk">Guardar</button><button class="btn sec" onclick="cerrarHoja()">Cancelar</button></div>`, c => {
+    HOJA_SUCIA = F.sucia;
+    const leer = () => { if (!p) { F.nom = c.querySelector('#fiNom').value; F.cat = c.querySelector('#fiCat').value; F.precio = c.querySelector('#fiPre').value; } F.sucia = F.sucia || HOJA_SUCIA; };
+    c.querySelector('#fiArch').onchange = async ev => {
+      const f = ev.target.files && ev.target.files[0]; if (!f) return; leer();
+      try { F.foto = await fotoAchicar(f); F.fotoCambio = true; F.sucia = true; hojaFicha(); } catch (e) { toast('No pude leer esa foto: probá con otra'); }
+    };
+    const sacar = c.querySelector('#fiSacar');
+    if (sacar) sacar.onclick = () => { leer(); F.foto = ''; F.fotoCambio = true; F.sucia = true; hojaFicha(); };
+    c.querySelector('#fiEsc').onclick = () => {
+      leer();
+      ESC_A = (k, q) => {
+        if (k) {
+          if (q && p && q.nombre === p.nombre) toast('Ese código ya es de ' + corto(p.nombre));
+          else if (q && !p) toast('Ese código ya está guardado en ' + corto(q.nombre) + '. Si es otra, escaneá de nuevo.');
+          else { F.codigo = k; F.mover = q ? q.nombre : ''; F.sucia = true; }
+        }
+        hojaFicha();
+      };
+      hojaEscanear();
+    };
+    c.querySelector('#fiOk').onclick = () => { leer(); fichaGuardar(c.querySelector('#fiOk')); };
+  });
+}
+async function fichaGuardar(b){
+  const F = FICHA;
+  if (SIN_RED) return toast('Sin conexión: para esto necesitás internet');
+  if (!F.nombre && !F.nom.trim()) return toast('Poné el nombre');
+  if (F.nombre && !F.fotoCambio && !F.codigo) { HOJA_SUCIA = false; cerrarHoja(); return toast('No cambiaste nada'); }
+  b.disabled = true; b.textContent = 'Guardando…';
+  try {
+    if (!F.nombre) {
+      const r = await llamar('agregarProducto', { nombre: F.nom.trim(), categoria: F.cat.trim(), precio: Math.round(Number(String(F.precio).replace(/\D/g, '')) || 0), codigo: F.codigo, foto: F.foto });
+      if (F.foto && r.ver) { FOTOS[r.nombre] = { v: r.ver, f: F.foto }; fotosGuardarCache(); }
+      HOJA_SUCIA = false; cerrarHoja(); await recargar();
+      return toast((r.creado ? 'Listo: agregué ' : 'Listo: volvió ') + corto(r.nombre) + '. Cuando llegue, cargala en un lote.');
+    }
+    if (F.fotoCambio) {
+      const r = await llamar('guardarFoto', F.nombre, F.foto);
+      D.fotosVer = D.fotosVer || {};
+      if (F.foto && r.ver) { D.fotosVer[F.nombre] = r.ver; FOTOS[F.nombre] = { v: r.ver, f: F.foto }; } else { delete D.fotosVer[F.nombre]; delete FOTOS[F.nombre]; }
+      fotosGuardarCache(); guardarCopia();
+    }
+    if (F.codigo) {
+      await llamar('guardarCodigo', F.nombre, F.codigo, !!F.mover);
+      D.productos.forEach(x => { if (x.codigos) x.codigos = x.codigos.filter(k => k !== F.codigo); });
+      const p = prod(F.nombre); if (p) p.codigos = (p.codigos || []).concat(F.codigo);
+      guardarCopia();
+    }
+    HOJA_SUCIA = false; cerrarHoja(); pintar(); toast('Listo: guardado');
+  } catch (e) { b.disabled = false; b.textContent = 'Probar de nuevo'; error(e); }
+}
+function hojaCatalogo(){
+  let q = '';
+  const items = () => {
+    const l = D.productos.filter(x => pasaTexto(x, q)).sort((a, b) => (b.stock > 0) - (a.stock > 0) || !!fotoDe(b.nombre) - !!fotoDe(a.nombre) || a.nombre.localeCompare(b.nombre, 'es'));
+    return l.length ? l.map(x => { const f = fotoDe(x.nombre); return `<button class="${x.stock <= 0 ? 'vacio' : ''} ${V.producto === x.nombre ? 'sel' : ''}" data-p="${esc(x.nombre)}">${f ? `<img src="${f}" alt="">` : '<span class="sinfoto"><i class="ti ti-photo"></i></span>'}<span class="nom">${esc(x.nombre)}</span><span class="k">${x.precio ? pesos(x.precio) : 'sin precio'}<br>${x.stock <= 0 ? 'sin stock' : 'quedan ' + cant(x.stock)}</span></button>`; }).join('')
+      : '<div class="k" style="grid-column:1/-1">No encontré yerbas con ese nombre.</div>';
+  };
+  const sinFoto = D.productos.filter(x => !fotoDe(x.nombre)).length;
+  hoja(`<h2 style="margin-top:0"><i class="ti ti-layout-grid"></i> Catálogo</h2>
+    <label class="campo"><span>Buscar</span><input id="ctQ" type="search" autocomplete="off" placeholder="Nombre o categoría"></label>
+    <div class="catalogo" id="ctLista">${items()}</div>
+    ${sinFoto ? `<div class="k" style="margin-top:10px">${sinFoto === D.productos.length ? 'Todavía no hay fotos.' : sinFoto + (sinFoto === 1 ? ' yerba todavía no tiene foto.' : ' yerbas todavía no tienen foto.')} Se ponen en Más → Precios y stock, tocando el cuadradito con la cámara.</div>` : ''}
+    <button class="btn sec chico" onclick="cerrarHoja()" style="margin-top:12px">Cerrar</button>`, c => {
+    const eng = () => c.querySelectorAll('#ctLista [data-p]').forEach(b => b.onclick = () => {
+      const p = prod(b.dataset.p); if (!p) return;
+      if (p.stock <= 0 && p.nombre !== V.producto) return toast(corto(p.nombre) + ' no tiene stock');
+      cerrarHoja(); toast(elegirEscaneado(p.nombre, ''));
+    });
+    eng();
+    c.querySelector('#ctQ').oninput = e => { q = e.target.value; c.querySelector('#ctLista').innerHTML = items(); eng(); };
+  });
+}
 function hojaQueProducto(cod, mover){
   const actual = mover && V.escaneo ? V.escaneo.producto : '';
   const filas = q => D.productos.filter(x => x.nombre !== actual && pasaTexto(x, String(q || '').trim())).slice(0, 60)
@@ -1932,7 +2110,7 @@ function hojaQueProducto(cod, mover){
     <label class="campo"><span>Buscar</span><input id="qpQ" type="search" autocomplete="off"></label>
     <div class="sugs" id="qpLista" style="margin-top:8px;max-height:42vh;overflow:auto">${filas('')}</div>
     ${mover ? '' : `<div class="k" style="margin-top:12px">¿No está en la lista? Si es una yerba nueva, cargá el lote donde llegó y el código queda guardado.</div>
-    <button class="chip" id="qpLote" style="margin-top:6px"><i class="ti ti-plus"></i> Cargar una yerba nueva</button>`}
+    <button class="chip" id="qpLote" style="margin-top:6px"><i class="ti ti-plus"></i> Cargar una yerba nueva</button>${hayFotos() ? ` <button class="chip" id="qpFicha" style="margin-top:6px"><i class="ti ti-camera-plus"></i> Agregarla con foto</button>` : ''}`}
     <button class="btn sec chico" onclick="cerrarHoja()" style="margin-top:12px">Cancelar</button>`, c => {
     const enganchar = () => c.querySelectorAll('[data-p]').forEach(b => b.onclick = () => elegir(b.dataset.p, !!mover));
     const elegir = async (nombre, mov) => {
@@ -1958,6 +2136,8 @@ function hojaQueProducto(cod, mover){
     };
     enganchar();
     c.querySelector('#qpQ').oninput = e => { c.querySelector('#qpLista').innerHTML = filas(e.target.value); enganchar(); };
+    const qf = c.querySelector('#qpFicha');
+    if (qf) qf.onclick = () => { HOJA_SUCIA = false; fichaAbrir('', cod); };
     const nl = c.querySelector('#qpLote');
     if (nl) nl.onclick = () => {
       if (SIN_RED) return toast('Sin conexión: para cargar un lote necesitás internet');
@@ -4380,10 +4560,10 @@ function vPrecios(){
   const tarjeta = p => {
     const marg = p.costo ? (p.precio - p.costo) / p.costo : 0;
     return `<div class="card" data-menu="menuYerba" data-p="${esc(p.nombre)}"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
-      <div><div style="font-weight:600;font-size:16px">${esc(p.nombre)}${!agrupar && cats.length > 1 ? ` <span class="k" style="font-weight:400">· ${esc(catDe(p))}</span>` : ''}</div><div class="k">Te cuesta ${p.costo ? pesos(p.costo) : 'sin costo'}${p.costo && p.precio ? ', ganás ' + Math.round(marg * 100) + '%' : ''}${p.sugerido ? ', sugerido ' + pesos(p.sugerido) : ''}</div></div>
+      <div style="display:flex;gap:10px;align-items:flex-start;min-width:0">${fotoCuadro(p)}<div style="min-width:0"><div style="font-weight:600;font-size:16px">${esc(p.nombre)}${!agrupar && cats.length > 1 ? ` <span class="k" style="font-weight:400">· ${esc(catDe(p))}</span>` : ''}</div><div class="k">Te cuesta ${p.costo ? pesos(p.costo) : 'sin costo'}${p.costo && p.precio ? ', ganás ' + Math.round(marg * 100) + '%' : ''}${p.sugerido ? ', sugerido ' + pesos(p.sugerido) : ''}</div></div></div>
       <button class="bico rojo" data-a="quitarYerba" data-p="${esc(p.nombre)}" aria-label="Eliminar ${esc(corto(p.nombre))}" title="Eliminar (ya no la vendo)" style="margin:-4px -6px 0 0"><i class="ti ti-trash"></i></button></div>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
-      <div class="k" class="${p.stock <= 0 ? 'bad' : p.stock <= 5 ? 'warn' : ''}">Stock: ${p.stock <= 0 ? 'sin stock' : cant(p.stock) + ' paquetes'}</div>
+      <div class="k ${p.stock <= 0 ? 'bad' : p.stock <= 5 ? 'warn' : ''}">Stock: ${p.stock <= 0 ? 'sin stock' : cant(p.stock) + ' paquetes'}</div>
       <button class="chip" data-a="precio" data-p="${esc(p.nombre)}">${p.precio ? pesos(p.precio) : 'Poner precio'}</button></div></div>`; };
   let cuerpo;
   if (!lista.length) cuerpo = `<div class="card sub">${D.productos.length ? 'No hay productos con ese filtro.' : 'Todavía no hay productos: cargalos en un lote o importalos de un Excel.'}</div>`;
@@ -4394,6 +4574,7 @@ function vPrecios(){
   <label class="campo"><span>Buscar</span><input id="fPrecio" type="search" placeholder="Nombre o categoría" value="${esc(FP.q)}" autocomplete="off"></label>
   ${chipsCat(FP, 'fP')}
   <div class="chips" style="margin:8px 0 12px">${est.map(x => `<button class="chip ${FP.est === x[0] ? 'on' : ''}" data-a="fP" data-k="est" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>
+  ${hayFotos() ? '<button class="btn sec chico" data-a="fichaNueva" style="margin-bottom:12px"><i class="ti ti-camera-plus"></i> Agregar una yerba con foto</button>' : ''}
   ${cuerpo}
   <div class="k" style="margin-top:10px">Al cambiar un precio, el anterior queda guardado: las ventas viejas no cambian. Con el tachito rojo se elimina una yerba que ya no vendés (si la volvés a traer, cargala en un lote nuevo y vuelve a aparecer). Dejando apretado un producto aparecen las opciones: cambiar precio, cambiar categoría o eliminar. Con <b>Importar</b> traés tus productos y precios desde tu propio Excel.</div>`;
 }
@@ -4945,6 +5126,9 @@ async function accion(a, el){
     case 'nivelDesc': V.porCant = false; V.descuento = V.descuento === nivelDesc(cliente(V.cliente)) ? 0 : nivelDesc(cliente(V.cliente)); return pintar();
     case 'prod': V.producto = d.p; return pintar();
     case 'escanear': ESC_A = null; return hojaEscanear();
+    case 'catalogo': return hojaCatalogo();
+    case 'ficha': return fichaAbrir(d.p);
+    case 'fichaNueva': return fichaAbrir('');
     case 'escCambiar': return V.escaneo ? hojaQueProducto(V.escaneo.cod, true) : null;
     case 'otraYerba':
       if (V.usarEspecial && !(Number(V.especial) > 0)) return toast('Poné el precio especial o sacalo');
@@ -5145,8 +5329,8 @@ async function accion(a, el){
     case 'menuYerba': { const p = prod(d.p); if (!p) return;
       return hojaMenu(p.nombre, 'Stock: ' + (p.stock > 0 ? cant(p.stock) + ' paquetes' : 'sin stock') + (p.precio ? ' · ' + pesos(p.precio) : ''), [
         { a: 'precio', i: 'ti-tag', t: p.precio ? 'Cambiar precio' : 'Poner precio' },
-        { a: 'categoria', i: 'ti-category', t: p.categoria ? 'Cambiar categoría (' + p.categoria + ')' : 'Ponerle categoría' },
-        { a: 'quitarYerba', i: 'ti-trash', t: 'Eliminar yerba', rojo: true, cerrar: true }], { p: p.nombre }); }
+        { a: 'categoria', i: 'ti-category', t: p.categoria ? 'Cambiar categoría (' + p.categoria + ')' : 'Ponerle categoría' }].concat(hayFotos() ? [{ a: 'ficha', i: 'ti-camera', t: fotoDe(p.nombre) ? 'Cambiar foto o código' : 'Ponerle foto o código' }] : []).concat([
+        { a: 'quitarYerba', i: 'ti-trash', t: 'Eliminar yerba', rojo: true, cerrar: true }]), { p: p.nombre }); }
     case 'menuLote': { const l = D.lotes.find(x => x.id === d.l); if (!l) return;
       return hojaMenu('Lote ' + l.id, fechaTxt(l.fecha) + (l.hora && l.hora !== '00:00' ? ' ' + l.hora : '') + ', pagaste ' + plata(l.pagado), [
         { a: 'editarLote', i: 'ti-pencil', t: 'Editar lote' }].concat(pendDe(l.id).length ? [{ a: 'llegoParte', i: 'ti-package-import', t: 'Llegó otra parte' }, { a: 'noLlega', i: 'ti-circle-x', t: 'No va a llegar' }] : []).concat([
@@ -5350,7 +5534,9 @@ const CM_AYUDA = [
   { en: ['mas:caja'], p: 'El proveedor me devolvió lo que pagué de más', r: 'En Caja → <b>Diferencias y cierres</b> tocá ese lote y después <b>Me devolvió la plata</b>. Lo que pagaste por el lote pasa a ser lo que vale lo que llegó, la caja suma esa plata y el aviso desaparece.', ir: 'mas:caja', k: 'proveedor devolvio devolvieron plata pague de mas repuso reintegro diferencia lote' },
   { en: ['mas:precios', 'mas'], p: '¿Cómo cambio un precio?', r: 'Más → Precios y stock → tocá el precio → precio nuevo → <b>Guardar</b>. Te muestra un precio sugerido. Las ventas viejas no cambian.', ir: 'mas:precios', k: 'precio cambiar subir aumentar' },
   { en: ['mas:precios'], p: 'Quiero dejar de vender una yerba', r: 'Más → Precios y stock → <b>tachito</b> (tiene que tener stock en 0). Después aparece <b>Deshacer</b>. Si la volvés a comprar, reaparece sola.', ir: 'mas:precios', k: 'eliminar borrar dejar sacar' },
-  { en: ['mas:precios', 'mas:lotes'], p: '¿Cómo agrego una yerba nueva?', r: 'Se agrega sola al cargarla en un lote. Para cargar una lista entera: Más → Precios y stock → <b>Importar</b>.', k: 'agregar nuevo alta catalogo' },
+  { en: ['mas:precios', 'mas:lotes'], p: '¿Cómo agrego una yerba nueva?', r: 'Se agrega sola al cargarla en un lote. Si querés tenerla antes, con su foto: Más → Precios y stock → <b>Agregar una yerba con foto</b>, ponés el nombre y, si querés, escaneás el código. Queda sin stock hasta que cargás el lote donde llegó. Para cargar una lista entera: <b>Importar</b>.', k: 'agregar nuevo alta catalogo foto' },
+  { en: ['mas:precios'], p: '¿Cómo le pongo foto a una yerba?', r: 'En Más → Precios y stock, tocá el cuadradito con la cámara al lado del nombre (o dejá apretada la yerba → <b>Ponerle foto o código</b>). Podés sacar la foto en el momento o elegirla de la galería, y ahí mismo escanear su código de barras. La foto se achica sola para que la app no se ponga lenta, y la ven todos los que usan la app.', ir: 'mas:precios', k: 'foto imagen camara galeria catalogo codigo barras escanear cargar' },
+  { en: ['vender'], p: '¿Cómo encuentro una yerba si no me acuerdo el nombre?', r: 'En Vender tocá <b>Catálogo</b>, al lado de Escanear: te muestro cada yerba con su foto, precio y cuánto te queda. Tocás la que querés y queda elegida para la venta. Las que no tienen foto aparecen con un dibujito: se la ponés en Más → Precios y stock.', ir: 'vender', k: 'catalogo fotos buscar no me acuerdo nombre imagen ver todas' },
   { en: ['mas:precios'], p: 'Ya tengo mis yerbas en un Excel', r: 'Más → Precios y stock → <b>Importar</b>. Te muestra qué va a agregar antes de guardar. El stock no se importa: sale de los lotes.', ir: 'mas:precios', k: 'importar excel planilla lista' },
   { en: ['mas:precios', 'inicio'], p: 'Me aparece stock negativo', r: 'Se vendió más de lo cargado en lotes. Revisá si hay ventas repetidas o cargá el lote que falta.', k: 'stock negativo menos' },
   { en: ['mas:gastos', 'mas'], p: '¿Cómo anoto un gasto?', r: 'Más → Gastos → <b>Anotar</b>: concepto, monto, fecha y detalle. Se resta solo de la ganancia real.', ir: 'mas:gastos', k: 'gasto anotar envio nafta bolsas publicidad' },
@@ -5475,7 +5661,7 @@ const CM_AYUDA = [
   { en: ['vender', 'ventas', 'mas:prestamos'], p: '¿Cómo anoto un préstamo desde Vender?', r: 'En Vender tocá <b>¿Préstamo?</b>: completás a quién, qué y cuántos, y queda en Más → Préstamos (no como venta). En Ventas, el filtro <b>Préstamos</b> te los muestra todos.', k: 'prestamo vender anotar boton filtro ventas' },
   { en: ['mas:caja'], p: '¿Dónde veo la plata que saqué o puse?', r: 'En Caja, más abajo: <b>Plata que pusiste y sacaste</b> muestra cada aporte y cada retiro con su fecha y detalle.', k: 'historial retiro retire saque puse aporte movimientos caja plata' },
   { en: ['inicio'], p: '¿Qué pasa si toco En caja o la ganancia?', r: 'Te lleva al detalle: <b>En caja</b> abre Caja y retiros, <b>Te deben</b> muestra quién te debe y la <b>ganancia</b> abre Balance y ganancias. Con «Inicio», arriba a la izquierda, volvés.', k: 'tocar caja ganancia te deben detalle ir' },
-  { en: ['mas', 'inicio'], p: '¿Dónde veo otra vez las novedades?', r: 'En <b>Más → Novedades</b>. Ahí está todo lo último que sumamos a la app, y también elegís si ver el Inicio Simple o Completo.', ir: 'mas', k: 'novedades nuevo cambios actualizacion version que hay de nuevo ver otra vez' },
+  { en: ['mas', 'inicio'], p: '¿Dónde veo otra vez las novedades?', r: 'En <b>Más → Novedades</b>. Ahí está todo lo que sumamos a la app, y también elegís si ver el Inicio Simple o Completo. Para no molestarte, el aviso aparece como mucho una vez por semana y te muestra únicamente lo nuevo desde la última vez que lo viste.', ir: 'mas', k: 'novedades nuevo cambios actualizacion version que hay de nuevo ver otra vez semana aviso molesta' },
   { en: ['mas:balance', 'config'], p: '¿Puedo cambiar el orden de Balance?', r: 'Sí, igual que en Inicio: mantené apretado un gráfico hasta que tiemble y arrastralo adonde quieras. En la compu también lo podés pasar a la otra columna, así ponés primero lo que más mirás. Tocá <b>Listo</b> cuando termines, o <b>Orden original</b> para volver al de siempre.', k: 'orden ordenar mover acomodar bloques graficos balance arrastrar cambiar lugar columna costado' },
   { en: ['inicio', 'config'], p: '¿Puedo cambiar el orden de Inicio?', r: 'Sí: mantené apretado un bloque hasta que tiemble y arrastralo adonde quieras; los otros se corren solos. En la compu también lo podés llevar para el costado y pasarlo a otra columna. Tocá <b>Listo</b> cuando termines. Si querés el de siempre, tocá <b>Orden original</b> (también está en Configuración → Inicio).', k: 'orden ordenar mover acomodar bloques modulos inicio arrastrar cambiar lugar columna costado lado' },
   { en: ['mas:balance'], p: '¿Qué es la torta de Balance?', r: 'Muestra cómo se reparte tu ganancia entre tus lotes (o tus meses, con <b>Por mes</b>), con el total en el medio. El <b>anillo de afuera</b> es la parte que sacaste para vos: así ves cuánto te llevaste y cuánto quedó en el negocio. Tocá un lote para ver su parte.', ir: 'mas:balance', k: 'torta grafico circular reparto ganancia lotes retiro saque anillo' },
