@@ -22,8 +22,8 @@
 <style>
 :root{
   --hoja:#3D5A2A; --hoja-osc:#2C421E; --hoja-suave:#DCE5D2; --kraft:#D8C59A; --kraft-osc:#B9A06B;
-  --fondo:#EEF1EA; --papel:#FBFCF9; --tinta:#1E2419; --gris:#6B7266; --linea:#DDE2D6;
-  --brasa:#B8442F; --brasa-suave:#F4DED8; --sol:#9A6B12; --sol-suave:#F5EACB; --vacio:#E4E2D9;
+  --fondo:#EEF1EA; --papel:#FBFCF9; --tinta:#1E2419; --gris:#5C6357; --linea:#DDE2D6;
+  --brasa:#A03824; --brasa-suave:#F4DED8; --sol:#7E5A0E; --sol-suave:#F5EACB; --vacio:#E4E2D9;
   --borde:#CBD2C3; --sol-texto:#5E420B; --brasa-texto:#6B2418; --toast-accion:#BFD7A6; --tinta2:#3E4639; --nivel-texto:#6B4A0C; --aviso-borde:#E0C27A;
   --display:'Bricolage Grotesque',system-ui,sans-serif; --texto:'Figtree',system-ui,sans-serif;
 }
@@ -62,6 +62,8 @@ h2{font-family:var(--display);font-weight:500;font-size:19px;margin:22px 0 8px}
 .aviso.sol{background:var(--sol-suave);color:var(--sol-texto)}
 .aviso.brasa{background:var(--brasa-suave);color:var(--brasa-texto)}
 .aviso.ok{background:var(--hoja-suave);color:var(--hoja-osc)}
+:root[data-tema="oscuro"] .aviso.ok{color:var(--hoja)}
+@media (prefers-color-scheme: dark){:root:not([data-tema="claro"]) .aviso.ok{color:var(--hoja)}}
 .bar{height:8px;background:var(--hoja-suave);border-radius:4px;overflow:hidden}
 .bar>div{height:8px;background:var(--hoja);border-radius:4px}
 label.campo{display:block;background:var(--papel);border-radius:14px;padding:9px 13px}
@@ -403,7 +405,7 @@ body #cm.moviendo{z-index:62}
 <div id="cm"></div>
 <script>
 const ENVIVO = typeof google !== 'undefined' && google.script && google.script.run;
-const VERSION = '2026.12.08n';
+const VERSION = '2026.12.08o';
 const NEGOCIO0 = document.getElementById('navMarca').textContent.trim(), TITULO0 = document.title;
 let NEGOCIO = NEGOCIO0; try { NEGOCIO = localStorage.getItem('yerba_negocio') || NEGOCIO0; } catch (e) {}
 function ponerNombre(){
@@ -467,11 +469,17 @@ const NOV_ID = '2026-12', NOV_HOY = '2026-12-08n';
 let NOV_VOLVIO = false, NOV_HECHO = false, NOV_LISTO = false;
 try { NOV_VOLVIO = ['pref', 'pin', 'ses', 'ultVez', 'copia', 'medallas'].some(k => localStorage.getItem('yerba_' + k) != null); } catch (e) {}
 const mqOscuro = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+const REF_COL = { ok: '#1E763B', warn: '#B38A05', bad: '#9E1B1B' }, REF_TXT = { ok: '#FFFFFF', warn: '#1E1606', bad: '#FFFFFF' };
+function semColores(oscuro){
+  Object.assign(REF_COL, oscuro ? { ok: '#4CC774', warn: '#FACD38', bad: '#F0574A' } : { ok: '#1E763B', warn: '#B38A05', bad: '#9E1B1B' });
+  Object.assign(REF_TXT, oscuro ? { ok: '#10140E', warn: '#10140E', bad: '#10140E' } : { ok: '#FFFFFF', warn: '#1E1606', bad: '#FFFFFF' });
+}
 function aplicarTema(){
   const r = document.documentElement;
   r.classList.remove('pre');
   if (PREF.tema === 'auto') r.removeAttribute('data-tema'); else r.setAttribute('data-tema', PREF.tema);
   const oscuro = PREF.tema === 'oscuro' || (PREF.tema === 'auto' && mqOscuro && mqOscuro.matches);
+  semColores(oscuro);
   const m = document.querySelector('meta[name="theme-color"]');
   if (m) { if (!m.dataset.claro) m.dataset.claro = m.content; m.content = oscuro ? '#121610' : m.dataset.claro; }
   const tc = aplicarPaleta(oscuro);
@@ -499,7 +507,7 @@ function aplicarPaleta(oscuro){
   return oscuro ? mz(c, N, .86) : c;
 }
 aplicarTema();
-if (mqOscuro && mqOscuro.addEventListener) mqOscuro.addEventListener('change', aplicarTema);
+if (mqOscuro && mqOscuro.addEventListener) mqOscuro.addEventListener('change', () => { aplicarTema(); if (D) pintar(); });
 let D = null, vista = 'inicio', sub = null, ocultar = true;
 let balMes = null, balVista = 'mes', balLote = null;
 let filtroVentas = 'todas', filtroClientes = 'todos', busqueda = '', abierto = null;
@@ -2169,10 +2177,9 @@ function refRecomendado(monto, extra){
     : 'Cuando el negocio esté excelente (bien y con plata libre para darles un 5%), el 3% se va y las opciones pasan a 5, 10 y 15%.';
   return { ops, pct, txt, est, opc, escala };
 }
-const REF_COL = { ok: '#2E9E4F', warn: '#E3A21A', bad: '#D8432F' };
 function refPunto(c){ return `<span style="display:inline-block;flex:none;width:10px;height:10px;border-radius:50%;background:${REF_COL[c]};box-shadow:0 0 0 2px var(--papel)"></span>`; }
 function refChip(o, on, attr, estrella){
-  const c = REF_COL[o.c], fg = on ? (o.c === 'warn' ? '#2B2410' : '#fff') : 'var(--tinta)';
+  const c = REF_COL[o.c], fg = on ? REF_TXT[o.c] : 'var(--tinta)';
   return `<button class="chip" ${attr(o.p)} aria-pressed="${on}" style="display:inline-flex;align-items:center;gap:6px;background:${on ? c : c + '1f'};border:1.5px solid ${c};color:${fg};font-weight:${on ? 700 : 500}">${Math.round(o.p * 100)}%${estrella ? ' <i class="ti ti-star"></i>' : ''}</button>`;
 }
 function refOpcHtml(rec, p, attr){
@@ -2511,17 +2518,17 @@ function promoVeredicto(){
 function espPct(p, precio){
   const l = Number(p.precio) || 0;
   if (!(precio > 0) || !(l > 0) || precio === l) return '';
-  return precio < l ? `<span style="color:${REF_COL.warn}">· −${Math.round((1 - precio / l) * 100)}%</span>` : `<span style="color:${REF_COL.ok}">· +${Math.round((precio / l - 1) * 100)}%</span>`;
+  return precio < l ? `<span class="warn">· −${Math.round((1 - precio / l) * 100)}%</span>` : `<span class="ok">· +${Math.round((precio / l - 1) * 100)}%</span>`;
 }
 function espInfo(p, precio, n){
   const l = Number(p.precio) || 0, c = Number(p.costo) || 0; n = Number(n) || 1;
   if (!(precio > 0) || !(l > 0)) return 'Escribí cuánto le cobrás y te digo cuánto descuento le hacés.';
   const gan = c > 0 ? precio - c : null;
-  const g = gan === null ? '' : gan > 0 ? ` Igual ganás ${plata(gan)} por paquete (${Math.round(gan / precio * 100)}%).` : ` <span style="color:${REF_COL.bad};font-weight:600">Queda por debajo del costo (${plata(c)}): perdés ${plata(-gan)} por paquete.</span>`;
+  const g = gan === null ? '' : gan > 0 ? ` Igual ganás ${plata(gan)} por paquete (${Math.round(gan / precio * 100)}%).` : ` <span class="bad" style="font-weight:600">Queda por debajo del costo (${plata(c)}): perdés ${plata(-gan)} por paquete.</span>`;
   if (precio >= l) return (precio === l ? 'Es el precio de lista.' : 'Cobrás ' + plata(precio - l) + ' más que el precio de lista.') + g;
   return `Le hacés un <b>${Math.round((1 - precio / l) * 100)}% de descuento</b>: ${plata(l - precio)} menos por paquete${n > 1 ? ', ' + plata((l - precio) * n) + ' en total' : ''}.` + g;
 }
-function espChipEst(col, on){ const ce = REF_COL[col]; return `display:inline-flex;align-items:center;gap:6px;background:${on ? ce : ce + '1f'};border:1.5px solid ${ce};color:${on ? (col === 'warn' ? '#2B2410' : '#fff') : 'var(--tinta)'};font-weight:600`; }
+function espChipEst(col, on){ const ce = REF_COL[col]; return `display:inline-flex;align-items:center;gap:6px;background:${on ? ce : ce + '1f'};border:1.5px solid ${ce};color:${on ? REF_TXT[col] : 'var(--tinta)'};font-weight:600`; }
 function espSug(p, n){
   const l = Number(p.precio) || 0, c = Number(p.costo) || 0; n = Number(n) || 1;
   if (!(l > 0)) return '';
