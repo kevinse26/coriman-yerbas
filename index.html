@@ -403,7 +403,7 @@ body #cm.moviendo{z-index:62}
 <div id="cm"></div>
 <script>
 const ENVIVO = typeof google !== 'undefined' && google.script && google.script.run;
-const VERSION = '2026.12.08m';
+const VERSION = '2026.12.08n';
 const NEGOCIO0 = document.getElementById('navMarca').textContent.trim(), TITULO0 = document.title;
 let NEGOCIO = NEGOCIO0; try { NEGOCIO = localStorage.getItem('yerba_negocio') || NEGOCIO0; } catch (e) {}
 function ponerNombre(){
@@ -463,7 +463,7 @@ function dispBarra(){
     b.remove(); toast('Listo: vista de ' + (v === 'cel' ? 'celular' : 'computadora') + '. La cambiás cuando quieras en Configuración.'); ir('config');
   });
 }
-const NOV_ID = '2026-12', NOV_HOY = '2026-12-08k';
+const NOV_ID = '2026-12', NOV_HOY = '2026-12-08n';
 let NOV_VOLVIO = false, NOV_HECHO = false, NOV_LISTO = false;
 try { NOV_VOLVIO = ['pref', 'pin', 'ses', 'ultVez', 'copia', 'medallas'].some(k => localStorage.getItem('yerba_' + k) != null); } catch (e) {}
 const mqOscuro = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
@@ -1065,6 +1065,7 @@ function novHoy(desdeMas, alProbar){
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${tarjeta('completa', 'Completo', 'Todos los números a la vista.')}${tarjeta('simple', 'Simple', 'Cómo viene tu lote y cuánto podés sacar. El detalle, a un toque.')}</div>
     <button class="btn sec chico" id="nhVer" style="margin-top:8px"><i class="ti ti-eye"></i> Ver cómo queda en mi Inicio</button>
     <div class="opcion" style="margin-top:14px">Lo nuevo</div>
+    ${item('ti-discount', '<b>Descuentos a la vista:</b> en Ventas, las ventas con descuento o precio especial muestran el % al lado del monto, y si las tocás ves el precio de lista, lo que cobraste y cuánto descontaste. En Vender, al poner un <b>precio especial</b> te muestro al toque el % de descuento y cuánto ganás igual, y te sugiero precios con el mismo semáforo de referidos.')}
     ${item('ti-calculator', '<b>Próximo lote más claro:</b> en Caja, además de lo que te falta con lo que cobraste hoy, ves <b>si vendés todo lo que te queda</b>: cuánto vale, cuánto es ganancia y el margen. Así no te asustás con el «te faltan». El gráfico también lo muestra, en verde. En «Si cobrás lo que te deben» ves cuántas personas son, y si lo tocás te llevo a Ventas → A cobrar.')}
     ${item('ti-trash', '<b>Sorteos que se borran:</b> si hiciste un sorteo de prueba, en Más → Sorteos tocá el tachito al lado y lo borrás. Los premios para anotar en Vender aparecen solo para los sorteos hechos desde esta versión.')}
     ${D && D.prestamos ? item('ti-arrows-exchange', '<b>Préstamos más completos:</b> prestá o devolvé yerbas, plata o las dos cosas, con más de una yerba a la vez. Las elegís con un buscador propio de la app o escaneando el código. Si te devuelven otra yerba, se anota como un cambio a precio de costo y antes de guardar te muestro cómo queda.') : ''}
@@ -1684,7 +1685,7 @@ function vVender(){
       <div><div class="k">Precio de lista</div><div style="font-weight:600;font-size:17px">${p ? pesos(p.precio) : 'Elegí una yerba'}</div></div>
       <button class="chip ${V.usarEspecial ? 'on' : ''}" data-a="especial">Precio especial</button>
     </div>
-    ${V.usarEspecial ? `<label class="campo" style="background:var(--fondo);margin-top:8px"><span>Cuánto cobraste por paquete</span><input id="inEspecial" inputmode="numeric" placeholder="10000" value="${esc(V.especial)}"></label>` :
+    ${V.usarEspecial ? `${p ? espSug(p, V.cantidad) : ''}<label class="campo" style="background:var(--fondo);margin-top:8px"><span>Cuánto cobraste por paquete <b id="espPct">${p ? espPct(p, Number(V.especial)) : ''}</b></span><input id="inEspecial" inputmode="numeric" placeholder="10000" value="${esc(V.especial)}"></label><div class="k" id="espInfo" style="margin-top:6px">${p ? espInfo(p, Number(V.especial), V.cantidad) : ''}</div>` :
       `<div class="chips" style="margin-top:10px">${[0, .05, .1].concat(nd && [0, .05, .1].indexOf(nd) < 0 ? [nd] : []).map(x => `<button class="chip ${!regalo && desc === x ? 'on' : ''}" data-a="desc" data-d="${x}">${x ? Math.round(x * 100) + '% off' : 'Sin descuento'}</button>`).join('')}<button class="chip ${regalo ? 'on' : ''}" data-a="regalo"><i class="ti ti-gift"></i> Regalo</button>${nuevoCli && V.referido && refOn() ? `<button class="chip ${V.refProg ? 'on' : ''}" data-a="refProg"><i class="ti ti-heart-handshake"></i> ${V.refProg ? 'Programa de referidos: ' + Math.round(V.descuento * 100) + '%' : '¿Programa de referidos?'}</button>` : ''}${pend ? `<button class="chip ${V.refUsa === pend.id ? 'on' : ''}" data-a="refUsa" data-i="${esc(pend.id)}" data-d="${pend.pct}"><i class="ti ti-heart-handshake"></i> Usar su ${Math.round(pend.pct * 100)}% de referidos</button>` : ''}</div>
       ${nuevoCli && V.referido && V.refProg ? `<div class="k" style="margin-top:6px">${esc(V.cliente.trim())} tiene ${Math.round(V.descuento * 100)}% ahora y ${esc(V.referido)} va a tener ${Math.round((V.refPq || V.descuento) * 100)}% en su próxima compra.</div>` : ''}
       ${pend && V.refUsa !== pend.id ? `<div class="k" style="margin-top:6px">${esc(c.nombre)} tiene ${Math.round(pend.pct * 100)}% de descuento ${pend.rol === 'q' ? 'por recomendarte a ' + esc(pend.por) : 'porque vino recomendado por ' + esc(pend.por)}.</div>` : ''}`}
@@ -1722,7 +1723,7 @@ function vVentas(){
     <button class="row" style="width:100%;text-align:left" data-a="venta" data-i="${D.recientes.indexOf(x)}">
       <span class="${x.anulada ? 'tachada' : ''}"><span style="font-weight:600">${esc(x.cliente)}</span>${(() => { const c = cliente(x.cliente); return c && c.referido ? `<span class="k"> · de parte de <b>${esc(c.referido)}</b></span>` : ''; })()}
         <div class="k">${cant(x.cantidad)} ${esc(corto(x.producto))}, ${fechaTxt(x.fecha)}${x.precioEspecial ? ', precio especial' : ''}${Number(x.descuento) >= 1 ? ' · <i class="ti ti-gift"></i> sorteo o regalo' : ''}</div></span>
-      <span style="text-align:right;white-space:nowrap" class="${x.anulada ? 'tachada' : ''}">${plata(totalReciente(x))}${x.estado === 'Pendiente' && !x.anulada ? '<div class="k warn">debe</div>' : ''}${x.estado === 'Reservado' && !x.anulada ? '<div class="k warn">reservada</div>' : ''}${x.anulada ? '<div class="k">anulada</div>' : ''}${x.pendiente ? '<div class="k warn"><i class="ti ti-cloud-off"></i> sin subir</div>' : ''}</span>
+      <span style="text-align:right;white-space:nowrap" class="${x.anulada ? 'tachada' : ''}">${plata(totalReciente(x))}${(() => { const dv = descVenta(x); return dv && dv.pct >= .005 ? `<div class="k">−${Math.round(dv.pct * 100)}% de descuento</div>` : ''; })()}${x.estado === 'Pendiente' && !x.anulada ? '<div class="k warn">debe</div>' : ''}${x.estado === 'Reservado' && !x.anulada ? '<div class="k warn">reservada</div>' : ''}${x.anulada ? '<div class="k">anulada</div>' : ''}${x.pendiente ? '<div class="k warn"><i class="ti ti-cloud-off"></i> sin subir</div>' : ''}</span>
     </button>`).join('') : `<div class="row"><span class="sub">${filtroVentas === 'cobrar' ? 'Nadie te debe plata.' : filtroVentas === 'anuladas' ? 'No hay ventas anuladas.' : filtroVentas === 'referidos' ? 'Todavía no hay ventas a clientes que llegaron recomendados.' : filtroVentas === 'sorteos' ? 'Todavía no anotaste premios de sorteo ni regalos.' : filtroVentas === 'reservadas' ? 'No hay yerba reservada.' : 'Todavía no hay ventas.'}</span></div>`}</div>
   ${filtroVentas === 'cobrar' && lista.length ? '<button class="btn sec" data-a="irDeben" style="margin-top:10px"><i class="ti ti-brand-whatsapp"></i> Ver por persona y recordarles por WhatsApp</button>' : ''}
   <div class="k" style="margin-top:8px">Tocá una venta para anularla o marcarla como cobrada.</div>`}`;
@@ -1738,6 +1739,13 @@ function editarVenta(x){
     editando: { origen: x.origen, fila: x.fila, cliente: x.cliente } });
   ir('vender');
 }
+function descVenta(x){
+  if (!x || x.anulada || Number(x.descuento) >= 1) return null;
+  const p = prod(x.producto), lista = p ? Number(p.precio) || 0 : 0;
+  if (Number(x.precioEspecial) > 0) { if (!(lista > 0) || x.precioEspecial >= lista) return null; return { pct: 1 - x.precioEspecial / lista, uno: lista - x.precioEspecial, lista, cobra: Number(x.precioEspecial), esp: true }; }
+  if (Number(x.descuento) > 0) return { pct: Number(x.descuento), uno: lista * Number(x.descuento), lista, cobra: lista * (1 - Number(x.descuento)), esp: false };
+  return null;
+}
 function hojaVenta(i){
   const x = D.recientes[i];
   if (x.pendiente) return hoja(`<h2>${esc(x.cliente)}</h2>
@@ -1747,8 +1755,10 @@ function hojaVenta(i){
       cap.querySelector('[data-h=cerrar]').onclick = cerrarHoja;
       cap.querySelector('[data-h=borrar]').onclick = async () => { if (!(await pedirOk('¿Borrar esta venta? Todavía no está en la planilla.'))) return; await colaSacar(x.idLocal); cerrarHoja(); await recargar(); toast('Venta borrada'); };
     }); const c = cliente(x.cliente);
+  const dv = descVenta(x);
   hoja(`<h2>${esc(x.cliente)}</h2>
     <div class="sub" style="margin-bottom:12px">${cant(x.cantidad)} ${esc(corto(x.producto))}, ${fechaTxt(x.fecha)}, ${esc(x.medio)}, ${plata(totalReciente(x))}</div>
+    ${dv ? `<div class="list" style="margin-bottom:12px"><div class="row"><span>Precio de lista</span><b>${plata(dv.lista)} por paquete</b></div><div class="row"><span>Le cobraste</span><b>${plata(dv.cobra)} por paquete</b></div><div class="row"><span>Descuento</span><b>${Math.round(dv.pct * 100)}% (${plata(dv.uno * (Number(x.cantidad) || 1))})</b></div></div>${dv.esp ? '<div class="k" style="margin:-6px 0 12px">Lo comparo con el precio de lista de hoy: si lo cambiaste después de esta venta, el % puede variar un poco.</div>' : ''}` : ''}
     <div class="stack">
       ${x.estado === 'Pendiente' && !x.anulada && x.origen === 'compu' ? `<button class="btn" data-h="pagada">Marcar como cobrada</button>` : ''}
       ${x.estado === 'Reservado' && !x.anulada ? `<div class="k">Reservada: todavía no cuenta como venta.</div><button class="btn" data-h="entregar"><i class="ti ti-check"></i> Se la entregué y me pagó</button><button class="btn sec" data-h="entregarDebe">Se la entregué, me debe</button>` : ''}
@@ -2497,6 +2507,40 @@ function promoVeredicto(){
   if (vendido >= pagado && ganMes > 0) return { ok: true, txt: 'Sí: ya recuperaste lo que pagaste por el lote ' + l.id + ' y el mes da ganancia.', pct, ganMes, l };
   if (vendido < pagado) return { ok: false, txt: 'Todavía no: ' + (ocultar ? 'te falta vender un poco más' : 'te faltan ' + plata(pagado - vendido) + ' de ventas') + ' para recuperar lo que pagaste por el lote ' + l.id + '.', pct, ganMes, l };
   return { ok: false, txt: 'Todavía no: el mes todavía no da ganancia real.', pct, ganMes, l };
+}
+function espPct(p, precio){
+  const l = Number(p.precio) || 0;
+  if (!(precio > 0) || !(l > 0) || precio === l) return '';
+  return precio < l ? `<span style="color:${REF_COL.warn}">· −${Math.round((1 - precio / l) * 100)}%</span>` : `<span style="color:${REF_COL.ok}">· +${Math.round((precio / l - 1) * 100)}%</span>`;
+}
+function espInfo(p, precio, n){
+  const l = Number(p.precio) || 0, c = Number(p.costo) || 0; n = Number(n) || 1;
+  if (!(precio > 0) || !(l > 0)) return 'Escribí cuánto le cobrás y te digo cuánto descuento le hacés.';
+  const gan = c > 0 ? precio - c : null;
+  const g = gan === null ? '' : gan > 0 ? ` Igual ganás ${plata(gan)} por paquete (${Math.round(gan / precio * 100)}%).` : ` <span style="color:${REF_COL.bad};font-weight:600">Queda por debajo del costo (${plata(c)}): perdés ${plata(-gan)} por paquete.</span>`;
+  if (precio >= l) return (precio === l ? 'Es el precio de lista.' : 'Cobrás ' + plata(precio - l) + ' más que el precio de lista.') + g;
+  return `Le hacés un <b>${Math.round((1 - precio / l) * 100)}% de descuento</b>: ${plata(l - precio)} menos por paquete${n > 1 ? ', ' + plata((l - precio) * n) + ' en total' : ''}.` + g;
+}
+function espChipEst(col, on){ const ce = REF_COL[col]; return `display:inline-flex;align-items:center;gap:6px;background:${on ? ce : ce + '1f'};border:1.5px solid ${ce};color:${on ? (col === 'warn' ? '#2B2410' : '#fff') : 'var(--tinta)'};font-weight:600`; }
+function espSug(p, n){
+  const l = Number(p.precio) || 0, c = Number(p.costo) || 0; n = Number(n) || 1;
+  if (!(l > 0)) return '';
+  const rec = refRecomendado(l * n), r = plataLibre(), min = Number((D.promos || {}).gananciaMin) || .15;
+  const exc = rec.ops.indexOf(.15) >= 0;
+  const ops = exc ? [.05, .1, .15] : [.03, .05, .1];
+  const opc = ops.map((x, i) => {
+    const pr = Math.round(l * (1 - x) / 100) * 100, m = c > 0 ? (pr - c) / pr : null, deja = (l - pr) * n;
+    let col;
+    if (m !== null && m < min) col = 'bad';
+    else if (r.estado === 'fuerte') col = i === 0 ? 'warn' : 'bad';
+    else if (deja <= r.libre) col = r.estado === 'crecer' && i === ops.length - 1 ? 'warn' : 'ok';
+    else col = 'warn';
+    return { x, pr, col };
+  });
+  const verdes = opc.filter(o => o.col === 'ok'), sug = verdes.length ? verdes[verdes.length - 1] : opc.find(o => o.col === 'warn');
+  return `<div style="margin-top:8px">${semFijo(rec.est[0], rec.est[2])}</div>
+    <div class="chips" style="margin-top:8px">${opc.map(o => { const on = Number(V.especial) === o.pr; return `<button class="chip" data-a="espSug" data-v="${o.pr}" data-col="${o.col}" aria-pressed="${on}" style="${espChipEst(o.col, on)}">${o === sug ? '<i class="ti ti-star-filled"></i>' : ''}${Math.round(o.x * 100)}% · ${plata(o.pr)}</button>`; }).join('')}</div>
+    <div class="k" style="margin-top:6px">${sug ? `<i class="ti ti-star"></i> Te sugiero ${Math.round(sug.x * 100)}%${sug.col === 'ok' ? ': es el más alto en verde' : ': es el que menos afecta al negocio hoy'}. En rojo, te deja por debajo de tu ganancia mínima del ${Math.round(min * 100)}% o frena al negocio.` : 'Hoy cualquier descuento te deja por debajo de tu ganancia mínima o frena al negocio. Si igual querés, escribí el precio.'}</div>`;
 }
 function hojaProgRef(){
   const quien = V.cliente.trim(), bruto = (V.otros || []).concat(V.producto ? [{ producto: V.producto, cantidad: V.cantidad }] : []).reduce((a, l) => a + (Number((prod(l.producto) || {}).precio) || 0) * (Number(l.cantidad) || 0), 0);
@@ -4833,7 +4877,7 @@ function enlazar(){
   const ic = $('#inCliente');
   if (ic) ic.oninput = () => { V.cliente = ic.value; const pos = ic.selectionStart; pintar(); const n = $('#inCliente'); n.focus(); n.setSelectionRange(pos, pos); };
   const ie = $('#inEspecial');
-  if (ie) ie.oninput = () => { V.especial = ie.value.replace(/\D/g, ''); const bt = $('#btGuardar'); const p = prod(V.producto); if (bt && p) bt.textContent = textoGuardar(p, (Number(V.especial) || p.precio) * V.cantidad + totalOtros()); };
+  if (ie) ie.oninput = () => { V.especial = ie.value.replace(/\D/g, ''); const bt = $('#btGuardar'); const p = prod(V.producto); if (bt && p) bt.textContent = textoGuardar(p, (Number(V.especial) || p.precio) * V.cantidad + totalOtros()); if (p) { const ei = $('#espInfo'), ep = $('#espPct'); if (ei) ei.innerHTML = espInfo(p, Number(V.especial), V.cantidad); if (ep) ep.innerHTML = espPct(p, Number(V.especial)); document.querySelectorAll('[data-a=espSug]').forEach(b => { const on = Number(b.dataset.v) === Number(V.especial); b.setAttribute('aria-pressed', on); b.style.cssText = espChipEst(b.dataset.col, on); }); } };
   const ifch = $('#inFecha'); if (ifch) ifch.onchange = () => V.fecha = ifch.value;
   const mc = $('#metCrecer'); if (mc) mc.oninput = () => { $('#metCrecerTxt').textContent = mc.value + '%'; };
   const rs = $('#retSim'); if (rs) { const r = plataLibre(); rs.oninput = () => { $('#retSimTxt').textContent = plata(Number(rs.value)); $('#retSimSem').innerHTML = semHtml(semRetiro(Number(rs.value), r)); }; }
@@ -4917,6 +4961,7 @@ async function accion(a, el){
     case 'cancelarEdicion': V = nuevaVenta(); return ir('ventas');
     case 'filtroV': filtroVentas = d.f; return pintar();
     case 'venta': return hojaVenta(Number(d.i));
+    case 'espSug': V.especial = String(d.v); return pintar();
     case 'filtroC': filtroClientes = d.f; return pintar();
     case 'abrirCli': abierto = d.c; return pintar();
     case 'nuevoCli': return hojaCliente(null);
@@ -5274,6 +5319,8 @@ const CM_AYUDA = [
   { en: ['ventas'], p: '¿Cómo entrego una reserva?', r: 'Ventas → <b>Reservadas</b> → la venta → «Se la entregué y me pagó» o «Se la entregué, me debe». Pasa a ser venta con la fecha de ese día.', k: 'entregar reserva reservada' },
   { en: ['ventas'], p: 'Una venta aparece dos veces', r: 'Se cargó dos veces: anulá una de las dos.', k: 'duplicada repetida dos veces doble' },
   { en: ['inicio', 'mas:deben'], p: '¿Dónde veo quién me debe?', r: 'Tocando <b>Te deben</b> en el Inicio. Los que más deben aparecen primero. También en Más → Caja y retiros → <b>Para el próximo lote</b>: la fila «Si cobrás lo que te deben» dice cuántas personas son, y si la tocás te llevo a Ventas → <b>A cobrar</b>.', ir: 'mas:deben', k: 'deben deuda fiado quien cuantas personas a cobrar' },
+  { en: ['ventas'], p: '¿Cómo veo cuánto descuento le hice a un cliente?', r: 'En <b>Ventas</b>, las ventas con descuento o precio especial dicen el % debajo del monto. Si tocás la venta ves el precio de lista, lo que le cobraste por paquete y cuánto descontaste en total. En las de precio especial lo comparo con el precio de lista de hoy: si lo cambiaste después, el % puede variar un poco.', ir: 'ventas', k: 'descuento cuanto descuento le hice porcentaje precio especial diferencia lista cobre' },
+  { en: ['vender'], p: '¿Cuánto descuento le hago con precio especial?', r: 'Tocá <b>Precio especial</b> en Vender: arriba te muestro el mismo semáforo de referidos y tres precios ya calculados, en verde, amarillo o rojo según cómo está el negocio. La estrella es mi sugerencia; tocá uno y se completa solo. Mientras escribís el precio te digo el % de descuento, cuánto menos cobrás por paquete y cuánto ganás igual. Si queda por debajo del costo, te aviso en rojo.', ir: 'vender', k: 'precio especial descuento cuanto sugerencia semaforo rebaja barato costo perder' },
   { en: ['mas:caja'], p: '¿Por qué me dice que me falta plata para el próximo lote si voy a ganar?', r: 'Porque las primeras filas cuentan solo la plata que ya tenés: lo cobrado y, después, lo que te deben. Lo que todavía no vendiste aparece en la última fila, <b>Si además vendés todo lo que te queda</b>, que cuenta también lo que falta que llegue y te dice si te alcanza, cuánto te sobra, cuánto es ganancia y el margen. A medida que vendés, el «te faltan» baja.', ir: 'mas:caja', k: 'falta faltan alcanza proximo lote ganancia vendo todo confunde no me alcanza margen' },
   { en: ['mas:deben', 'clientes'], p: '¿Cómo le recuerdo a alguien que me debe?', r: 'Te deben → <b>Recordarle por WhatsApp</b>: abre WhatsApp con un mensaje amable ya escrito, con el detalle y el total. Revisalo antes de mandarlo.', ir: 'mas:deben', k: 'recordar cobrar whatsapp mensaje deuda' },
   { en: ['clientes'], p: '¿A quién le escribo hoy?', r: 'Clientes → filtro <b>Escribir hoy</b> → WhatsApp con el mensaje armado. La app calcula cuándo se le termina a cada cliente lo que compró.', ir: 'clientes', k: 'escribir hoy cliente mensaje recompra volver' },
