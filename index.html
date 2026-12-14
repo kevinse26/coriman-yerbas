@@ -423,7 +423,7 @@ body #cm.moviendo{z-index:62}
 <div id="cm"></div>
 <script>
 const ENVIVO = typeof google !== 'undefined' && google.script && google.script.run;
-const VERSION = '2026.12.14a';
+const VERSION = '2026.12.14b';
 const NEGOCIO0 = document.getElementById('navMarca').textContent.trim(), TITULO0 = document.title;
 let NEGOCIO = NEGOCIO0; try { NEGOCIO = localStorage.getItem('yerba_negocio') || NEGOCIO0; } catch (e) {}
 function ponerNombre(){
@@ -1115,6 +1115,7 @@ function novedades(){
 }
 function novItems(){
   return [
+    ['2026-12-14b', 'ti-pencil', '<b>Cambiá el nombre o el tamaño:</b> en Más → Precios y stock, el lápiz de cada yerba le cambia el nombre en todos lados (ventas, lotes y precios). Si te equivocaste de tamaño, lo pasás a medio kilo o a 1 kilo y cada paquete sigue costando lo mismo.'],
     ['2026-12-14a', 'ti-alert-triangle', '<b>¿Hubo problemas con el pedido?</b> En Más → Lotes, cada lote tiene un triángulo al lado del lápiz. Tocalo si te trajeron otra cosa o te cobraron distinto: marcás qué llegó, qué no llegó y qué te trajeron en su lugar, y arriba ves al toque quién le debe a quién. Si llegaron menos de los que esperabas, te pregunto si los que faltan siguen en camino o no van a llegar.'],
     ['2026-12-14a', 'ti-scale', '<b>Vos decidís qué hacer con la diferencia:</b> si te queda plata a favor, te pregunto si la repartís en el costo de las yerbas, la guardás en la caja o se la devolvés al proveedor. Si el proveedor te debe a vos, elegís que te la devuelva, repartirla o darla por perdida. Antes de elegir te explico qué pasa en cada caso.'],
     ['2026-12-14a', 'ti-cash', '<b>Lo que le debés al proveedor, aparte:</b> esa plata sigue en tu caja hasta que toques <b>Ya le pagué</b>. Recién ahí se descuenta, así siempre ves lo que tenés de verdad.'],
@@ -4886,7 +4887,7 @@ function vPrecios(){
     const marg = p.costo ? (p.precio - p.costo) / p.costo : 0;
     return `<div class="card" data-menu="menuYerba" data-p="${esc(p.nombre)}"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
       <div style="display:flex;gap:10px;align-items:flex-start;min-width:0">${fotoCuadro(p)}<div style="min-width:0"><div style="font-weight:600;font-size:16px">${esc(p.nombre)}${!agrupar && cats.length > 1 ? ` <span class="k" style="font-weight:400">· ${esc(catDe(p))}</span>` : ''}</div><button class="k" data-a="costo" data-p="${esc(p.nombre)}" style="background:none;border:0;padding:0;text-align:left;font-family:inherit;cursor:pointer">Te cuesta <span style="text-decoration:underline dotted">${p.costo ? pesos(p.costo) : 'sin costo'}</span>${p.costo && p.precio ? ', ganás ' + Math.round(marg * 100) + '%' : ''}${p.sugerido ? ', sugerido ' + pesos(p.sugerido) : ''}</button>${refTxt(p) ? `<div class="k">${esc(refTxt(p))}</div>` : ''}</div></div>
-      <button class="bico rojo" data-a="quitarYerba" data-p="${esc(p.nombre)}" aria-label="Eliminar ${esc(corto(p.nombre))}" title="Eliminar (ya no la vendo)" style="margin:-4px -6px 0 0"><i class="ti ti-trash"></i></button></div>
+      <span style="display:flex;gap:2px;margin:-4px -6px 0 0;flex-shrink:0"><button class="bico" data-a="editarYerba" data-p="${esc(p.nombre)}" aria-label="Cambiar el nombre de ${esc(corto(p.nombre))}" title="Cambiar nombre o tamaño"><i class="ti ti-pencil"></i></button><button class="bico rojo" data-a="quitarYerba" data-p="${esc(p.nombre)}" aria-label="Eliminar ${esc(corto(p.nombre))}" title="Eliminar (ya no la vendo)"><i class="ti ti-trash"></i></button></span></div>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
       <div class="k ${p.stock <= 0 ? 'bad' : p.stock <= 5 ? 'warn' : ''}">Stock: ${p.stock <= 0 ? 'sin stock' : cant(p.stock) + ' paquetes'}</div>
       <button class="chip" data-a="precio" data-p="${esc(p.nombre)}">${p.precio ? pesos(p.precio) : 'Poner precio'}</button></div></div>`; };
@@ -4901,7 +4902,7 @@ function vPrecios(){
   <div class="chips" style="margin:8px 0 12px">${est.map(x => `<button class="chip ${FP.est === x[0] ? 'on' : ''}" data-a="fP" data-k="est" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>
   ${hayFotos() ? '<button class="btn sec chico" data-a="fichaNueva" style="margin-bottom:12px"><i class="ti ti-camera-plus"></i> Agregar una yerba con foto</button>' : ''}
   ${cuerpo}
-  <div class="k" style="margin-top:10px">Al cambiar un precio, el anterior queda guardado: las ventas viejas no cambian. Con el tachito rojo se elimina una yerba que ya no vendés (si la volvés a traer, cargala en un lote nuevo y vuelve a aparecer). Tocando «Te cuesta» corregís lo que te cobra el proveedor. Dejando apretado un producto aparecen las opciones: cambiar precio, cambiar categoría o eliminar. Con <b>Importar</b> traés tus productos y precios desde tu propio Excel.</div>`;
+  <div class="k" style="margin-top:10px">Al cambiar un precio, el anterior queda guardado: las ventas viejas no cambian. Con el tachito rojo se elimina una yerba que ya no vendés (si la volvés a traer, cargala en un lote nuevo y vuelve a aparecer). Con el lápiz le cambiás el nombre o el tamaño y se actualiza en todos lados. Tocando «Te cuesta» corregís lo que te cobra el proveedor. Dejando apretado un producto aparecen las opciones: cambiar precio, cambiar categoría o eliminar. Con <b>Importar</b> traés tus productos y precios desde tu propio Excel.</div>`;
 }
 const SIN_CAT = 'Sin categoría';
 const catDe = p => (p && p.categoria || '').trim() || SIN_CAT;
@@ -4937,6 +4938,39 @@ function hojaCategoria(nombre){
       $('#cOk').disabled = true;
       try { await llamar('cambiarCategoria', nombre, v); cerrarHoja(); toast(v ? 'Categoría: ' + v : 'Sin categoría'); await recargar(); }
       catch (e) { $('#cOk').disabled = false; error(e); }
+    };
+  });
+}
+function hojaNombre(nombre){
+  const p = prod(nombre); if (!p) return;
+  if (SIN_RED) return toast('Sin conexión: para cambiar el nombre necesitás internet');
+  let pres = p.presentacion === '500g' || p.peso === 0.5 ? '500g' : '1kg';
+  const armar = () => { let b = $('#rNom').value.trim().replace(/\s+/g, ' ').replace(/\s*\b(1\s?kg|500\s?g)$/i, ''); b = b.charAt(0).toUpperCase() + b.slice(1); return b; };
+  const pintarVa = () => { const b = armar(); $('#rVa').innerHTML = b ? 'Va a quedar: <b>' + esc(b) + '</b>' + (pres === '500g' ? ' · medio kilo' : ' · 1 kilo') : 'Poné el nombre.'; };
+  hoja(`<h2>Cambiar nombre o tamaño</h2><div class="stack">
+    <label class="campo"><span>Nombre</span><input id="rNom" value="${esc(corto(p.nombre))}" autocomplete="off" maxlength="60"></label>
+    <div><div class="k" style="margin-bottom:4px">Tamaño de cada paquete</div><div class="chips">${[['1kg', '1 kilo'], ['500g', 'Medio kilo']].map(o => `<button class="chip ${pres === o[0] ? 'on' : ''}" data-rp="${o[0]}">${o[1]}</button>`).join('')}</div></div>
+    <div class="k" id="rVa"></div>
+    <div class="k">El nombre cambia en todos lados: ventas, lotes, precios y stock. Lo que ya vendiste y lo que te costó no cambia. Si cambiás el tamaño, cada paquete sigue costando lo mismo y se corrigen los kilos.</div>
+    <button class="btn" id="rOk">Guardar</button><button class="btn sec" onclick="pedirCerrarHoja()">Cancelar</button></div>`, c => {
+    $('#rNom').oninput = () => { HOJA_SUCIA = true; pintarVa(); };
+    c.querySelectorAll('[data-rp]').forEach(b => b.onclick = () => { pres = b.dataset.rp; HOJA_SUCIA = true; c.querySelectorAll('[data-rp]').forEach(x => x.classList.toggle('on', x === b)); pintarVa(); });
+    pintarVa();
+    $('#rOk').onclick = async () => {
+      const b = armar(); if (!b) return toast('Poné el nombre');
+      const d = { nombre: b, presentacion: pres };
+      $('#rOk').disabled = true;
+      try {
+        let r = await llamar('renombrarProducto', nombre, d);
+        if (r && r.ok === false && r.oculta) {
+          const si = await confirmar('Ya tenés «' + corto(r.oculta) + '» eliminada', 'Está oculta y nunca se usó: no tiene ventas, lotes ni stock. Si seguís, se borra y esta pasa a llamarse así.', 'Sí, usar ese nombre');
+          if (!si) { $('#rOk').disabled = false; return; }
+          r = await llamar('renombrarProducto', nombre, Object.assign({ reemplazar: true }, d));
+        }
+        cerrarHoja();
+        toast(r && r.igual ? 'No cambió nada' : 'Ahora se llama ' + corto(r.nombre));
+        await recargar();
+      } catch (e) { $('#rOk').disabled = false; error(e); }
     };
   });
 }
@@ -5506,6 +5540,7 @@ async function accion(a, el){
     case 'fP': FP[d.k] = d.v; return pintar();
     case 'fV': FV[d.k] = d.v; return pintar();
     case 'categoria': return hojaCategoria(d.p);
+    case 'editarYerba': return hojaNombre(d.p);
     case 'importar': return hojaImportar(d.t);
     case 'ctVista': CT.vista = d.v; CT.sel = ''; return pintar();
     case 'ctBajar': case 'ctCompartir': { const r = datosContador(); if (!r) return;
@@ -5655,6 +5690,7 @@ async function accion(a, el){
       toast('Elegí a ' + d.c + ' en WhatsApp'); return abrir(wa('', msg)); }
     case 'menuYerba': { const p = prod(d.p); if (!p) return;
       return hojaMenu(p.nombre, 'Stock: ' + (p.stock > 0 ? cant(p.stock) + ' paquetes' : 'sin stock') + (p.precio ? ' · ' + pesos(p.precio) : ''), [
+        { a: 'editarYerba', i: 'ti-pencil', t: 'Cambiar nombre o tamaño' },
         { a: 'precio', i: 'ti-tag', t: p.precio ? 'Cambiar precio' : 'Poner precio' },
         { a: 'costo', i: 'ti-receipt', t: 'Cambiar lo que te cuesta' },
         { a: 'categoria', i: 'ti-category', t: p.categoria ? 'Cambiar categoría (' + p.categoria + ')' : 'Ponerle categoría' }].concat(hayFotos() ? [{ a: 'ficha', i: 'ti-camera', t: fotoDe(p.nombre) ? 'Cambiar foto o código' : 'Ponerle foto o código' }] : []).concat([
@@ -5973,6 +6009,7 @@ const CM_AYUDA = [
   { en: ['mas:lotes', 'mas:precios'], p: '¿Cómo cargo la mercadería que ya tenía antes de usar la app?', r: 'Cargá un lote con esos yerbas y lo que te costaron (Más → Lotes → Nuevo).', ir: 'mas:lotes', k: 'inicial antes tenia empezar arrancar mercaderia existente' },
   { en: ['mas:precios'], p: '¿Cómo pongo la misma ganancia a todo?', r: 'Más → Precios y stock → <b>Ganancia</b>. Elegís a qué productos (todos o una categoría), ponés el %, y la app calcula el sugerido de cada uno. Podés guardar los precios nuevos, cambiar alguno a mano, o solo cambiar el %.', ir: 'mas:precios', k: 'ganancia todos porcentaje general masivo margen categoria' },
   { en: ['mas:precios'], p: '¿Qué es el precio sugerido?', r: 'Es el precio para llegar a la ganancia que querés, según el costo. Lo ves al tocar el precio en Precios y stock.', k: 'sugerido precio margen' },
+  { en: ['mas:precios'], p: '¿Cómo le cambio el nombre a una yerba?', r: 'Más → Precios y stock → tocá el lápiz <i class="ti ti-pencil"></i> de esa yerba. Cambiás el nombre y si es de 1 kilo o de medio kilo, y se actualiza en todos lados: ventas, lotes, precios y stock. Lo que ya vendiste y lo que te costó no cambia.', ir: 'mas:precios', k: 'nombre renombrar cambiar nombre editar lapiz tamaño medio kilo 500 mal escrito' },
   { en: ['mas:precios'], p: '¿Cómo pongo categorías?', r: 'Más → Precios y stock → dejá apretado el yerba → <b>Ponerle categoría</b>.', ir: 'mas:precios', k: 'categoria categorias agrupar filtrar' },
   { en: ['mas:precios', 'inicio'], p: '¿Dónde veo cuánto stock me queda?', r: 'En el Inicio, en Stock, o en Más → <b>Precios y stock</b>.', ir: 'mas:precios', k: 'stock queda cuanto tengo inventario' },
   { en: ['mas:gastos'], p: '¿Qué cuenta como gasto?', r: 'Envíos, packaging, publicidad, comisiones, regalos y promociones u otros. La compra de mercadería no: eso va en Lotes.', k: 'cuenta gasto tipos mercaderia' },
