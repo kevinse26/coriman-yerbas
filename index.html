@@ -178,6 +178,10 @@ html.marco-cel body>*:not(#marcoCel){display:none!important}
   .velo{align-items:center;padding:20px}
   .hoja{border-radius:22px;max-height:86vh;max-width:560px;padding-bottom:18px}
 }
+@media (min-width: 1024px){
+  .hoja.pb-ancha{max-width:980px}
+  .hoja.pb-ancha #pbYerbas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+}
 @media (min-width: 900px){
   .app{max-width:1000px}
   .dos-col{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:start}
@@ -419,7 +423,7 @@ body #cm.moviendo{z-index:62}
 <div id="cm"></div>
 <script>
 const ENVIVO = typeof google !== 'undefined' && google.script && google.script.run;
-const VERSION = '2026.12.08p';
+const VERSION = '2026.12.14a';
 const NEGOCIO0 = document.getElementById('navMarca').textContent.trim(), TITULO0 = document.title;
 let NEGOCIO = NEGOCIO0; try { NEGOCIO = localStorage.getItem('yerba_negocio') || NEGOCIO0; } catch (e) {}
 function ponerNombre(){
@@ -935,6 +939,32 @@ function preguntar(){
     document.body.appendChild(d);
   });
 }
+function opcionesDiferencia(saldo){
+  const m = pesos(Math.abs(saldo));
+  if (saldo < 0) return { titulo: 'Tenés una diferencia a tu favor de ' + m + '. ¿Qué querés hacer?', ops: [
+    { v: 'repartir', t: 'Repartirla en el costo de las yerbas', x: 'El lote pasa a costar lo que pagaste de verdad: cada yerba del lote te sale un poco más barata. Las ventas que ya hiciste de este lote muestran un poco más de ganancia.', listo: 'Repartí ' + m + ' en el costo: las yerbas del lote te salen más baratas.' },
+    { v: 'caja', t: 'Guardarla a tu favor en la caja', x: 'No se la devolvés al proveedor: los ' + m + ' se suman a tu ganancia. El costo de las yerbas no cambia.', listo: 'Listo: los ' + m + ' se sumaron a tu ganancia.' },
+    { v: 'devolver', t: 'Se la debés y se la vas a devolver', x: 'Queda anotado que le debés ' + m + '. La plata sigue en tu caja hasta que toques «Ya le pagué»: ahí se descuenta.', listo: 'Quedó anotado que le debés ' + m + ' al proveedor.' }] };
+  return { titulo: 'El proveedor te debe ' + m + '. ¿Qué querés hacer?', ops: [
+    { v: 'favor', t: 'Que te lo devuelva o usarlo en el próximo pedido', x: 'Queda a tu favor con el proveedor. Cuando cargues el próximo lote lo podés usar como parte del pago.', listo: 'Te quedan ' + m + ' a favor con el proveedor.' },
+    { v: 'repartir', t: 'Repartirlo en el costo de las yerbas', x: 'Lo das por pagado: cada yerba del lote te sale un poco más cara. Las ventas que ya hiciste de este lote muestran un poco menos de ganancia.', listo: 'Repartí ' + m + ' en el costo: las yerbas del lote te salen más caras.' },
+    { v: 'perdido', t: 'Darlo por perdido', x: 'El proveedor no te lo va a devolver: los ' + m + ' quedan como gasto y bajan tu ganancia. El costo de las yerbas no cambia.', listo: 'Los ' + m + ' quedaron como gasto.' }] };
+}
+function elegirDiferencia(saldo){
+  return new Promise(ok => {
+    const viejo = $('#confirmar'); if (viejo) viejo.remove();
+    const o = opcionesDiferencia(saldo);
+    const d = document.createElement('div'); d.id = 'confirmar'; d.className = 'velo'; d.style.zIndex = '70';
+    d.innerHTML = `<div class="hoja" role="alertdialog" aria-modal="true" style="max-width:460px"><div style="font-size:17px;font-weight:700;line-height:1.4;margin:4px 0 12px">${esc(o.titulo)}</div>
+      <div class="stack">${o.ops.map((x, i) => `<button class="card" data-i="${i}" style="text-align:left;cursor:pointer;border:1.5px solid var(--linea, rgba(127,127,127,.35));padding:12px 14px"><b style="font-size:15px">${esc(x.t)}</b><div class="k" style="margin-top:4px;line-height:1.4">${esc(x.x)}</div></button>`).join('')}
+      <button class="btn sec" data-i="-1">Revisar</button></div></div>`;
+    const fin = r => { d.remove(); ok(r); };
+    d.onclick = ev => { if (ev.target === d) fin(null); };
+    d.querySelectorAll('[data-i]').forEach(b => b.onclick = () => fin(b.dataset.i === '-1' ? null : o.ops[+b.dataset.i]));
+    document.body.appendChild(d);
+    const b = d.querySelector('[data-i="0"]'); if (b) b.focus();
+  });
+}
 function pedirOk(texto, si, no){
   return new Promise(ok => {
     const viejo = $('#confirmar'); if (viejo) viejo.remove();
@@ -1085,6 +1115,14 @@ function novedades(){
 }
 function novItems(){
   return [
+    ['2026-12-14a', 'ti-alert-triangle', '<b>¿Hubo problemas con el pedido?</b> En Más → Lotes, cada lote tiene un triángulo al lado del lápiz. Tocalo si te trajeron otra cosa o te cobraron distinto: marcás qué llegó, qué no llegó y qué te trajeron en su lugar, y arriba ves al toque quién le debe a quién. Si llegaron menos de los que esperabas, te pregunto si los que faltan siguen en camino o no van a llegar.'],
+    ['2026-12-14a', 'ti-scale', '<b>Vos decidís qué hacer con la diferencia:</b> si te queda plata a favor, te pregunto si la repartís en el costo de las yerbas, la guardás en la caja o se la devolvés al proveedor. Si el proveedor te debe a vos, elegís que te la devuelva, repartirla o darla por perdida. Antes de elegir te explico qué pasa en cada caso.'],
+    ['2026-12-14a', 'ti-cash', '<b>Lo que le debés al proveedor, aparte:</b> esa plata sigue en tu caja hasta que toques <b>Ya le pagué</b>. Recién ahí se descuenta, así siempre ves lo que tenés de verdad.'],
+    ['2026-12-14a', 'ti-list-details', '<b>Ventas por lote o por mes:</b> en Ventas elegí <b>Por lote</b> o <b>Por mes</b> y ves cuánto vendiste, cobraste y te deben en cada uno. Con <b>Todas</b> volvés a ver todo junto.'],
+    ['2026-12-14a', 'ti-receipt', '<b>Costos más fáciles:</b> en los lotes ponés lo que te cobraron <b>por paquete</b>, sea de 1 kg o de medio, y la app hace el resto. En Precios y stock tocá «Te cuesta» para corregirlo, y si un lote se borra o algo no llega, el precio queda guardado para comparar.'],
+    ['2026-12-14a', 'ti-arrow-back-up', '<b>Deshacer «Llegaron»:</b> si marcaste que llegó algo por error, en la tarjeta del lote tocá <b>Deshacer</b> al lado y vuelve a figurar como que falta que llegue.'],
+    ['2026-12-14a', 'ti-confetti', '<b>Sorteos con baile:</b> mientras giran los nombres, Cashimiro baila la Macarena hasta que sale el ganador.'],
+    ['2026-12-14a', 'ti-message-chatbot', '<b>Cashimiro más discreto:</b> su saludo se cierra solo si tocás en cualquier otro lado. Y cuando algo se está terminando, te avisa con un «¡Ojitooo!».'],
     ['2026-12-08p', 'ti-layout-grid', '<b>Catálogo con fotos:</b> en Más → Precios y stock tocá el cuadradito con la cámara para sacarle una foto a cada yerba y, si querés, escanear su código. También podés agregar una yerba nueva con foto, nombre y código. Después, en Vender, el botón <b>Catálogo</b> te muestra cada yerba con su foto: la reconocés de un vistazo aunque no te acuerdes el nombre.'],
     ['2026-12-08n', 'ti-discount', '<b>Descuentos a la vista:</b> en Ventas, las ventas con descuento o precio especial muestran el % al lado del monto, y si las tocás ves el precio de lista, lo que cobraste y cuánto descontaste. En Vender, al poner un <b>precio especial</b> te muestro al toque el % de descuento y cuánto ganás igual, y te sugiero precios con el mismo semáforo de referidos.'],
     ['2026-12-08k', 'ti-calculator', '<b>Próximo lote más claro:</b> en Caja, además de lo que te falta con lo que cobraste hoy, ves <b>si vendés todo lo que te queda</b>: cuánto vale, cuánto es ganancia y el margen. Así no te asustás con el «te faltan». El gráfico también lo muestra, en verde. En «Si cobrás lo que te deben» ves cuántas personas son, y si lo tocás te llevo a Ventas → A cobrar.'],
@@ -1095,7 +1133,7 @@ function novItems(){
     ['2026-12-08i', 'ti-filter', '<b>Ventas con más filtros:</b> Referidos y Sorteos y regalos. En cada venta ves de parte de quién vino el cliente.'],
     ['2026-12-08i', 'ti-layout-list', '<b>Vender más corto:</b> las yerbas sin stock quedan en una fila chiquita abajo, así scrolleás menos.'],
     D && refOn() ? ['2026-12-08i', 'ti-bell-ringing', '<b>Descuento de referido que no se olvida:</b> si dejaste pendiente el premio de quien te recomendó, te lo recuerdo en cada venta hasta que lo apliques, o hasta que toques «No volver a mostrar».'] : null,
-    ['2026-12-08a', 'ti-crown', '<b>Cashimiro con refranes:</b> si superás tu meta te devuelve la corona que se te cayó, si das en el clavo te lo festeja, y si un lote sale al horno te ayuda a arreglarlo. Te avisa con «¡Ojo al piojo!» cuando algo se termina, te dice «¡Al toque!» al guardar una venta y más. En Más → Asistente elegís si te dice papi, mami o tu nombre.'],
+    ['2026-12-08a', 'ti-crown', '<b>Cashimiro con refranes:</b> si superás tu meta te devuelve la corona que se te cayó, si das en el clavo te lo festeja, y si un lote sale al horno te ayuda a arreglarlo. Te avisa con «¡Ojitooo!» cuando algo se termina, te dice «¡Al toque!» al guardar una venta y más. En Más → Asistente elegís si te dice papi, mami o tu nombre.'],
     ['2026-12-08i', 'ti-confetti', '<b>Sorteos</b>, en Más: los clientes con 5 compras o más entran solos, o hacé un <b>sorteo especial</b> con todos. Ahora podés <b>sortear premios distintos</b> en el mismo sorteo (en cada vuelta sale un premio y un ganador al azar) y, al guardar, <b>anotás todos los premios en Ventas de una vez</b>: los encontrás con el filtro Sorteos y regalos. Hay un <b>Modo sorteo</b> para grabar sin que se vea la plata. Cashimiro se sorprende con cada ganador, lo felicita y te pregunta si vamos por la otra vuelta.'],
     ['2026-12-08h', 'ti-cash', '<b>Diferencias que se arreglan:</b> en Caja → Diferencias y cierres tocá el lote que pagaste de más. Si el proveedor te devolvió la plata, un toque y la caja la suma sola. También lo corregís o lo dejás así.'],
     ['2026-12-08c', 'ti-traffic-lights', '<b>Referidos con semáforo:</b> al elegir el % para los dos, te muestro en verde, amarillo o rojo cómo está el negocio y qué te conviene: prudente, equilibrado o jugado para ganarte el cliente. Debajo de cada % te explico por qué. Cuando el negocio está excelente, las opciones pasan a 5, 10 y 15%.'],
@@ -1190,7 +1228,8 @@ function avisoCaja(){
 function avisoLote(l){
   const suma = numDe(l.control);
   if (!suma || !l.pagado) return 'Lote ' + l.id + ': ' + l.control + '.';
-  const dif = l.pagado - suma;
+  const fav = (D.porLlegar || []).filter(x => x.lote === l.id && x.estado === 'A favor' && x.producto === 'Saldo a favor').reduce((a, x) => a + (Number(x.monto) || 0), 0);
+  const dif = l.pagado - suma - fav;
   const lado = dif > 0 ? 'en contra (pagaste de más)' : 'a favor (pagaste de menos)';
   if (ocultar) return 'Lote ' + l.id + ': hay una diferencia ' + lado + ' entre lo que pagaste y lo que llegó. Tocá «Ver» para ver cuánto.';
   return 'Lote ' + l.id + ': pagaste ' + plata(l.pagado) + ' y lo que llegó vale ' + plata(suma) + ': ' + plata(Math.abs(dif)) + ' ' + lado + '.';
@@ -1201,6 +1240,12 @@ function enCamino(){ return (D.porLlegar || []).filter(x => x.estado === 'Por ll
 function aFavor(){ return favorDe().reduce((a, x) => a + (Number(x.monto) || 0), 0); }
 function conPendiente(l){ return pendDe(l.id).length > 0 || favorDe(l.id).length > 0; }
 function faltaTxt(id){ return pendDe(id).map(x => cant(x.paquetes) + ' ' + corto(x.producto)).join(' · '); }
+function leDebes(){ return (D.porLlegar || []).filter(x => x.estado === 'Le debés').reduce((a, x) => a + (Number(x.monto) || 0), 0); }
+function avisoDeuda(){
+  const m = leDebes(); if (!(m > 0)) return '';
+  const ids = [...new Set((D.porLlegar || []).filter(x => x.estado === 'Le debés').map(x => x.lote))];
+  return `<div class="aviso brasa" style="margin-top:10px"><i class="ti ti-receipt"></i><span style="flex:1">Le debés <b>${plata(m)}</b> al proveedor${ids.length === 1 ? ' (lote ' + esc(ids[0]) + ')' : ''}. Todavía está en tu caja: cuando toques <b>Ya le pagué</b>, se descuenta.${ids.length === 1 ? `<br><button class="chip" data-a="pagarSaldo" data-l="${esc(ids[0])}" style="margin-top:6px"><i class="ti ti-check"></i> Ya le pagué</button>` : ''}</span></div>`;
+}
 function partesPlata(k){
   const p = [['En caja', k.enCaja, '#4E7A2E'], ['En yerba sin vender', k.enStock, '#C08A2E'], ['Te deben', k.teDeben, '#3F78B5']];
   if (enCamino() > 0) p.push(['Pagado, falta que llegue', enCamino(), '#8A6FB0']);
@@ -1210,16 +1255,28 @@ function partesPlata(k){
 function bloquePend(l){
   const val = pendDe(l.id).reduce((a, x) => a + (Number(x.valor) || 0), 0);
   return `<div class="aviso sol" style="margin-top:8px;flex-direction:column;align-items:stretch;gap:8px"><span><i class="ti ti-truck-delivery"></i> <b>Falta que llegue:</b> ${esc(faltaTxt(l.id))}${ocultar ? '' : ' (' + pesos(val) + ')'}.</span>
-    <div class="chips"><button class="chip on" data-a="llegoParte" data-l="${esc(l.id)}"><i class="ti ti-package-import"></i> Llegó otra parte</button><button class="chip" data-a="noLlega" data-l="${esc(l.id)}">No va a llegar</button></div></div>`;
+    <div class="chips"><button class="chip on" data-a="llegoParte" data-l="${esc(l.id)}"><i class="ti ti-package-import"></i> Llegó otra parte</button><button class="chip" data-a="noLlega" data-l="${esc(l.id)}">No va a llegar</button><button class="chip" data-a="problemaPedido" data-l="${esc(l.id)}"><i class="ti ti-alert-triangle"></i> Hubo problemas</button></div></div>`;
 }
 function historialPL(l){
   const h = (D.porLlegar || []).filter(x => x.lote === l.id && x.estado !== 'Por llegar');
   if (!h.length) return '';
-  const t = x => x.estado === 'Llegó' ? 'Llegaron ' + cant(x.paquetes) + ' ' + corto(x.producto) + (x.fecha ? ' (' + fechaTxt(x.fecha) + ')' : '')
-    : 'No llegaron ' + cant(x.paquetes) + ' ' + corto(x.producto) + ': ' + (x.estado === 'Devuelto' ? 'te devolvieron ' + plata(x.monto)
+  const q = x => cant(x.paquetes) + ' ' + corto(x.producto);
+  const t = x => x.estado === 'Llegó' ? 'Llegaron ' + q(x) + (x.fecha ? ' (' + fechaTxt(x.fecha) + ')' : '')
+    : x.estado === 'Deshecho' ? 'Deshiciste que llegaron ' + q(x) + (x.fecha ? ' (' + fechaTxt(x.fecha) + ')' : '')
+    : x.estado === 'En su lugar' ? 'En su lugar te trajeron ' + q(x) + ' (' + plata(x.monto) + ')'
+    : x.estado === 'Cambiado' ? 'No llegaron ' + q(x) + ': te trajeron otra cosa en su lugar'
+    : x.estado === 'Le debés' ? 'Le debés ' + plata(x.monto) + ' al proveedor'
+    : x.estado === 'Le pagaste' ? 'Le pagaste ' + plata(x.monto) + ' al proveedor' + (x.fecha ? ' (' + fechaTxt(x.fecha) + ')' : '')
+    : x.estado === 'Te lo quedaste' ? 'Diferencia a tu favor: te quedaste ' + plata(x.monto) + ' como ganancia' + (x.fecha ? ' (' + fechaTxt(x.fecha) + ')' : '')
+    : x.estado === 'Lo diste por perdido' ? 'El proveedor te debía ' + plata(-x.monto) + ': lo diste por perdido' + (x.fecha ? ' (' + fechaTxt(x.fecha) + ')' : '')
+    : !(Number(x.paquetes) > 0) ? (x.estado === 'A favor' ? plata(x.monto) + ' a favor con el proveedor' : /^Usado en /.test(x.estado) ? plata(x.monto) + ' a favor, usado en el lote ' + x.estado.slice(9) : x.estado)
+    : 'No llegaron ' + q(x) + ': ' + (x.estado === 'Devuelto' ? 'te devolvieron ' + plata(x.monto)
       : x.estado === 'A favor' ? plata(x.monto) + ' a favor con el proveedor' : x.estado === 'Perdido' ? 'no te devolvieron nada'
       : /^Usado en /.test(x.estado) ? plata(x.monto) + ' a favor, usado en el lote ' + x.estado.slice(9) : x.estado);
-  return `<div class="k" style="margin-top:8px">${h.map(x => esc(t(x)) + (x.nota ? ' <i>(' + esc(x.nota) + ')</i>' : '')).join('<br>')}</div>`;
+  const chico = 'padding:2px 9px;font-size:12px;margin-left:4px';
+  const boton = x => x.estado === 'Llegó' && Number(x.paquetes) > 0 ? `<button class="chip" style="${chico}" data-a="deshacerLlego" data-l="${esc(l.id)}" data-p="${esc(x.producto)}" data-n="${esc(String(x.paquetes))}" data-f="${esc(x.fecha || '')}"><i class="ti ti-arrow-back-up"></i> Deshacer</button>`
+    : x.estado === 'Le debés' ? `<button class="chip" style="${chico}" data-a="pagarSaldo" data-l="${esc(l.id)}">Ya le pagué</button>` : '';
+  return `<div class="k" style="margin-top:8px;line-height:1.9">${h.map(x => (x.estado === 'Le debés' ? '<b class="bad">' + esc(t(x)) + '</b>' : esc(t(x))) + (x.nota ? ' <i>(' + esc(x.nota) + ')</i>' : '') + boton(x)).join('<br>')}</div>`;
 }
 function cantIn(v){ return Number(String(v == null ? '' : v).trim().replace(',', '.')) || 0; }
 function hojaLlego(l){
@@ -1286,6 +1343,229 @@ function hojaNoLlega(l){
       try { await recargar(); } catch (e) {}
       cerrarHoja();
       toast(op === 'favor' ? 'Listo: te quedan ' + pesos(aFavor()) + ' a favor con el proveedor' : op === 'devuelto' ? 'Listo: el lote quedó con lo que realmente pagaste' : 'Listo: anotado como perdido');
+    };
+  });
+}
+function loteDeCosto(nombre){ const ls = D.lotes.filter(l => (l.items || []).some(it => it.producto === nombre)); return ls.length ? ls[ls.length - 1] : null; }
+function refDe(nombre){ return (D.refCostos || {})[nombre] || null; }
+function refTxt(p){
+  const r = refDe(p.nombre); if (!r) return '';
+  if (p.costo && Math.round(r.costo) === Math.round(p.costo)) return '';
+  const l = loteDeCosto(p.nombre);
+  if (p.costo && l && String(l.fecha || '') > String(r.fecha || '')) return '';
+  return 'Te lo pasaron a ' + pesos(r.costo) + (r.fecha ? ' (' + fechaTxt(r.fecha) + ')' : '');
+}
+function hojaCosto(nombre){
+  const p = prod(nombre); if (!p) return;
+  const l = loteDeCosto(nombre), abierto = !!(l && l.estado === 'Abierto'), r = refDe(nombre);
+  let corregir = abierto;
+  const pintarC = () => {
+    $('#cQue').innerHTML = abierto ? `<div style="font-weight:600;margin-bottom:6px">¿Corrijo también el lote ${esc(l.id)}?</div>
+      <div class="chips"><button class="chip ${corregir ? 'on' : ''}" data-co="si">Sí, corregí el lote</button><button class="chip ${corregir ? '' : 'on'}" data-co="no">No, es para la próxima compra</button></div>
+      <div class="k" style="margin-top:6px">${corregir ? 'Lo que tenés ahora pasa a costar esto y se recalcula la ganancia del lote ' + esc(l.id) + '.' : 'Lo que ya tenés sigue con el costo de antes. El precio nuevo queda guardado para comparar y para el próximo pedido.'}</div>`
+      : `<div class="k">${l ? 'Lo que tenés vino del lote ' + esc(l.id) + ', que ya está cerrado: ese costo no cambia.' : 'Todavía no hay lotes con ' + esc(nombre) + '.'} El precio nuevo queda guardado para comparar y para el próximo pedido.</div>`;
+    $('#cQue').querySelectorAll('[data-co]').forEach(b => b.onclick = () => { corregir = b.dataset.co === 'si'; pintarC(); });
+  };
+  hoja(`<h2>Lo que te cuesta ${esc(nombre)}</h2><div class="stack">
+    <div class="k">Hoy figura ${p.costo ? pesos(p.costo) + ' por paquete' : 'sin costo'}${r ? '. Último precio que te pasaron: ' + pesos(r.costo) + (r.fecha ? ' (' + fechaTxt(r.fecha) + (r.proveedor ? ', ' + esc(r.proveedor) : '') + ')' : '') : ''}.</div>
+    <label class="campo"><span>¿Cuánto te cobran cada paquete?</span><input id="cCosto" inputmode="numeric" value="${p.costo ? Math.round(p.costo) : r ? Math.round(r.costo) : ''}"></label>
+    <div class="card" style="padding:10px 12px" id="cQue"></div>
+    <button class="btn" id="cOk">Guardar</button><button class="btn sec" onclick="pedirCerrarHoja()">Cancelar</button></div>`, () => {
+    pintarC();
+    $('#cOk').onclick = async () => {
+      const c = Number(String($('#cCosto').value).replace(/\D/g, ''));
+      if (!c) return toast('Poné cuánto te cobran cada paquete');
+      if (p.costo && (c > p.costo * 3 || c < p.costo / 3) && !(await pedirOk('Es muy distinto a lo de antes (' + pesos(p.costo) + '). ¿Es correcto ' + pesos(c) + '?'))) return;
+      if (SIN_RED) return toast('Sin conexión: para esto necesitás internet');
+      const conLote = abierto && corregir;
+      $('#cOk').disabled = true;
+      try { await llamar('cambiarCosto', nombre, c, conLote ? l.id : ''); cerrarHoja(); toast(conLote ? 'Listo: corregido en el lote ' + l.id : 'Listo: guardado para comparar'); await recargar(); }
+      catch (e) { $('#cOk').disabled = false; error(e); }
+    };
+  });
+}
+async function deshacerLlego(d){
+  const l = D.lotes.find(x => x.id === d.l); if (!l) return;
+  const x = (D.porLlegar || []).find(y => y.lote === d.l && y.estado === 'Llegó' && y.producto === d.p && String(y.paquetes) === String(d.n) && String(y.fecha || '') === String(d.f || ''));
+  if (!x) return toast('Eso ya no figura como llegado');
+  if (SIN_RED) return toast('Sin conexión: para esto necesitás internet');
+  if (!(await pedirOk('¿Deshacer que llegaron ' + cant(x.paquetes) + ' ' + x.producto + '? Se descuentan del stock y vuelven a figurar como que falta que lleguen.', 'Sí, deshacer', 'No'))) return;
+  try { await llamar('deshacerLlego', l.id, { producto: x.producto, paquetes: x.paquetes, fecha: x.fecha }); await recargar(); toast('Listo: vuelve a figurar como que falta que llegue'); }
+  catch (e) { error(e); }
+}
+async function pagarSaldo(id){
+  const m = (D.porLlegar || []).filter(x => x.lote === id && x.estado === 'Le debés').reduce((a, x) => a + (Number(x.monto) || 0), 0);
+  if (!m) return toast('Con ese lote no le debés nada al proveedor');
+  if (SIN_RED) return toast('Sin conexión: para esto necesitás internet');
+  if (!(await pedirOk('¿Ya le pagaste ' + pesos(m) + ' al proveedor?', 'Sí, ya le pagué', 'Todavía no'))) return;
+  try { await llamar('pagarSaldo', id); await recargar(); toast('Listo: anotado que le pagaste'); }
+  catch (e) { error(e); }
+}
+function hojaProblema(l){
+  const pe = pendDe(l.id);
+  let modo = '', signo = null;
+  const est = pe.map(x => ({ q: 'espera', n: cant(x.paquetes), resto: 'espera' }));
+  const restoDe = i => { const x = pe[i], n = cantIn(est[i].n); return est[i].q === 'llego' && n > 0 && n < x.paquetes - 0.001 ? Math.round((x.paquetes - n) * 100) / 100 : 0; };
+  const traj = [];
+  const pl = { mas: '', menos: '', dev: '', aparte: '' };
+  const num = v => Number(String(v == null ? '' : v).replace(/\D/g, '')) || 0;
+  const conYerbas = () => modo === 'yerbas' || modo === 'ambos';
+  const conPlata = () => modo === 'plata' || modo === 'ambos';
+  const pesoT = t => t.producto === '__nueva' ? pesoPres(t.nPres) : ((prod(t.producto) || {}).peso || 1);
+  const nomT = t => t.producto === '__nueva' ? (String(t.nNombre || '').trim() || 'Yerba nueva') : t.producto;
+  const cuentas = () => {
+    let V = 0;
+    if (conYerbas()) pe.forEach((x, i) => { if (!(x.paquetes > 0)) return; if (est[i].q === 'cambio') V += (Number(x.valor) || 0) * Math.min(cantIn(est[i].n), x.paquetes) / x.paquetes; else if (est[i].resto === 'no') V += (Number(x.valor) || 0) * restoDe(i) / x.paquetes; });
+    const R = conYerbas() ? traj.reduce((a, t) => a + cantIn(t.paquetes) * num(t.costo), 0) : 0;
+    const mas = conPlata() ? num(pl.mas) : 0, menos = conPlata() ? num(pl.menos) : 0;
+    const antes = Math.round(V - R + mas - menos);
+    return { V: Math.round(V), R: Math.round(R), mas, menos, antes, saldo: antes - num(pl.dev) + num(pl.aparte) };
+  };
+  const consejo = c => {
+    const lineas = [];
+    if (conYerbas()) traj.forEach(t => {
+      const cu = num(t.costo); if (!cu) return;
+      const p = t.producto !== '__nueva' ? prod(t.producto) : null, u = p ? costoUlt(p) : 0;
+      if (u && cu > u) lineas.push(esc(p.nombre) + ': te la cobra ' + pesos(cu) + ', la última vez te salió ' + pesos(u) + '.');
+      const w = pesoT(t);
+      if (w > 0 && w < 1) lineas.push(esc(nomT(t)) + ' te sale ' + pesos(cu / w) + ' el kilo.');
+    });
+    if (c.saldo > 0) {
+      const ops = D.productos.map(p => ({ p, u: costoUlt(p) })).filter(o => o.u > 0 && o.u <= c.saldo).sort((a, b) => b.u - a.u).slice(0, 3);
+      lineas.push(ops.length ? 'Con ' + pesos(c.saldo) + ' te alcanza para ' + ops.map(o => Math.floor(c.saldo / o.u) + ' ' + esc(o.p.nombre) + ' (' + pesos(o.u) + ' c/u)').join(', o ') + '. Si no te lo devuelve en plata, queda a favor para el próximo pedido.'
+        : 'Con ' + pesos(c.saldo) + ' no alcanza para una yerba entera: pedí que te lo devuelva o dejalo a favor para el próximo pedido.');
+    } else if (c.saldo < 0) lineas.push('Tenés una diferencia a tu favor de ' + pesos(-c.saldo) + '. Al guardar elegís qué hacer: repartirla en el costo, quedártela en la caja o devolvérsela al proveedor.');
+    return lineas.length ? `<div class="aviso" style="background:var(--papel)"><i class="ti ti-bulb"></i><span>${lineas.join('<br>')}</span></div>` : '';
+  };
+  const pintarSaldo = () => {
+    if (!modo) { $('#pbSaldo').innerHTML = ''; $('#pbConsejo').innerHTML = ''; return; }
+    const c = cuentas();
+    const fila = (a, b, fuerte) => `<div style="display:flex;justify-content:space-between;gap:8px${fuerte ? ';font-weight:700;font-size:16px;border-top:1px solid currentColor;margin-top:4px;padding-top:4px' : ''}"><span>${a}</span><span class="num">${b}</span></div>`;
+    const cls = c.saldo > 0 ? 'ok' : c.saldo < 0 ? 'brasa' : 'sol';
+    const lleg = [], sigue = []; let vLl = 0, vSi = 0;
+    if (conYerbas()) pe.forEach((x, i) => { if (!(x.paquetes > 0)) return; const n = Math.min(cantIn(est[i].n) || 0, x.paquetes), vu = (Number(x.valor) || 0) / x.paquetes, nom = esc(corto(x.producto));
+      if (est[i].q === 'llego' && n > 0) { lleg.push(cant(n) + ' ' + nom); vLl += vu * n; if (restoDe(i) && est[i].resto !== 'no') { sigue.push(cant(restoDe(i)) + ' ' + nom); vSi += vu * restoDe(i); } }
+      else if (est[i].q === 'espera' || (est[i].q === 'llego' && !(n > 0))) { sigue.push(cant(x.paquetes) + ' ' + nom); vSi += vu * x.paquetes; }
+      else if (est[i].q === 'cambio' && n < x.paquetes) { sigue.push(cant(Math.round((x.paquetes - n) * 100) / 100) + ' ' + nom); vSi += vu * (x.paquetes - n); } });
+    const info = conYerbas() && pe.length ? fila('<i class="ti ti-package-import"></i> Llegó' + (lleg.length ? ': ' + conY(lleg) : ''), pesos(Math.round(vLl))) + fila('<i class="ti ti-truck"></i> Sigue en camino' + (sigue.length ? ': ' + conY(sigue) : ''), pesos(Math.round(vSi))) + '<div style="border-top:1px dashed currentColor;opacity:.4;margin:4px 0"></div>' : '';
+    $('#pbSaldo').innerHTML = `<div class="aviso ${cls}" style="flex-direction:column;align-items:stretch;gap:2px">
+      ${info}${conYerbas() ? fila('Lo que no llegó', pesos(c.V)) + fila('Lo que te trajeron', pesos(c.R)) : ''}${c.mas ? fila('Te cobró de más', pesos(c.mas)) : ''}${c.menos ? fila('Te cobró de menos', pesos(c.menos)) : ''}${num(pl.dev) ? fila('Ya te devolvió', pesos(-num(pl.dev))) : ''}${num(pl.aparte) ? fila('Ya le pagaste', pesos(-num(pl.aparte))) : ''}
+      ${fila(c.saldo > 0 ? 'Te debe el proveedor' : c.saldo < 0 ? 'Diferencia a tu favor' : 'Quedan a mano', c.saldo ? pesos(Math.abs(c.saldo)) : '', true)}</div>`;
+    $('#pbConsejo').innerHTML = consejo(c);
+  };
+  const pintarArreglo = () => {
+    const c = modo ? cuentas() : { antes: 0 }, s = c.antes > 0 ? 1 : c.antes < 0 ? -1 : 0;
+    if (s === signo) return;
+    signo = s;
+    if (s >= 0) pl.aparte = '';
+    if (s <= 0) pl.dev = '';
+    $('#pbArreglo').innerHTML = s > 0 ? `<label class="campo"><span>¿Ya te devolvió algo en plata?</span><input data-ar="dev" inputmode="numeric" placeholder="0" value="${esc(pl.dev)}"></label>`
+      : s < 0 ? `<label class="campo"><span>¿Ya le pagaste algo de la diferencia?</span><input data-ar="aparte" inputmode="numeric" placeholder="0" value="${esc(pl.aparte)}"></label>` : '';
+    $('#pbArreglo').querySelectorAll('[data-ar]').forEach(el => el.oninput = () => { pl[el.dataset.ar] = el.value; pintarSaldo(); });
+  };
+  const actualizar = () => { pintarArreglo(); pintarSaldo(); };
+  const opsProd = sel => D.productos.map(p => `<option ${p.nombre === sel ? 'selected' : ''}>${esc(p.nombre)}</option>`).join('') + `<option value="__nueva" ${sel === '__nueva' ? 'selected' : ''}>+ Yerba nueva</option>`;
+  const est1 = 'width:100%;border:0;background:transparent;font-size:15px';
+  const restoHtml = i => { const r = restoDe(i); if (!r) return ''; const u = r === 1 ? 'paquete' : 'paquetes';
+    return `<div style="margin-top:8px;font-size:14px">${r === 1 ? 'Falta' : 'Faltan'} ${cant(r)} ${u} más:</div><div class="chips" style="margin-top:4px">${[['espera', 'Sigue' + (r === 1 ? '' : 'n') + ' en camino'], ['no', 'No va' + (r === 1 ? '' : 'n') + ' a llegar']].map(o => `<button class="chip ${est[i].resto === o[0] ? 'on' : ''}" data-pr="${i}" data-v="${o[0]}">${o[1]}</button>`).join('')}</div>`; };
+  const pintarResto = i => { const b = $('#pbResto' + i); if (!b) return; b.innerHTML = restoHtml(i); b.querySelectorAll('[data-pr]').forEach(x => x.onclick = () => { est[i].resto = x.dataset.v; pintarResto(i); actualizar(); }); };
+  const pintarYerbas = () => {
+    const box = $('#pbYerbas');
+    if (!conYerbas()) { box.innerHTML = ''; return; }
+    box.innerHTML = (pe.length ? `<div class="stack pb-col"><div style="font-weight:600">Lo que estabas esperando</div>` + pe.map((x, i) => `<div class="card" style="padding:10px 12px">
+      <div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(x.producto)}</b><span class="k">faltan ${cant(x.paquetes)}${x.valor ? ' · ' + pesos(x.valor) : ''}</span></div>
+      <div class="chips" style="margin-top:6px">${[['espera', 'Sigue esperando'], ['llego', 'Llegó todo o una parte'], ['cambio', 'No llegó o la cambiaron']].map(o => `<button class="chip ${est[i].q === o[0] ? 'on' : ''}" data-pq="${i}" data-v="${o[0]}">${o[1]}</button>`).join('')}</div>
+      <div class="k" style="margin-top:4px">${est[i].q === 'espera' ? 'Todavía no llegó: queda como que falta que llegue.' : est[i].q === 'llego' ? 'Poné cuántos llegaron. Si son menos de los que faltan, te pregunto qué pasa con el resto.' : 'Poné cuántos no van a llegar: se suman a «Lo que no llegó». Si te trajeron otra cosa, agregala abajo.'}</div>
+      ${est[i].q !== 'espera' ? `<label class="campo" style="margin-top:6px"><span>${est[i].q === 'llego' ? '¿Cuántos llegaron?' : '¿Cuántos no llegaron?'}</span><input data-pn="${i}" inputmode="decimal" value="${esc(est[i].n)}"></label><div id="pbResto${i}">${restoHtml(i)}</div>` : ''}</div>`).join('') + '</div>' : '')
+      + `<div class="stack pb-col"><div style="font-weight:600">Lo que te trajeron${pe.length ? ' en su lugar' : ''}</div>`
+      + traj.map((t, i) => `<div class="card" style="display:grid;grid-template-columns:1.4fr .7fr 1fr auto;gap:6px;align-items:end;padding:8px 10px">
+        <label><span class="k">Yerba</span><select data-ti="${i}" data-k="producto" style="${est1}">${opsProd(t.producto)}</select></label>
+        <label><span class="k">Paquetes</span><input data-ti="${i}" data-k="paquetes" inputmode="decimal" value="${esc(t.paquetes)}" style="${est1}"></label>
+        <label><span class="k">$ por paquete</span><input data-ti="${i}" data-k="costo" inputmode="numeric" value="${esc(t.costo)}" style="${est1}"></label>
+        <button data-tq="${i}" aria-label="Quitar"><i class="ti ti-x" style="color:var(--gris)"></i></button>
+        ${t.producto === '__nueva' ? `<div style="grid-column:1/-1;display:grid;grid-template-columns:1.6fr 1fr;gap:6px;border-top:1px solid var(--linea);padding-top:8px">
+          <label><span class="k">Nombre</span><input data-ti="${i}" data-k="nNombre" placeholder="Ej: Playadito" value="${esc(t.nNombre || '')}" style="${est1}"></label>
+          <label><span class="k">Paquete de</span><select data-ti="${i}" data-k="nPres" style="${est1}"><option ${t.nPres !== '500g' ? 'selected' : ''}>1kg</option><option ${t.nPres === '500g' ? 'selected' : ''}>500g</option></select></label>
+          <label style="grid-column:1/-1"><span class="k">A cuánto la vas a vender (opcional)</span><input data-ti="${i}" data-k="nPrecio" inputmode="numeric" value="${esc(t.nPrecio || '')}" style="${est1}"></label>
+          <div class="k" style="grid-column:1/-1">Se agrega sola a tu lista, con lo que te la cobraron como costo.</div></div>` : ''}</div>`).join('')
+      + `<button class="chip" id="pbMas" style="align-self:flex-start"><i class="ti ti-plus"></i> Agregar lo que te trajeron</button></div>`;
+    box.querySelectorAll('[data-pq]').forEach(b => b.onclick = () => { const i = Number(b.dataset.pq); est[i].q = b.dataset.v; if (!est[i].n) est[i].n = cant(pe[i].paquetes); pintarYerbas(); actualizar(); });
+    box.querySelectorAll('[data-pn]').forEach(el => el.oninput = () => { const i = Number(el.dataset.pn); est[i].n = el.value; pintarResto(i); actualizar(); });
+    pe.forEach((x, i) => pintarResto(i));
+    box.querySelectorAll('[data-ti]').forEach(el => {
+      const t = traj[Number(el.dataset.ti)], k = el.dataset.k;
+      if (el.tagName === 'SELECT') el.onchange = () => { t[k] = el.value; pintarYerbas(); actualizar(); };
+      else el.oninput = () => { t[k] = el.value; actualizar(); };
+    });
+    box.querySelectorAll('[data-tq]').forEach(b => b.onclick = () => { traj.splice(Number(b.dataset.tq), 1); pintarYerbas(); actualizar(); });
+    $('#pbMas').onclick = () => { traj.push({ producto: D.productos[0] ? D.productos[0].nombre : '__nueva', paquetes: '1', costo: '', nPres: '1kg' }); pintarYerbas(); actualizar(); };
+  };
+  const pintarPlata = () => {
+    $('#pbPlata').innerHTML = conPlata() ? `<div style="font-weight:600">¿Qué pasó con la plata?</div>
+      <div class="grid2"><label class="campo"><span>Te cobró de más</span><input data-pl="mas" inputmode="numeric" placeholder="0" value="${esc(pl.mas)}"></label>
+      <label class="campo"><span>Te cobró de menos</span><input data-pl="menos" inputmode="numeric" placeholder="0" value="${esc(pl.menos)}"></label></div>
+      <div class="k">Si te cobró de más, el proveedor te debe esa plata. Si te cobró de menos, se la debés vos.</div>` : '';
+    $('#pbPlata').querySelectorAll('[data-pl]').forEach(el => el.oninput = () => { pl[el.dataset.pl] = el.value; actualizar(); });
+  };
+  const pintarModo = () => {
+    $('#pbModo').innerHTML = `<div style="font-weight:600;margin-bottom:6px">¿Con qué hubo problemas?</div><div class="chips">${[['yerbas', 'Yerbas'], ['plata', 'Plata'], ['ambos', 'Las dos']].map(o => `<button class="chip ${modo === o[0] ? 'on' : ''}" data-pm="${o[0]}">${o[1]}</button>`).join('')}</div>`;
+    $('#pbModo').querySelectorAll('[data-pm]').forEach(b => b.onclick = () => { modo = b.dataset.pm; pintarModo(); pintarYerbas(); pintarPlata(); signo = null; actualizar(); });
+  };
+  hoja(`<h2>¿Hubo problemas con el pedido? · ${esc(l.id)}</h2><div class="stack">
+    <div class="k">Contá qué pasó y la app hace las cuentas con el proveedor: quién le debe a quién y cuánto.</div>
+    <div id="pbModo"></div>
+    <div id="pbSaldo" style="position:sticky;top:0;z-index:2"></div>
+    <div id="pbYerbas" class="stack"></div>
+    <div id="pbPlata" class="stack"></div>
+    <div id="pbArreglo"></div>
+    <div id="pbConsejo"></div>
+    <label class="campo"><span>Nota (opcional)</span><textarea id="pbNota" rows="2" maxlength="300" placeholder="Ej: no tenían Canarias, me trajo Baldo de medio" style="display:block;width:100%;border:0;background:transparent;font-size:15px;outline:none;resize:vertical;font-family:inherit"></textarea></label>
+    <button class="btn" id="pbOk">Guardar cómo quedó</button><button class="btn sec" onclick="pedirCerrarHoja()">Cancelar</button></div>`, () => {
+    $('#capa .hoja').classList.add('pb-ancha');
+    pintarModo(); actualizar();
+    $('#pbOk').onclick = async () => {
+      if (!modo) return toast('Elegí con qué hubo problemas');
+      const llegaron = [], cambiados = [], trajeron = [];
+      if (conYerbas()) {
+        for (let i = 0; i < pe.length; i++) {
+          const x = pe[i]; if (est[i].q === 'espera') continue;
+          const n = cantIn(est[i].n);
+          if (!(n > 0) || n > x.paquetes + 0.001) return toast('De ' + x.producto + ' faltan ' + cant(x.paquetes) + ': revisá la cantidad');
+          (est[i].q === 'llego' ? llegaron : cambiados).push({ i, producto: x.producto, paquetes: n });
+          if (est[i].resto === 'no' && restoDe(i)) cambiados.push({ i, producto: x.producto, paquetes: restoDe(i) });
+        }
+        for (const t of traj) {
+          const n = cantIn(t.paquetes), c = num(t.costo);
+          if (!(n > 0)) continue;
+          if (!c) return toast('Poné cuánto te cobraron cada paquete de lo que te trajeron');
+          if (t.producto !== '__nueva') { trajeron.push({ producto: t.producto, paquetes: n, costo: c }); continue; }
+          let nom = String(t.nNombre || '').trim().replace(/\s+/g, ' ');
+          if (!nom) return toast('Escribí el nombre de la yerba nueva');
+          nom = nom.charAt(0).toUpperCase() + nom.slice(1);
+          const pres = t.nPres === '500g' ? '500g' : '1kg';
+          if (!/\b(1\s?kg|500\s?g)$/i.test(nom)) nom += ' ' + pres;
+          const ya = D.productos.find(p => norm(p.nombre) === norm(nom));
+          trajeron.push(ya ? { producto: ya.nombre, paquetes: n, costo: c } : { producto: nom, paquetes: n, costo: c, nueva: { presentacion: pres, precio: num(t.nPrecio) || '' } });
+        }
+      }
+      const c = cuentas();
+      const d = { llegaron, cambiados, trajeron, cobroDeMas: c.mas, cobroDeMenos: c.menos, devuelto: num(pl.dev), pagueAparte: num(pl.aparte), nota: $('#pbNota').value.trim() };
+      if (!llegaron.length && !cambiados.length && !trajeron.length && !d.cobroDeMas && !d.cobroDeMenos && !d.devuelto && !d.pagueAparte) return toast('No cargaste ningún cambio');
+      if (SIN_RED) return toast('Sin conexión: para esto necesitás internet');
+      let resumen;
+      if (Math.abs(c.saldo) > 0.5) {
+        const op = await elegirDiferencia(c.saldo);
+        if (!op) return;
+        d.decision = op.v; resumen = op.listo;
+      } else {
+        resumen = 'Quedan a mano con el proveedor.';
+        if (!(await pedirOk(resumen + ' ¿Guardo cómo quedó?', 'Sí, guardar', 'Revisar'))) return;
+      }
+      $('#pbOk').disabled = true; $('#pbOk').textContent = 'Guardando…';
+      try { await llamar('problemaPedido', l.id, d); }
+      catch (e) { $('#pbOk').disabled = false; $('#pbOk').textContent = 'Guardar cómo quedó'; return error(e); }
+      try { await recargar(); } catch (e) {}
+      cerrarHoja(); toast('Listo. ' + resumen);
     };
   });
 }
@@ -1377,7 +1657,7 @@ function vInicio(){
   if (D.caja.control && String(D.caja.control).indexOf('Cuadra') < 0) { const k = 'caja|' + numDe(D.caja.control); if (!avisoCerrado(k)) avisos.push(['sol', 'ti-scale', avisoCaja(), 'caja', { k, texto: sinOcultar(avisoCaja) }]); }
   D.lotes.forEach(l => {
     if (pendDe(l.id).length) avisos.push(['sol', 'ti-truck-delivery', 'Falta que llegue parte del lote ' + l.id + ': ' + faltaTxt(l.id) + '. Tocá cuando llegue (o si no va a llegar).', 'lotes']);
-    else if (l.control && l.control !== 'Completo' && !conPendiente(l)) { const k = difClave(l); if (!avisoCerrado(k)) avisos.push(['sol', 'ti-package', avisoLote(l), difLotes().some(x => x.id === l.id) ? 'dif:' + l.id : 'lotes', { k, texto: sinOcultar(() => avisoLote(l)) }]); }
+    else if (l.control && l.control !== 'Completo' && !conPendiente(l) && (!/suman/i.test(l.control) || difLotes().some(x => x.id === l.id))) { const k = difClave(l); if (!avisoCerrado(k)) avisos.push(['sol', 'ti-package', avisoLote(l), difLotes().some(x => x.id === l.id) ? 'dif:' + l.id : 'lotes', { k, texto: sinOcultar(() => avisoLote(l)) }]); }
   });
   if (aFavor() > 0) avisos.push(['sol', 'ti-receipt', 'Tenés ' + plata(aFavor()) + ' a favor con el proveedor: cuando cargues el próximo lote te pregunta si lo usaste.', 'lotes']);
   const pend = D.recientes.filter(r => !r.anulada && r.estado === 'Pendiente').length;
@@ -1391,6 +1671,7 @@ function vInicio(){
     <button class="card" data-a="irMas" data-s="caja" style="text-align:left"><div class="k" style="display:flex;justify-content:space-between">En caja<i class="ti ti-chevron-right"></i></div><div class="num">${plata(D.caja.enCaja)}</div></button>
     <button class="card" data-a="irDeben" style="text-align:left"><div class="k" style="display:flex;justify-content:space-between">Te deben<i class="ti ti-chevron-right"></i></div><div class="num">${plata(D.caja.teDeben)}</div>${pend ? `<div class="k warn">${pend} ${pend === 1 ? 'venta' : 'ventas'} sin cobrar</div>` : ''}</button>
   </div>`;
+  if (leDebes() > 0) M.plata += avisoDeuda();
   M.mesLote = tarjetaMesLote(m, mes);
   M.lote = tarjetaLote();
   M.retiro = vistaCompleta() || retAbierto ? tarjetaRetiro() : '';
@@ -1409,7 +1690,7 @@ function vInicio(){
       <div class="k" style="margin-top:4px">Para reponer un lote igual necesitás ${plata(D.caja.proximoLote)}. Hoy tenés ${plata(D.caja.enCaja)}${D.caja.teDeben ? ' y, si cobrás lo que te deben, ' + plata(D.caja.enCaja + D.caja.teDeben) : ''}. Hoy podés sacar ${plata(plataLibre().libre)}.</div>
     </div>`;
   }
-  M.stock = `<h2>Stock</h2>${D.productos.some(p => p.stock > 0 && p.stock <= 5) ? cmMini('ojo', '¡Ojo al piojo! Hay yerbas que se están terminando: fijate si conviene reponer.') : ''}<div class="list">` + D.productos.slice().sort((a, b) => (b.stock > 0) - (a.stock > 0)).map(p => `
+  M.stock = `<h2>Stock</h2>${D.productos.some(p => p.stock > 0 && p.stock <= 5) ? cmMini('ojo', '¡Ojitooo' + (nombreUsuario() ? ' ' + esc(nombreUsuario()) : '') + '! Hay yerbas que se están terminando: fijate si conviene reponer.') : ''}<div class="list">` + D.productos.slice().sort((a, b) => (b.stock > 0) - (a.stock > 0)).map(p => `
     <div class="row"><span>${esc(corto(p.nombre))}</span>
     <span class="${p.stock <= 0 ? 'bad' : p.stock <= 5 ? 'warn' : ''}">${p.stock <= 0 ? 'sin stock' : cant(p.stock) + ' paquetes' + (reservadas(p.nombre) ? ' (' + cant(reservadas(p.nombre)) + ' reservada' + (reservadas(p.nombre) === 1 ? '' : 's') + ')' : '') + (p.stock <= 5 ? ', reponer' : '')}</span></div>`).join('') + `</div>`;
   M.ganancia = bloqueGanancia();
@@ -1742,9 +2023,43 @@ function vVender(){
   <div class="espaciador" style="height:84px"></div>
   <div class="guardar"><button class="btn" data-a="guardarVenta" id="btGuardar">${textoGuardar(p || (V.otros.length ? true : null), total)}</button></div>`;
 }
+let VVER = { vista: '', id: '' };
+function lotesDeVentas(){
+  const cola = {}, k = x => [x.fecha, String(x.cliente).trim(), String(x.producto).trim(), Number(x.cantidad)].join('|');
+  D.ventas.forEach(v => { if (v.lote) (cola[k(v)] = cola[k(v)] || []).push(String(v.lote)); });
+  const m = new Map();
+  D.recientes.slice().reverse().forEach(x => { if (x.anulada || x.pendiente) return; const q = cola[k(x)]; if (q && q.length) m.set(x, q.shift()); });
+  return m;
+}
+function periodosVentas(){
+  if (VVER.vista === 'lote') return D.lotes.map(l => l.id);
+  return [...new Set(D.recientes.map(x => mesDe(x.fecha)).filter(Boolean))].sort();
+}
+function selectorVentas(){
+  const ids = periodosVentas();
+  if (VVER.vista && !ids.includes(VVER.id)) VVER.id = ids.length ? ids[ids.length - 1] : '';
+  const nom = id => VVER.vista === 'lote' ? 'Lote ' + id : nombreMes(id) + (id.slice(0, 4) !== D.hoy.slice(0, 4) ? ' ' + id.slice(2, 4) : '');
+  return `<div class="chips" style="margin-bottom:6px">${[['mes', 'Por mes'], ['lote', 'Por lote']].map(x => `<button class="chip ${VVER.vista === x[0] ? 'on' : ''}" data-a="ventasVista" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>
+  ${VVER.vista ? `<div class="chips" style="margin-bottom:8px">${ids.slice(-6).map(id => `<button class="chip ${VVER.id === id ? 'on' : ''}" data-a="ventasId" data-v="${esc(id)}">${esc(nom(id))}</button>`).join('')}</div>` : ''}`;
+}
+function totalesVentas(lista){
+  const v = lista.filter(x => !x.anulada && x.estado !== 'Reservado');
+  if (!v.length) return '';
+  const sum = f => v.filter(f).reduce((a, x) => a + totalReciente(x), 0);
+  const tot = sum(() => true), cob = sum(x => x.estado === 'Pagado'), deb = sum(x => x.estado === 'Pendiente');
+  const que = VVER.vista === 'lote' ? 'del lote ' + esc(VVER.id) : 'de ' + nombreMes(VVER.id, true).toLowerCase();
+  return `<div class="card" style="margin-top:10px"><div class="k">Ventas ${que}</div>
+    <div class="row" style="padding:6px 0"><span>Vendiste</span><b>${plata(tot)}</b></div>
+    <div class="row" style="padding:6px 0"><span>Cobraste</span><b>${plata(cob)}</b></div>
+    ${deb ? `<div class="row" style="padding:6px 0"><span>Te deben</span><b class="warn">${plata(deb)}</b></div>` : ''}
+    ${VVER.vista === 'lote' ? `<div class="k" style="margin-top:4px">Cada venta queda en el lote de donde salió la yerba, aunque la cobres después. La plata cobrada se suma siempre a tu caja.</div>` : ''}</div>`;
+}
 function vVentas(){
   const mes = D.hoy.slice(0, 7), r = resumenMes(mes);
+  const lotesV = lotesDeVentas();
   let lista = D.recientes.slice();
+  if (VVER.vista === 'lote' && VVER.id) lista = lista.filter(x => lotesV.get(x) === VVER.id);
+  else if (VVER.vista === 'mes' && VVER.id) lista = lista.filter(x => mesDe(x.fecha) === VVER.id);
   if (filtroVentas === 'cobrar') lista = lista.filter(x => !x.anulada && x.estado === 'Pendiente');
   else if (filtroVentas === 'reservadas') lista = lista.filter(x => !x.anulada && x.estado === 'Reservado');
   else if (filtroVentas === 'anuladas') lista = lista.filter(x => x.anulada);
@@ -1755,15 +2070,17 @@ function vVentas(){
   return `${cabecera('Ventas')}
   <div class="grid2"><div class="card"><div class="k">${MESES[Number(mes.slice(5)) - 1].charAt(0).toUpperCase() + MESES[Number(mes.slice(5)) - 1].slice(1)}</div><div class="num">${plata(r.total)}</div></div>
   <div class="card"><div class="k">Ganancia</div><div class="num">${plata(r.gan)}</div></div></div>
-  <div class="chips" style="margin:12px 0 8px">${[['todas','Todas'],['cobrar','A cobrar'],['reservadas','Reservadas']].concat(refOn() ? [['referidos','Referidos']] : []).concat([['sorteos','Sorteos y regalos'],['anuladas','Anuladas']]).concat(D.prestamos ? [['prestamos','Préstamos']] : []).map(f => `<button class="chip ${filtroVentas === f[0] ? 'on' : ''}" data-a="filtroV" data-f="${f[0]}">${f[1]}</button>`).join('')}</div>
+  <div class="chips" style="margin:12px 0 8px">${[['todas','Todas'],['cobrar','A cobrar'],['reservadas','Reservadas']].concat(refOn() ? [['referidos','Referidos']] : []).concat([['sorteos','Sorteos y regalos'],['anuladas','Anuladas']]).concat(D.prestamos ? [['prestamos','Préstamos']] : []).map(f => `<button class="chip ${filtroVentas === f[0] && !(f[0] === 'todas' && VVER.vista) ? 'on' : ''}" data-a="filtroV" data-f="${f[0]}">${f[1]}</button>`).join('')}</div>
+  ${filtroVentas === 'prestamos' ? '' : selectorVentas()}
   ${filtroVentas === 'prestamos' ? `<div class="list">${D.prestamos.slice().sort((x, y) => (!x.devolucion) - (!y.devolucion) || String(x.fecha).localeCompare(String(y.fecha))).reverse().map(filaPrestamo).join('') || '<div class="row"><span class="sub">Todavía no anotaste préstamos.</span></div>'}</div>
   <div class="k" style="margin-top:8px">Los préstamos no cuentan como venta. Para anotar uno: Vender → <b>¿Préstamo?</b>, o Más → Préstamos.</div>` : `<div class="list">${lista.length ? lista.map((x, i) => `
     <button class="row" style="width:100%;text-align:left" data-a="venta" data-i="${D.recientes.indexOf(x)}">
       <span class="${x.anulada ? 'tachada' : ''}"><span style="font-weight:600">${esc(x.cliente)}</span>${(() => { const c = cliente(x.cliente); return c && c.referido ? `<span class="k"> · de parte de <b>${esc(c.referido)}</b></span>` : ''; })()}
-        <div class="k">${cant(x.cantidad)} ${esc(corto(x.producto))}, ${fechaTxt(x.fecha)}${x.precioEspecial ? ', precio especial' : ''}${Number(x.descuento) >= 1 ? ' · <i class="ti ti-gift"></i> sorteo o regalo' : ''}</div></span>
+        <div class="k">${cant(x.cantidad)} ${esc(corto(x.producto))}, ${fechaTxt(x.fecha)}${lotesV.get(x) && VVER.vista !== 'lote' ? ' · lote ' + esc(lotesV.get(x)) : ''}${x.precioEspecial ? ', precio especial' : ''}${Number(x.descuento) >= 1 ? ' · <i class="ti ti-gift"></i> sorteo o regalo' : ''}</div></span>
       <span style="text-align:right;white-space:nowrap" class="${x.anulada ? 'tachada' : ''}">${plata(totalReciente(x))}${(() => { const dv = descVenta(x); return dv && dv.pct >= .005 ? `<div class="k">−${Math.round(dv.pct * 100)}% de descuento</div>` : ''; })()}${x.estado === 'Pendiente' && !x.anulada ? '<div class="k warn">debe</div>' : ''}${x.estado === 'Reservado' && !x.anulada ? '<div class="k warn">reservada</div>' : ''}${x.anulada ? '<div class="k">anulada</div>' : ''}${x.pendiente ? '<div class="k warn"><i class="ti ti-cloud-off"></i> sin subir</div>' : ''}</span>
     </button>`).join('') : `<div class="row"><span class="sub">${filtroVentas === 'cobrar' ? 'Nadie te debe plata.' : filtroVentas === 'anuladas' ? 'No hay ventas anuladas.' : filtroVentas === 'referidos' ? 'Todavía no hay ventas a clientes que llegaron recomendados.' : filtroVentas === 'sorteos' ? 'Todavía no anotaste premios de sorteo ni regalos.' : filtroVentas === 'reservadas' ? 'No hay yerba reservada.' : 'Todavía no hay ventas.'}</span></div>`}</div>
   ${filtroVentas === 'cobrar' && lista.length ? '<button class="btn sec" data-a="irDeben" style="margin-top:10px"><i class="ti ti-brand-whatsapp"></i> Ver por persona y recordarles por WhatsApp</button>' : ''}
+  ${VVER.vista ? totalesVentas(lista) : ''}
   <div class="k" style="margin-top:8px">Tocá una venta para anularla o marcarla como cobrada.</div>`}`;
 }
 function editarVenta(x){
@@ -2142,7 +2459,7 @@ function hojaQueProducto(cod, mover){
     if (nl) nl.onclick = () => {
       if (SIN_RED) return toast('Sin conexión: para cargar un lote necesitás internet');
       cerrarHoja();
-      hojaLote({ items: [{ producto: '__nueva', nNombre: '', nPres: '1kg', nPrecio: '', paquetes: '', costoKg: '' }], alGuardar: async r => {
+      hojaLote({ items: [{ producto: '__nueva', nNombre: '', nPres: '1kg', nPrecio: '', paquetes: '', costoKg: '', costoU: '' }], alGuardar: async r => {
         const n = r && r.nuevos && r.nuevos.length === 1 ? r.nuevos[0] : '';
         if (!n) return;
         try { await llamar('guardarCodigo', n, cod, false); if (vista === 'vender') elegirEscaneado(n, cod); } catch (e) {}
@@ -2523,7 +2840,7 @@ function bloqueSorteo(propia){
       <div class="k" style="margin-top:4px">Calculo hasta un ${Math.round(s.pct * 100)}% de lo que te dejaron de ganancia, y no más de 1 premio cada 3 clientes. Tocá la ✕ para ocultarlos; para grabar, usá el Modo sorteo.</div>`;
   return `${propia ? '' : '<h2>Sorteos</h2>'}
   <div class="chips" style="margin-bottom:8px"><button class="chip ${SORTEO_TODOS ? '' : 'on'}" data-a="sorteoTipo" data-t="fieles"><i class="ti ti-heart"></i> Clientes fieles</button><button class="chip ${SORTEO_TODOS ? 'on' : ''}" data-a="sorteoTipo" data-t="todos"><i class="ti ti-sparkles"></i> Sorteo especial: todos</button></div>
-  <div class="card"><div style="display:flow-root">${ '<img class="cm-flota" src="cashimiro/cashimiro-3d-festeja.webp" alt="" onerror="this.remove()">' }<div style="font-size:14px;line-height:1.5">${SORTEO_TODOS ? '<b>Sorteo especial:</b> entran <b>todos tus clientes</b> que te compraron al menos una vez, sean nuevos, Frecuentes o VIP. Sirve para una fecha especial, un aniversario o para hacerte conocer.' : 'Los clientes con <b>5 compras o más</b> entran solos. Sorteás yerba entre todos: a vos te cuesta poco y a ellos les da un motivo para seguir comprándote.'}</div>
+  <div class="card"><div style="display:flow-root">${ '<img class="cm-flota" src="cashimiro/cashimiro-3d-festeja.webp" alt="" onerror="this.remove()"><img src="cashimiro/cashimiro-macarena.gif" alt="" hidden onerror="this.remove()">' }<div style="font-size:14px;line-height:1.5">${SORTEO_TODOS ? '<b>Sorteo especial:</b> entran <b>todos tus clientes</b> que te compraron al menos una vez, sean nuevos, Frecuentes o VIP. Sirve para una fecha especial, un aniversario o para hacerte conocer.' : 'Los clientes con <b>5 compras o más</b> entran solos. Sorteás yerba entre todos: a vos te cuesta poco y a ellos les da un motivo para seguir comprándote.'}</div>
     <div style="margin-top:10px;font-size:14px"><b>${n ? 'Entran ' + n + (n === 1 ? ' cliente' : ' clientes') : 'Todavía no entra nadie'}</b>${n ? ': ' + s.entran.slice(0, 12).map(nom).join(', ') + (n > 12 ? ' y ' + (n - 12) + ' más' : '') + '.' : '.'}</div>
     ${s.ultG.length ? `<div class="k" style="margin-top:4px">${esc(s.ultG.join(', '))} ${s.ultG.length === 1 ? 'ganó' : 'ganaron'} el último sorteo: ${s.ultG.length === 1 ? 'descansa' : 'descansan'} en este y ${s.ultG.length === 1 ? 'vuelve' : 'vuelven'} a entrar en el próximo.</div>` : ''}
     ${s.cerca.length ? `<div class="k" style="margin-top:4px">Cerca de entrar: ${s.cerca.slice(0, 6).map(c => nom(c) + ' (le ' + (5 - c.compras === 1 ? 'falta 1 compra' : 'faltan ' + (5 - c.compras) + ' compras') + ')').join(', ')}.</div>` : ''}</div>
@@ -2635,6 +2952,7 @@ function hojaSorteo(grabar){
       const pool = resto.slice(), g = resto.splice(azar(resto.length), 1)[0], u = unidades.splice(azar(unidades.length), 1)[0]; gs.push(g); gp.push(u);
       const pr = esc(corto(u)); c.querySelector('#soPremio').innerHTML = (k > 1 ? ord(w + 1) + ' vuelta · ' : '') + 'Premio: <b>1 ' + pr + '</b>';
       if (w || varios) cm('3d-piensa', (k > 1 ? ord(w + 1) + ' vuelta: ' : '') + (varios ? 'se sortea <b>1 ' + pr + '</b>. ' : '') + al(['¿A quién le tocará?', '¡Que siga la suerte!', '¿Quién será?']));
+      { const im = c.querySelector('#soCmImg'); if (im && !quieto) im.src = 'cashimiro/cashimiro-macarena.gif'; }
       let i = azar(pool.length), paso = 45, t = 0;
       const parar = () => {
         if (!el.isConnected) return;
@@ -3315,7 +3633,7 @@ function loteSinCierre(){
   return ult && hechos.indexOf(ult.id) < 0 ? ult : null;
 }
 function difLotes(){
-  return D.lotes.map(l => { const t = String(l.control || ''); if (!/a favor|en contra|suman/i.test(t)) return null; const m = t.match(/suman\s*\$?\s*([\d.,]+)/i), suma = m ? numDe(m[1]) : 0; return suma && l.pagado ? { id: l.id, fecha: l.fecha, dif: l.pagado - suma } : null; }).filter(x => x && Math.abs(x.dif) >= 1);
+  return D.lotes.map(l => { const t = String(l.control || ''); if (!/a favor|en contra|suman/i.test(t)) return null; const m = t.match(/suman\s*\$?\s*([\d.,]+)/i), suma = m ? numDe(m[1]) : 0; const fav = (D.porLlegar || []).filter(x => x.lote === l.id && x.estado === 'A favor' && x.producto === 'Saldo a favor').reduce((a, x) => a + (Number(x.monto) || 0), 0); return suma && l.pagado ? { id: l.id, fecha: l.fecha, dif: l.pagado - suma - fav } : null; }).filter(x => x && Math.abs(x.dif) >= 1);
 }
 function grafPlegado(html){
   return `<details class="graf-caja"><summary><i class="ti ti-chart-bar"></i><span class="g-abrir">Ver gráfico</span><span class="g-cerrar">Ocultar gráfico</span></summary><div class="graf-cuerpo">${html}</div></details>`;
@@ -3414,7 +3732,7 @@ function vCaja(){
   ${grafPlegado(cascada([{ t: 'Pusiste de tu bolsillo', v: Number(k.bolsillo) || 0, tipo: '+' }, { t: 'Ganancia real', v: Number(k.gananciaReal) || 0, tipo: '+' }, { t: 'Sacaste para vos', v: Number(k.retiros) || 0, tipo: '-' }, { t: 'Vale tu negocio hoy', v: Number(k.valeNegocio) || 0, tipo: '=' }]))}
   <h2>Dónde está</h2><div class="list">
     ${f('En caja', plata(k.enCaja))}${f('En yerba sin vender', plata(k.enStock))}${f('Te deben', plata(k.teDeben))}${enCamino() > 0 ? f('Pagado, falta que llegue', plata(enCamino())) : ''}${aFavor() > 0 ? f('A favor con el proveedor', plata(aFavor())) : ''}
-  </div>
+  </div>${avisoDeuda()}
   ${grafPlegado(barraPartes([{ t: 'En caja', v: Number(k.enCaja) || 0, c: 'var(--s1)' }, { t: 'En yerba sin vender', v: Number(k.enStock) || 0, c: 'var(--s2)' }, { t: 'Te deben', v: Number(k.teDeben) || 0, c: 'var(--s3)' }, { t: 'Pagado, falta que llegue', v: enCamino(), c: 'var(--s4)' }, { t: 'A favor con el proveedor', v: aFavor(), c: 'var(--s5)' }]))}
   <h2>Diferencias y cierres</h2>
   <div class="card sub" style="font-size:14px">${cuadra ? '<i class="ti ti-circle-check ok"></i> Hoy la caja cuadra.' : `<i class="ti ti-alert-circle warn"></i> Hoy la caja tiene ${plata(Math.abs(numDe(k.control)))} ${ladoCaja() || 'de diferencia'}. Abajo ves en qué lote pasó.`}</div>
@@ -3696,7 +4014,7 @@ function plataLibre(){
   if (!(margen > 0)) { const ps = D.productos.filter(p => p.precio > 0 && p.costo > 0); margen = ps.length ? ps.reduce((a, p) => a + p.precio - p.costo, 0) / ps.length : 0; }
   const lote = Number(k.proximoLote) || 0, pie = lote + gastosMes, crecer = Math.round(lote * (MET.crecer || 0) / 100);
   const enCaja = Number(k.enCaja) || 0;
-  const sobra = Math.round(enCaja + (Number(k.teDeben) || 0) + proyeccion().ventas + enCamino() + aFavor() - pie);
+  const sobra = Math.round(enCaja + (Number(k.teDeben) || 0) + proyeccion().ventas + enCamino() + aFavor() - leDebes() - pie);
   const deMas = Math.max(0, -(Number(k.reinvertida) || 0));
   const neto = deMas > 0 ? Math.min(sobra, -deMas) : sobra;
   const libre = Math.max(0, Math.min(enCaja, neto - crecer));
@@ -3804,7 +4122,7 @@ function estadoLote(){
   const faltan = lote ? pendDe(lote.id).reduce((a, x) => a + (Number(x.paquetes) || 0), 0) : 0;
   const pend = (D.porLlegar || []).filter(x => x.estado === 'Por llegar');
   const caminoVenta = pend.reduce((a, x) => { const p = prod(x.producto); return a + (p && p.precio > 0 ? (Number(x.paquetes) || 0) * p.precio : Number(x.valor) || 0); }, 0);
-  const tenes = Math.max(0, (Number(k.enCaja) || 0) + (Number(k.teDeben) || 0) + aFavor());
+  const tenes = Math.max(0, (Number(k.enCaja) || 0) + (Number(k.teDeben) || 0) + aFavor() - leDebes());
   const porVender = proyeccion().ventas + caminoVenta, junta = tenes + porVender;
   const sueldo = Number(MET.sueldo) || 0, conSueldo = r.pie + sueldo, meta = conSueldo + r.crecer;
   const estado = junta >= meta ? 'bien' : junta >= r.pie ? 'casi' : 'ojo';
@@ -3982,7 +4300,9 @@ function costoUlt(p){
   D.lotes.forEach(x => (x.items || []).forEach(it => { if (it.producto === p.nombre && Number(it.costoKg) > 0) l.push([String(x.fecha || ''), Number(it.costoKg)]); }));
   (D.porLlegar || []).forEach(x => { if (x.producto === p.nombre && Number(x.costoKg) > 0) l.push([String(x.fecha || ''), Number(x.costoKg)]); });
   l.sort((a, b) => a[0].localeCompare(b[0]));
-  return l.length ? Math.round(l[l.length - 1][1] * w) : 0;
+  if (l.length) return Math.round(l[l.length - 1][1] * w);
+  const rf = (D.refCostos || {})[p.nombre];
+  return rf ? Math.round(rf.costo) : 0;
 }
 function planCalc(){
   const k = D.caja, def = (Number(k.enCaja) || 0) + (Number(k.teDeben) || 0);
@@ -4018,8 +4338,8 @@ function planFoto(r){
 }
 function planItemsLote(items){
   return items.map(it => it.nueva && !prod(it.nombre)
-    ? { producto: '__nueva', nNombre: it.nombre, nPres: it.pres === '500g' ? '500g' : '1kg', nPrecio: it.precio ? String(it.precio) : '', paquetes: String(it.paquetes), costoKg: it.costo ? String(Math.round(it.costo / (it.peso || 1))) : '' }
-    : { producto: it.nombre, paquetes: String(it.paquetes), costoKg: it.costo ? String(Math.round(it.costo / (it.peso || 1))) : '' });
+    ? { producto: '__nueva', nNombre: it.nombre, nPres: it.pres === '500g' ? '500g' : '1kg', nPrecio: it.precio ? String(it.precio) : '', paquetes: String(it.paquetes), costoKg: it.costo ? String(Math.round(it.costo / (it.peso || 1))) : '', costoU: it.costo ? String(Math.round(it.costo)) : '' }
+    : { producto: it.nombre, paquetes: String(it.paquetes), costoKg: it.costo ? String(Math.round(it.costo / (it.peso || 1))) : '', costoU: it.costo ? String(Math.round(it.costo)) : '' });
 }
 function vProximo(){
   const r = planCalc(), pd = PL.pedido;
@@ -4150,22 +4470,26 @@ function planPintarRes(){
 function vLotes(){
   return `${volver()}${cabecera('Lotes', '<button class="chip on" data-a="nuevoLote"><i class="ti ti-plus"></i> Nuevo</button>')}
   <div class="stack">${D.lotes.slice().reverse().map(l => `<div class="card" data-menu="menuLote" data-l="${esc(l.id)}">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-family:var(--display);font-size:18px;font-weight:600">${esc(l.id)}</b>
-      <span style="display:flex;gap:6px;align-items:center;margin-right:-6px"><span class="chip ${l.estado === 'Abierto' ? 'on' : ''}">${esc(l.estado)}</span>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-family:var(--display);font-size:18px;font-weight:600;white-space:nowrap">${esc(l.id)}</b>
+      <span style="display:flex;gap:4px;align-items:center;margin-right:-6px;margin-left:auto"><span class="chip ${l.estado === 'Abierto' ? 'on' : ''}">${esc(l.estado)}</span>
+      <button class="bico" data-a="problemaPedido" data-l="${esc(l.id)}" aria-label="Hubo problemas con el pedido ${esc(l.id)}" title="Hubo problemas con el pedido"><i class="ti ti-alert-triangle"></i></button>
       <button class="bico" data-a="editarLote" data-l="${esc(l.id)}" aria-label="Editar ${esc(l.id)}" title="Editar"><i class="ti ti-pencil"></i></button>
       <button class="bico rojo" data-a="quitarLote" data-l="${esc(l.id)}" aria-label="Eliminar ${esc(l.id)}" title="Eliminar"><i class="ti ti-trash"></i></button></span></div>
     <div class="k">${fechaTxt(l.fecha)}${l.hora && l.hora !== '00:00' ? ' ' + l.hora : ''}${l.proveedor ? ', ' + esc(l.proveedor) : ''}, pagaste ${plata(l.pagado)}</div>
     <div class="bar" style="margin:8px 0"><div style="width:${l.paraVender ? Math.round(Math.min(1, l.vendido / l.paraVender) * 100) : 0}%"></div></div>
     <div class="grid2"><div><div class="k">Vendido</div>${cant(l.vendido)} de ${cant(l.paraVender)} ${unidad()}</div><div><div class="k">Ganancia</div>${plata(l.ganancia)}</div></div>
-    ${pendDe(l.id).length ? bloquePend(l) : l.control && l.control !== 'Completo' && !conPendiente(l) ? `<div class="aviso sol" style="margin-top:8px"><i class="ti ti-alert-triangle"></i><span>${esc(avisoLote(l))}</span></div>` : ''}${historialPL(l)}
+    ${pendDe(l.id).length ? bloquePend(l) : l.control && l.control !== 'Completo' && !conPendiente(l) && !avisoCerrado(difClave(l)) && (!/suman/i.test(l.control) || difLotes().some(x => x.id === l.id)) ? `<div class="aviso sol" style="margin-top:8px"><i class="ti ti-alert-triangle"></i><span>${esc(avisoLote(l))}</span></div>` : ''}${historialPL(l)}
   </div>`).join('')}</div>
-  <div class="k" style="margin-top:10px">Con el lápiz corregís un lote (día, hora, lo que pagaste o lo que traía). Dejando apretado un lote aparecen las opciones.</div>`;
+  <div class="k" style="margin-top:10px">Con el triángulo <i class="ti ti-alert-triangle"></i> avisás si hubo problemas con el pedido (faltó algo, te trajeron otra cosa o te cobraron distinto). Con el lápiz corregís un lote (día, hora, lo que pagaste o lo que traía). Dejando apretado un lote aparecen todas las opciones.</div>`;
 }
 function hojaLote(pre, ed){
   const pendEd = ed ? pendDe(ed.id) : [];
   let items = ed && ed.items && ed.items.length ? ed.items.map(it => ({ producto: it.producto, paquetes: String(it.paquetes), costoKg: it.costoKg ? String(it.costoKg) : '', llegaron: String(it.paquetes) }))
     .concat(pendEd.map(x => ({ producto: x.producto, paquetes: String(x.paquetes), costoKg: x.costoKg ? String(x.costoKg) : '', llegaron: '0' })))
-    : pre && pre.items && pre.items.length ? pre.items.map(it => Object.assign({}, it)) : [{ producto: D.productos[0] ? D.productos[0].nombre : '', paquetes: '', costoKg: '' }];
+    : pre && pre.items && pre.items.length ? pre.items.map(it => Object.assign({}, it)) : [{ producto: D.productos[0] ? D.productos[0].nombre : '', paquetes: '', costoKg: '', costoU: '' }];
+  const pesoIt = it => it.producto === '__nueva' ? pesoPres(it.nPres) : ((prod(it.producto) || {}).peso || 1);
+  const cU = it => Number(String(it.costoU == null ? '' : it.costoU).replace(/\D/g, '')) || 0;
+  items.forEach(it => { if (it.costoU == null) it.costoU = Number(it.costoKg) > 0 ? String(Math.round(Number(it.costoKg) * pesoIt(it))) : ''; });
   let parcial = pendEd.length > 0, usarFavor = false;
   const favor = ed ? 0 : aFavor();
   const nombreIt = it => it.producto === '__nueva' ? (String(it.nNombre || '').trim() || 'Yerba nueva') : it.producto;
@@ -4186,7 +4510,7 @@ function hojaLote(pre, ed){
   const fila = (it, i) => `<div class="card" style="display:grid;grid-template-columns:1.4fr .8fr 1fr auto;gap:6px;align-items:end;padding:8px 10px">
     <label><span class="k">Yerba</span><select data-i="${i}" data-k="producto" style="width:100%;border:0;background:transparent;font-size:15px">${nombresLote().map(n => `<option ${n === it.producto ? 'selected' : ''}>${esc(n)}</option>`).join('')}<option value="__nueva" ${it.producto === '__nueva' ? 'selected' : ''}>+ Yerba nueva</option></select></label>
     <label><span class="k">Paquetes</span><input data-i="${i}" data-k="paquetes" inputmode="decimal" value="${esc(it.paquetes)}" style="width:100%;border:0;background:transparent;font-size:15px"></label>
-    <label><span class="k">$ por kg</span><input data-i="${i}" data-k="costoKg" inputmode="numeric" placeholder="opcional" value="${esc(it.costoKg)}" style="width:100%;border:0;background:transparent;font-size:15px"></label>
+    <label><span class="k">$ por paquete</span><input data-i="${i}" data-k="costoU" inputmode="numeric" placeholder="opcional" value="${esc(it.costoU)}" style="width:100%;border:0;background:transparent;font-size:15px"></label>
     <button data-q="${i}" aria-label="Quitar"><i class="ti ti-x" style="color:var(--gris)"></i></button>
     ${it.producto === '__nueva' ? `<div style="grid-column:1/-1;display:grid;grid-template-columns:1.6fr 1fr;gap:6px;border-top:1px solid var(--linea);padding-top:8px;margin-top:2px">
       <label><span class="k">Nombre de la yerba nueva</span><input data-i="${i}" data-k="nNombre" placeholder="Ej: Playadito" value="${esc(it.nNombre || '')}" style="width:100%;border:0;background:transparent;font-size:15px"></label>
@@ -4196,13 +4520,13 @@ function hojaLote(pre, ed){
   const pintarItems = () => {
     $('#lItems').innerHTML = items.map(fila).join(''); pintarLlego();
     $('#lItems').querySelectorAll('[data-k]').forEach(el => { el.oninput = () => { items[el.dataset.i][el.dataset.k] = el.value; if (el.dataset.k === 'paquetes' || el.dataset.k === 'nNombre') pintarLlego(); chequeo(); }; el.onchange = () => { const cambio = el.dataset.k === 'producto' || el.dataset.k === 'nPres'; items[el.dataset.i][el.dataset.k] = el.value; if (cambio) pintarItems(); chequeo(); }; });
-    $('#lItems').querySelectorAll('[data-q]').forEach(b => b.onclick = () => { items.splice(Number(b.dataset.q), 1); if (!items.length) items.push({ producto: D.productos[0].nombre, paquetes: '', costoKg: '' }); pintarItems(); chequeo(); });
+    $('#lItems').querySelectorAll('[data-q]').forEach(b => b.onclick = () => { items.splice(Number(b.dataset.q), 1); if (!items.length) items.push({ producto: D.productos[0].nombre, paquetes: '', costoKg: '', costoU: '' }); pintarItems(); chequeo(); });
   };
   const chequeo = () => {
     const total = (Number($('#lTotal').value.replace(/\D/g, '')) || 0) + (usarFavor ? favor : 0);
     const conCosto = items.filter(it => Number(it.paquetes) > 0);
-    if (!total || !conCosto.length || conCosto.some(it => !(Number(it.costoKg) > 0))) { $('#lCheck').innerHTML = ''; return; }
-    const suma = conCosto.reduce((s, it) => s + Number(it.paquetes) * (it.producto === '__nueva' ? (it.nPres === '500g' ? .5 : 1) : ((prod(it.producto) || {}).peso || 1)) * Number(it.costoKg), 0);
+    if (!total || !conCosto.length || conCosto.some(it => !(cU(it) > 0))) { $('#lCheck').innerHTML = ''; return; }
+    const suma = conCosto.reduce((s, it) => s + Number(it.paquetes) * cU(it), 0);
     const dif = Math.round(total - suma);
     $('#lCheck').innerHTML = dif === 0 ? `<div class="aviso" style="background:var(--hoja-suave)"><i class="ti ti-check ok"></i><span>Los costos suman lo que pagaste.</span></div>`
       : `<div class="aviso sol"><i class="ti ti-alert-triangle"></i><span>Los costos suman ${pesos(suma)}: ${dif > 0 ? 'faltan' : 'sobran'} ${pesos(Math.abs(dif))}.</span></div>`;
@@ -4216,7 +4540,7 @@ function hojaLote(pre, ed){
     <div id="lMismoDia"></div>
     <label class="campo"><span>Proveedor</span><input id="lProv" placeholder="Distribuidora"></label>
     <label class="campo"><span>Lo que pagaste por todo</span><input id="lTotal" inputmode="numeric" placeholder="145000"></label>
-    <div class="k">${ed ? 'Cargá solo lo que compraste en ese lote' : 'Cargá solo lo que compraste ahora'}: lo que sobró del lote anterior se suma solo. El costo por kg es opcional, solo si cada yerba tuvo su precio.</div>
+    <div class="k">${ed ? 'Cargá solo lo que compraste en ese lote' : 'Cargá solo lo que compraste ahora'}: lo que sobró del lote anterior se suma solo. El costo por paquete es opcional, solo si cada yerba tuvo su precio: poné lo que te cobraron por cada paquete, sea de 1 kg o de medio, y la app hace la cuenta del kilo sola.</div>
     <div id="lItems" class="stack"></div>
     <button class="chip" id="lMas" style="align-self:flex-start"><i class="ti ti-plus"></i> Agregar otra yerba</button>
     <div id="lLlego"></div>
@@ -4251,13 +4575,14 @@ function hojaLote(pre, ed){
     if (ed) { $('#lTotal').value = ed.pagado || ''; $('#lProv').value = ed.proveedor || ''; chequeo(); }
     if (pre) { if (pre.total) $('#lTotal').value = pre.total; if (pre.proveedor) $('#lProv').value = pre.proveedor; chequeo(); }
     $('#lTotal').oninput = chequeo;
-    $('#lMas').onclick = () => { items.push({ producto: D.productos[Math.min(items.length, D.productos.length - 1)].nombre, paquetes: '', costoKg: '' }); pintarItems(); };
+    $('#lMas').onclick = () => { items.push({ producto: D.productos[Math.min(items.length, D.productos.length - 1)].nombre, paquetes: '', costoKg: '', costoU: '' }); pintarItems(); };
     $('#lOk').onclick = async () => {
       const total = Number($('#lTotal').value.replace(/\D/g, ''));
       const sinNombre = items.some(it => it.producto === '__nueva' && Number(it.paquetes) > 0 && !String(it.nNombre || '').trim());
       if (sinNombre) return toast('Escribí el nombre de la yerba nueva');
       const its = items.filter(it => Number(String(it.paquetes).replace(',', '.')) > 0).map(it => {
-        const base = { producto: it.producto, paquetes: Number(String(it.paquetes).replace(',', '.')), costoKg: Number(String(it.costoKg).replace(/\D/g, '')) || '' };
+        const cu = cU(it);
+        const base = { producto: it.producto, paquetes: Number(String(it.paquetes).replace(',', '.')), costoKg: cu ? Math.round(cu / pesoIt(it) * 100) / 100 : '' };
         if (parcial) base.llegaron = Math.max(0, cantIn(it.llegaron != null ? it.llegaron : it.paquetes));
         if (it.producto !== '__nueva') return base;
         const pres = it.nPres === '500g' ? '500g' : '1kg';
@@ -4265,7 +4590,7 @@ function hojaLote(pre, ed){
         nom = nom.charAt(0).toUpperCase() + nom.slice(1);
         if (!/\b(1\s?kg|500\s?g)$/i.test(nom)) nom += ' ' + pres;
         const ya = D.productos.find(p => norm(p.nombre) === norm(nom));
-        if (ya) { base.producto = ya.nombre; return base; }
+        if (ya) { base.producto = ya.nombre; if (cu) base.costoKg = Math.round(cu / (ya.peso || 1) * 100) / 100; return base; }
         base.producto = nom; base.nueva = { presentacion: pres, precio: Number(String(it.nPrecio || '').replace(/\D/g, '')) || '' };
         return base;
       });
@@ -4560,7 +4885,7 @@ function vPrecios(){
   const tarjeta = p => {
     const marg = p.costo ? (p.precio - p.costo) / p.costo : 0;
     return `<div class="card" data-menu="menuYerba" data-p="${esc(p.nombre)}"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
-      <div style="display:flex;gap:10px;align-items:flex-start;min-width:0">${fotoCuadro(p)}<div style="min-width:0"><div style="font-weight:600;font-size:16px">${esc(p.nombre)}${!agrupar && cats.length > 1 ? ` <span class="k" style="font-weight:400">· ${esc(catDe(p))}</span>` : ''}</div><div class="k">Te cuesta ${p.costo ? pesos(p.costo) : 'sin costo'}${p.costo && p.precio ? ', ganás ' + Math.round(marg * 100) + '%' : ''}${p.sugerido ? ', sugerido ' + pesos(p.sugerido) : ''}</div></div></div>
+      <div style="display:flex;gap:10px;align-items:flex-start;min-width:0">${fotoCuadro(p)}<div style="min-width:0"><div style="font-weight:600;font-size:16px">${esc(p.nombre)}${!agrupar && cats.length > 1 ? ` <span class="k" style="font-weight:400">· ${esc(catDe(p))}</span>` : ''}</div><button class="k" data-a="costo" data-p="${esc(p.nombre)}" style="background:none;border:0;padding:0;text-align:left;font-family:inherit;cursor:pointer">Te cuesta <span style="text-decoration:underline dotted">${p.costo ? pesos(p.costo) : 'sin costo'}</span>${p.costo && p.precio ? ', ganás ' + Math.round(marg * 100) + '%' : ''}${p.sugerido ? ', sugerido ' + pesos(p.sugerido) : ''}</button>${refTxt(p) ? `<div class="k">${esc(refTxt(p))}</div>` : ''}</div></div>
       <button class="bico rojo" data-a="quitarYerba" data-p="${esc(p.nombre)}" aria-label="Eliminar ${esc(corto(p.nombre))}" title="Eliminar (ya no la vendo)" style="margin:-4px -6px 0 0"><i class="ti ti-trash"></i></button></div>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
       <div class="k ${p.stock <= 0 ? 'bad' : p.stock <= 5 ? 'warn' : ''}">Stock: ${p.stock <= 0 ? 'sin stock' : cant(p.stock) + ' paquetes'}</div>
@@ -4576,7 +4901,7 @@ function vPrecios(){
   <div class="chips" style="margin:8px 0 12px">${est.map(x => `<button class="chip ${FP.est === x[0] ? 'on' : ''}" data-a="fP" data-k="est" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>
   ${hayFotos() ? '<button class="btn sec chico" data-a="fichaNueva" style="margin-bottom:12px"><i class="ti ti-camera-plus"></i> Agregar una yerba con foto</button>' : ''}
   ${cuerpo}
-  <div class="k" style="margin-top:10px">Al cambiar un precio, el anterior queda guardado: las ventas viejas no cambian. Con el tachito rojo se elimina una yerba que ya no vendés (si la volvés a traer, cargala en un lote nuevo y vuelve a aparecer). Dejando apretado un producto aparecen las opciones: cambiar precio, cambiar categoría o eliminar. Con <b>Importar</b> traés tus productos y precios desde tu propio Excel.</div>`;
+  <div class="k" style="margin-top:10px">Al cambiar un precio, el anterior queda guardado: las ventas viejas no cambian. Con el tachito rojo se elimina una yerba que ya no vendés (si la volvés a traer, cargala en un lote nuevo y vuelve a aparecer). Tocando «Te cuesta» corregís lo que te cobra el proveedor. Dejando apretado un producto aparecen las opciones: cambiar precio, cambiar categoría o eliminar. Con <b>Importar</b> traés tus productos y precios desde tu propio Excel.</div>`;
 }
 const SIN_CAT = 'Sin categoría';
 const catDe = p => (p && p.categoria || '').trim() || SIN_CAT;
@@ -5150,7 +5475,7 @@ async function accion(a, el){
     case 'dia': V.dia = d.d; return pintar();
     case 'guardarVenta': return refRecordar(() => guardarVenta(el));
     case 'cancelarEdicion': V = nuevaVenta(); return ir('ventas');
-    case 'filtroV': filtroVentas = d.f; return pintar();
+    case 'filtroV': filtroVentas = d.f; if (d.f === 'todas') VVER = { vista: '', id: '' }; return pintar();
     case 'venta': return hojaVenta(Number(d.i));
     case 'espSug': V.especial = String(d.v); return pintar();
     case 'filtroC': filtroClientes = d.f; return pintar();
@@ -5167,6 +5492,8 @@ async function accion(a, el){
     case 'balVista': balVista = d.v; return pintar();
     case 'histVista': HIST.vista = d.v; return pintar();
     case 'tortaVista': TORTA.vista = d.v; TORTA.sel = null; return pintar();
+    case 'ventasVista': VVER = VVER.vista === d.v ? { vista: '', id: '' } : { vista: d.v, id: '' }; return pintar();
+    case 'ventasId': VVER.id = d.v; return pintar();
     case 'promoVista': PBAL.vista = d.v; PBAL.id = null; PBAL.sel = {}; return pintar();
     case 'promoId': PBAL.id = d.v; PBAL.sel = {}; return pintar();
     case 'promoSel': PBAL.sel[d.k] = PBAL.sel[d.k] === d.l ? null : d.l; return pintar();
@@ -5329,12 +5656,19 @@ async function accion(a, el){
     case 'menuYerba': { const p = prod(d.p); if (!p) return;
       return hojaMenu(p.nombre, 'Stock: ' + (p.stock > 0 ? cant(p.stock) + ' paquetes' : 'sin stock') + (p.precio ? ' · ' + pesos(p.precio) : ''), [
         { a: 'precio', i: 'ti-tag', t: p.precio ? 'Cambiar precio' : 'Poner precio' },
+        { a: 'costo', i: 'ti-receipt', t: 'Cambiar lo que te cuesta' },
         { a: 'categoria', i: 'ti-category', t: p.categoria ? 'Cambiar categoría (' + p.categoria + ')' : 'Ponerle categoría' }].concat(hayFotos() ? [{ a: 'ficha', i: 'ti-camera', t: fotoDe(p.nombre) ? 'Cambiar foto o código' : 'Ponerle foto o código' }] : []).concat([
         { a: 'quitarYerba', i: 'ti-trash', t: 'Eliminar yerba', rojo: true, cerrar: true }]), { p: p.nombre }); }
     case 'menuLote': { const l = D.lotes.find(x => x.id === d.l); if (!l) return;
       return hojaMenu('Lote ' + l.id, fechaTxt(l.fecha) + (l.hora && l.hora !== '00:00' ? ' ' + l.hora : '') + ', pagaste ' + plata(l.pagado), [
-        { a: 'editarLote', i: 'ti-pencil', t: 'Editar lote' }].concat(pendDe(l.id).length ? [{ a: 'llegoParte', i: 'ti-package-import', t: 'Llegó otra parte' }, { a: 'noLlega', i: 'ti-circle-x', t: 'No va a llegar' }] : []).concat([
+        { a: 'editarLote', i: 'ti-pencil', t: 'Editar lote' }, { a: 'problemaPedido', i: 'ti-alert-triangle', t: 'Hubo problemas con el pedido' }].concat(pendDe(l.id).length ? [{ a: 'llegoParte', i: 'ti-package-import', t: 'Llegó otra parte' }, { a: 'noLlega', i: 'ti-circle-x', t: 'No va a llegar' }] : []).concat([
         { a: 'quitarLote', i: 'ti-trash', t: 'Eliminar lote', rojo: true, cerrar: true }]), { l: l.id }); }
+    case 'problemaPedido': { const l = D.lotes.find(x => x.id === d.l); if (!l) return;
+      if (SIN_RED) return toast('Sin conexión: para esto necesitás internet');
+      return hojaProblema(l); }
+    case 'deshacerLlego': return deshacerLlego(d);
+    case 'pagarSaldo': return pagarSaldo(d.l);
+    case 'costo': return hojaCosto(d.p);
     case 'llegoParte': { const l = D.lotes.find(x => x.id === d.l); if (!l) return;
       if (SIN_RED) return toast('Sin conexión: para esto necesitás internet');
       return hojaLlego(l); }
@@ -5526,6 +5860,16 @@ const CM_AYUDA = [
   { en: ['mas:lotes', 'mas'], p: '¿Cómo cargo un lote nuevo?', r: 'Más → Lotes → <b>Nuevo</b>: día y hora en que llegó, proveedor, lo que pagaste y qué trajo. Las yerbas nuevas quedan en el catálogo.', ir: 'mas:lotes', k: 'cargar lote nuevo compra mercaderia llego proveedor' },
   { en: ['mas:lotes'], p: 'Me llegó solo una parte del pedido', r: 'Al cargar el lote, en «¿Llegó todo lo que pediste?» elegí <b>Llegó una parte</b> y poné cuánto llegó de cada yerba. Lo que falta queda pendiente en el lote.', ir: 'mas:lotes', k: 'parte incompleto falta llego mitad' },
   { en: ['mas:lotes', 'inicio'], p: 'Llegó el resto del pedido', r: 'En la tarjeta del lote (o tocando el aviso del Inicio) → <b>Llegó otra parte</b> → cuánto llegó. No hace falta cargar otro lote.', ir: 'mas:lotes', k: 'resto otra parte llego faltaba' },
+  { en: ['mas:lotes'], p: 'Me trajeron otra cosa de la que pedí', r: 'En la tarjeta del lote tocá el triángulo <i class="ti ti-alert-triangle"></i> (<b>Hubo problemas</b>) → <b>Yerbas</b>. Marcá lo que no llegó y agregá lo que te trajeron en su lugar con lo que te lo cobraron (si no la tenías, se agrega sola). Si llegaron menos de los que esperabas, marcá <b>Llegó todo o una parte</b> con cuántos y te pregunto si los que faltan siguen en camino o no van a llegar. Arriba ves lo que llegó, si quedaron a mano, si te debe el proveedor o si le debés vos.', ir: 'mas:lotes', k: 'problema cambio cambiaron trajeron otra distinta equivocado pedido proveedor revendedor distribuidora' },
+  { en: ['mas:lotes'], p: '¿Quién le debe a quién con el proveedor?', r: 'Con <b>Hubo problemas</b> la app suma lo que no llegó, resta lo que te trajeron y lo que te cobró de más o de menos. Si queda una diferencia, al guardar te pregunto qué hacer. <b>A tu favor:</b> repartirla en el costo, guardarla en la caja como ganancia o devolvérsela (queda «Le debés» hasta que tocás <b>Ya le pagué</b>). <b>Si te debe él:</b> que te lo devuelva o usarlo en el próximo pedido, repartirlo en el costo o darlo por perdido como gasto.', ir: 'mas:lotes', k: 'debo debe deuda saldo favor plata proveedor pagar cobro mas menos' },
+  { en: ['mas:lotes'], p: '¿Qué conviene hacer con una diferencia con el proveedor?', r: '<b>Repartirla en el costo</b> sirve si la diferencia es parte de lo que te salieron las yerbas: cambia el costo de cada una del lote. <b>Guardarla en la caja</b> o <b>darla por perdida</b> deja el costo como está y la suma o resta de tu ganancia. Si vas a arreglar con el proveedor, elegí <b>devolverla</b> o <b>usarla en el próximo pedido</b>.', ir: 'mas:lotes', k: 'diferencia proveedor repartir costo caja perdido favor devolver conviene' },
+  { en: ['inicio', 'mas:caja', 'mas:lotes'], p: '¿Por qué no se descontó de la caja lo que le debo al proveedor?', r: 'Porque todavía no se lo pagaste: esa plata sigue en tu caja. En Inicio te aviso cuánto le debés. Cuando le pagues, tocá <b>Ya le pagué</b> (en el aviso o en la tarjeta del lote) y ahí se descuenta de la caja.', ir: 'mas:lotes', k: 'debo deuda proveedor caja descuenta pague pagar no baja' },
+  { en: ['ventas', 'inicio', 'mas:caja'], p: '¿A qué lote va la plata que me pagan?', r: 'Cada venta queda en el lote de donde salió la yerba, aunque te la paguen después con otro lote abierto. En <b>Ventas</b> cada venta dice su lote, y con <b>Por lote</b> ves lo vendido, lo cobrado y lo que te deben de cada uno. La caja es una sola: lo que cobrás se suma siempre a <b>En caja</b>.', ir: 'ventas', k: 'lote caja cobre pago deuda anterior cierre a que lote pertenece plata cobrada' },
+  { en: ['ventas'], p: '¿Cómo veo las ventas de un lote o de un mes?', r: 'En <b>Ventas</b> tocá <b>Por lote</b> o <b>Por mes</b> y elegí cuál. Abajo de la lista ves cuánto vendiste, cuánto cobraste y cuánto te deben de ese lote o mes.', ir: 'ventas', k: 'filtro lote mes ventas total cuanto vendi cobrado' },
+  { en: ['mas:lotes'], p: 'Marqué que llegó algo por error', r: 'En la tarjeta del lote, al lado de «Llegaron…», tocá <b>Deshacer</b>: se descuenta del stock y vuelve a figurar como que falta que llegue. Si ya vendiste de eso, no te deja (el stock quedaría negativo).', ir: 'mas:lotes', k: 'deshacer error equivoque llego llegaron volver atras borrar' },
+  { en: ['mas:lotes'], p: '¿El costo del lote va por paquete o por kilo?', r: 'Por paquete: poné lo que te cobraron por cada paquete, sea de 1 kg o de medio. La app saca sola cuánto te sale el kilo.', ir: 'mas:lotes', k: 'costo precio unidad paquete kilo medio cuanto cobraron lote' },
+  { en: ['mas:precios'], p: '¿Cómo corrijo lo que me cuesta una yerba?', r: 'En Más → Precios y stock tocá «Te cuesta» (o dejá apretada la yerba → <b>Cambiar lo que te cuesta</b>). Si lo que tenés vino del lote abierto, te pregunto si corrijo ese lote (cambia su ganancia) o si es solo para la próxima compra.', ir: 'mas:precios', k: 'costo cuesta corregir cambiar proveedor cobra precio compra' },
+  { en: ['mas:precios'], p: '¿Dónde veo a cuánto me lo vendía el proveedor?', r: 'Si un lote se borra, algo no llega o te lo cambian, el precio queda guardado. En Precios y stock aparece debajo como «Te lo pasaron a…», y al tocar «Te cuesta» ves el último precio que te pasaron y de qué proveedor.', ir: 'mas:precios', k: 'referencia precio anterior viejo proveedor distribuidor comparar cuanto salia' },
   { en: ['mas:lotes'], p: 'El proveedor no me va a mandar lo que falta', r: 'Tarjeta del lote → <b>No va a llegar</b> → elegí si te devolvieron la plata, si queda a favor para el próximo pedido o si no te devuelven nada.', ir: 'mas:lotes', k: 'llega proveedor devolvio favor manda' },
   { en: ['mas:lotes'], p: 'Cargué mal un lote', r: 'Más → Lotes → <b>lápiz</b> → corregí → <b>Guardar cambios</b>. Las ventas, el stock y la ganancia se recalculan solos.', ir: 'mas:lotes', k: 'error mal corregir editar' },
   { en: ['mas:lotes'], p: '¿Puedo borrar un lote?', r: 'Solo el último y si todavía no se vendió nada de él. Si ya tiene ventas, corregilo con el lápiz.', k: 'borrar eliminar' },
@@ -5685,7 +6029,7 @@ const CM_AYUDA = [
   { en: ['vender'], p: '¿Puedo usar un lector de códigos USB o escribir el número?', r: 'Sí. En la compu, con Vender abierto, escaneá con el lector y listo: no hace falta tocar nada. También podés tocar <b>Escanear</b> y escribir el número que está debajo de las barras. Eso sirve si la cámara no lee el código o si tu celular no lo permite (en iPhone, por ahora, se escribe el número).', ir: 'vender', k: 'lector usb pistola escribir numero camara iphone no lee codigo barras' },
   { en: ['mas:precios'], p: '¿Dónde veo los precios que tuvo una yerba?', r: 'Tocá su precio en Precios y stock: abajo de todo aparecen <b>Precios que tuvo</b>, con la fecha desde la que rigió cada uno.', k: 'historial precios anterior viejo antes subio' },
   { en: ['inicio', 'mas:asistente'], p: 'Cashimiro me saluda todos los días', r: 'Es su forma de acompañarte: te saluda una vez por día y cada vez que volvés a entrar con tu PIN. Si te cansa: Más → <b>Asistente</b> → Saludo de cada día → Apagado. Ya no te saluda, pero sigue abajo para lo que necesites.', ir: 'mas:asistente', k: 'saludo diario cashimiro zorro apagar molesta cansa todos los dias' },
-  { en: ['inicio', 'mas:asistente', 'mas:caja'], p: '¿Por qué Cashimiro me dice refranes?', r: 'Para acompañarte con algo de humor, como un amigo: «¡Se te cayó la corona!» cuando superás tu meta, «¡Diste en el clavo!» cuando la cumplís, «Estamos al horno, pero lo arreglamos» si un lote no dejó ganancia, «¡Ojo al piojo!» cuando se te termina el stock, «¡Al toque!» al guardar una venta, «¡Chocala!» en tu primera venta, «Hagamos la vaquita» con tus socios y en el fondo de marketing, «Cuentas claras conservan la amistad» en Préstamos y tu gallina de los huevos de oro en Balance.', k: 'refran refranes corona clavo horno piojo pilas toque vaquita gallina chocala' },
+  { en: ['inicio', 'mas:asistente', 'mas:caja'], p: '¿Por qué Cashimiro me dice refranes?', r: 'Para acompañarte con algo de humor, como un amigo: «¡Se te cayó la corona!» cuando superás tu meta, «¡Diste en el clavo!» cuando la cumplís, «Estamos al horno, pero lo arreglamos» si un lote no dejó ganancia, «¡Ojitooo!» cuando se te termina el stock, «¡Al toque!» al guardar una venta, «¡Chocala!» en tu primera venta, «Hagamos la vaquita» con tus socios y en el fondo de marketing, «Cuentas claras conservan la amistad» en Préstamos y tu gallina de los huevos de oro en Balance.', k: 'refran refranes corona clavo horno piojo ojito ojitooo pilas toque vaquita gallina chocala' },
   { en: ['mas:asistente'], p: '¿Puedo elegir cómo me dice Cashimiro?', r: 'Sí. En Más → <b>Asistente</b>, en «¿Cómo te digo cuando festejamos?», elegís <b>Por tu nombre</b>, <b>Papi</b> o <b>Mami</b>. Lo usa cuando un lote sale bien.', k: 'papi mami nombre como me dice trato festejo' },
   { en: ['inicio', 'mas:asistente'], p: '¿Cómo apago a Cashimiro y cómo lo vuelvo a tener?', r: 'Para apagarlo, arrastralo hasta la <b>✕</b> que aparece abajo. Para volver a tenerlo siempre, prendelo en Más → <b>Asistente</b>. Si lo necesitás un momento, tocá 4 veces rápido en un lugar vacío de la pantalla: aparece ahí mismo y te pregunta si necesitás ayuda; cuando cambiás de pantalla se vuelve a apagar.', ir: 'mas:asistente', k: 'apagar prender cashimiro zorro sacar quitar cruz x volver tener cuatro toques' },
   { en: ['config', 'inicio'], p: '¿Puedo ver la app como en la computadora (o como en el celular)?', r: 'Sí: Configuración → Apariencia → <b>Cómo se ve la app</b>. Al tocar Celular o Computadora te muestro cómo queda y la elegís tocándola de nuevo. En el celular, la vista de computadora muestra más cosas juntas con la letra más chica (agrandala con dos dedos), y la botonera de abajo queda grande para tocarla fácil.', ir: 'config', k: 'vista computadora celular escritorio pc version grande chica pantalla columnas movil' },
@@ -5719,7 +6063,7 @@ function vAsistente(){
 function cmGuardarOff(){ try { localStorage.setItem('yerba_cmOff', CM_OFF ? '1' : '0'); } catch (e) {} }
 const CM_POSES = ['cashimiro/cashimiro-3d.webp', 'cashimiro/cashimiro-3d-piensa.webp', 'cashimiro/cashimiro-3d-senala.webp', 'cashimiro/cashimiro-3d-festeja.webp', 'cashimiro/cashimiro-truco-socio.webp', 'cashimiro/cashimiro-3d-celu.webp', 'cashimiro/cashimiro-3d-casco.webp', 'cashimiro/cashimiro-3d-ojo.webp', 'cashimiro/cashimiro-3d-pilas.webp', 'cashimiro/cashimiro-3d-toque.webp', 'cashimiro/cashimiro-3d-chocala.webp', 'cashimiro/cashimiro-3d-cuaderno.webp', 'cashimiro/cashimiro-3d-gallina.webp', 'cashimiro/cashimiro-truco-sorpresa.webp'];
 const CM_REFRANES = {
-  'cashimiro-3d-ojo.webp': '¡Ojo al piojo! Fijate los avisos de hoy: lo que se está terminando y a quién conviene escribirle.',
+  'cashimiro-3d-ojo.webp': '¡Ojitooo! Fijate los avisos de hoy: lo que se está terminando y a quién conviene escribirle.',
   'cashimiro-3d-pilas.webp': '¡Ponete las pilas! Hoy es un buen día para vender y acercarte a tu meta.',
   'cashimiro-3d-toque.webp': 'Al toque: anotá cada venta apenas la hacés y los números quedan siempre al día.',
   'cashimiro-3d-chocala.webp': '¡Chocala! Otro día más laburando juntos.',
@@ -5827,6 +6171,14 @@ const CM_REFRANES = {
       if (bb) { bb.classList.remove('feliz'); void bb.offsetWidth; bb.classList.add('feliz'); }
     }, reducido ? 0 : 600);
   }
+  function rapido(){
+    if (!capa) return;
+    clearTimeout(timer);
+    const s = capa; capa = null;
+    s.style.transition = 'opacity .15s'; s.style.opacity = '0';
+    setTimeout(() => { s.remove(); document.body.classList.remove('cms-activo'); }, reducido ? 0 : 150);
+  }
+  document.addEventListener('pointerdown', e => { if (capa && !(e.target.closest && e.target.closest('.cms-globo, .cms-cuerpo'))) rapido(); }, true);
   window.cmSaludar = () => {
     if (capa || PREF.saludo === false || CM_OFF) return;
     const iba = forzado; forzado = 1;
