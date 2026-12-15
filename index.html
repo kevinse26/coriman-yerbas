@@ -467,7 +467,7 @@ body #cm.moviendo{z-index:62}
 <div id="cm"></div>
 <script>
 const ENVIVO = typeof google !== 'undefined' && google.script && google.script.run;
-const VERSION = '2026.12.14e';
+const VERSION = '2026.12.14f';
 const NEGOCIO0 = document.getElementById('navMarca').textContent.trim(), TITULO0 = document.title;
 let NEGOCIO = NEGOCIO0; try { NEGOCIO = localStorage.getItem('yerba_negocio') || NEGOCIO0; } catch (e) {}
 function ponerNombre(){
@@ -2034,7 +2034,7 @@ function vVender(){
   ${c && !V.propio ? `<div class="chips" style="margin-top:6px"><span class="chip">${esc(nivelTxt(c)) || 'Cliente'}</span>${c.compras ? `<span class="chip">${c.compras} ${c.compras === 1 ? 'compra' : 'compras'}</span>` : ''}${nd && !V.usarEspecial ? `<button class="chip ${V.descuento === nd ? 'on' : ''}" data-a="nivelDesc">Aplicar ${Math.round(nd * 100)}%</button>` : ''}</div>` : ''}
   <div id="sugs">${!V.propio && (sugs.length || (V.cliente && !c)) ? `<div class="sugs">${sugs.map(x => `<button data-a="elegirCli" data-c="${esc(x.nombre)}"><span>${esc(x.nombre)}</span><span class="k">${x.compras} compras</span></button>`).join('')}
     ${V.cliente && !c ? `<button data-a="elegirCli" data-c="${esc(V.cliente.trim())}"><span>Cliente nuevo: <b>${esc(V.cliente.trim())}</b></span><i class="ti ti-user-plus ok"></i></button>` : ''}</div>` : ''}</div>
-  ${V.otros.length ? `<h2>En esta venta</h2><div class="list">${V.otros.map((l, i) => `<div class="row"><span><b>${cant(l.cantidad)} ${esc(corto(l.producto))}</b>${l.especial ? '<div class="k">precio especial ' + pesos(l.especial) + ' c/u</div>' : ''}</span><span style="display:flex;gap:10px;align-items:center;white-space:nowrap">${pesos(precioLinea(l.producto, l.cantidad, l.especial))}<button class="chip" data-a="quitarOtro" data-i="${i}" aria-label="Quitar ${esc(corto(l.producto))}"><i class="ti ti-x"></i></button></span></div>`).join('')}</div>` : ''}
+  ${V.otros.length ? `<h2>En esta venta</h2><div class="list">${V.otros.map((l, i) => `<div class="row"><span><b>${cant(l.cantidad)} ${esc(corto(l.producto))}</b>${l.especial ? '<div class="k">precio especial ' + pesos(l.especial) + ' c/u</div>' : ''}</span><span style="display:flex;gap:10px;align-items:center;white-space:nowrap">${pesos(precioLinea(l.producto, l.cantidad, l.especial, cd))}<button class="chip" data-a="quitarOtro" data-i="${i}" aria-label="Quitar ${esc(corto(l.producto))}"><i class="ti ti-x"></i></button></span></div>`).join('')}${p ? `<div class="row"><span><b>${cant(V.cantidad)} ${esc(corto(p.nombre))}</b>${V.usarEspecial && Number(V.especial) > 0 ? '<div class="k">precio especial ' + pesos(V.especial) + ' c/u</div>' : ''}</span><span style="display:flex;gap:10px;align-items:center;white-space:nowrap">${pesos(unit * V.cantidad)}<button class="chip" data-a="quitarActual" aria-label="Quitar ${esc(corto(p.nombre))}"><i class="ti ti-x"></i></button></span></div>` : ''}</div>` : ''}
   <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px"><h2>${V.otros.length ? 'Otra yerba (opcional)' : 'Yerba'}</h2><span style="display:flex;gap:6px;margin-bottom:8px">${hayFotos() ? '<button class="chip" data-a="catalogo" style="white-space:nowrap"><i class="ti ti-layout-grid"></i> Catálogo</button>' : ''}<button class="chip" data-a="escanear" style="white-space:nowrap"><i class="ti ti-barcode"></i> Escanear</button></span></div>
   ${filtroVender()}
   ${D.productos.some(x => x.nombre === V.producto || pasaV(x)) ? '' : '<div class="sub" style="margin:6px 0">No hay productos con ese filtro.</div>'}
@@ -5621,6 +5621,7 @@ async function accion(a, el){
       V.producto = ''; V.cantidad = 1; V.usarEspecial = false; V.especial = '';
       pintar(); toast('Agregada. Elegí la otra yerba'); return;
     case 'quitarOtro': V.otros.splice(Number(d.i), 1); return pintar();
+    case 'quitarActual': if (!V.producto) return; V.cantidad = 1; return restarProd(V.producto);
     case 'pkMenos': return restarProd(d.p);
     case 'otroMas': { const l = V.otros[Number(d.i)]; if (!l) return; const pp = prod(l.producto); if (pp && pp.stock > 0 && cuantoEnVenta(l.producto) + 1 > pp.stock) return toast('De ' + corto(l.producto) + ' te ' + (pp.stock === 1 ? 'queda' : 'quedan') + ' ' + cant(pp.stock)); l.cantidad = (Number(l.cantidad) || 0) + 1; PASO_TOQUE = l.producto; pintar(); PASO_TOQUE = ''; return; }
     case 'otroMenos': { const l = V.otros[Number(d.i)]; if (!l) return; if (Number(l.cantidad) <= 1) { V.otros.splice(Number(d.i), 1); toast('Saqué ' + corto(l.producto) + ' de la venta'); } else l.cantidad = Number(l.cantidad) - 1; PASO_TOQUE = l.producto; pintar(); PASO_TOQUE = ''; return; }
