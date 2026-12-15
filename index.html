@@ -114,7 +114,7 @@ label.campo input,label.campo select{display:block;width:100%;border:0;backgroun
 .paso button::after,.sumar::after{content:"";position:absolute;inset:-7px -3px}
 .paso button:active{background:rgba(255,255,255,.18)}
 .paso button:last-child{background:rgba(255,255,255,.2);background:color-mix(in srgb,currentColor 20%,transparent);width:26px;height:26px;margin-left:1px}
-.paso .pn{min-width:16px;text-align:center;font-weight:800;font-size:14px;font-variant-numeric:tabular-nums}
+.paso .pn{width:auto;height:26px;padding:0 1px;border-radius:999px;background:none;color:inherit;min-width:16px;text-align:center;font-weight:800;font-size:14px;font-variant-numeric:tabular-nums}
 .pkw{position:relative;display:flex;min-width:0}
 .pkw>.pk{flex:1;min-width:0}
 .pkw>.pk b{display:block;max-height:3.3em;overflow:hidden}
@@ -124,11 +124,16 @@ label.campo input,label.campo select{display:block;width:100%;border:0;backgroun
 .catalogo .ctw .ctl{position:absolute;top:9px;right:9px;z-index:2}
 .catalogo .paso{height:26px}
 .catalogo .paso button{width:22px;height:22px;font-size:12px}
-.catalogo .paso .pn{min-width:14px;font-size:12.5px}
+.catalogo .paso .pn{width:auto;height:22px;min-width:14px;font-size:12.5px}
 .catalogo .sumar{width:28px;height:28px;font-size:15px;border:0;padding:0;background:rgba(255,255,255,.94);color:#1E2419;flex-direction:row;display:grid;border-radius:50%}
 .catalogo .paso button{border:0;padding:0;background:none;color:inherit;border-radius:999px;display:grid;flex-direction:row}
 .catalogo .paso button:last-child{background:rgba(255,255,255,.2);background:color-mix(in srgb,currentColor 20%,transparent);width:22px;height:22px}
-@media (prefers-reduced-motion:reduce){.paso.nuevo,.paso.toque{animation:none}}
+.paso.cerrada{padding:0;justify-content:center;animation:paso-cierra .2s ease-out}
+.paso.cerrada>button:not(.pn){display:none}
+.paso.cerrada .pn{min-width:30px;height:30px;font-size:15px;padding:0 6px}
+.catalogo .paso.cerrada .pn{min-width:26px;height:26px;font-size:13.5px;padding:0 5px}
+@keyframes paso-cierra{from{transform:scale(1.12)}}
+@media (prefers-reduced-motion:reduce){.paso.nuevo,.paso.toque,.paso.cerrada{animation:none}}
 .ctPie{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--papel);border:1px solid var(--linea)}
 .pk.vacio{background:var(--vacio);color:#8B9086}
 .pk.vacio::before{background:#C9C6BA}
@@ -467,7 +472,7 @@ body #cm.moviendo{z-index:62}
 <div id="cm"></div>
 <script>
 const ENVIVO = typeof google !== 'undefined' && google.script && google.script.run;
-const VERSION = '2026.12.14f';
+const VERSION = '2026.12.14g';
 const NEGOCIO0 = document.getElementById('navMarca').textContent.trim(), TITULO0 = document.title;
 let NEGOCIO = NEGOCIO0; try { NEGOCIO = localStorage.getItem('yerba_negocio') || NEGOCIO0; } catch (e) {}
 function ponerNombre(){
@@ -977,7 +982,14 @@ window.addEventListener('popstate', e => {
   if (st.v === 'mas' && st.s === 'proximo') planSinFijos();
   vista = st.v; sub = st.s; abierto = null; window.scrollTo(0, 0); if (D) pintar();
 });
-let HOJA_SUCIA = false, PREGUNTA = null, PASO_NUEVO = '', PASO_TOQUE = '';
+let HOJA_SUCIA = false, PREGUNTA = null, PASO_NUEVO = '', PASO_TOQUE = '', PASO_ABIERTO = '', PASO_T = 0;
+function abrirPaso(n){
+  PASO_ABIERTO = n; clearTimeout(PASO_T);
+  PASO_T = setTimeout(() => {
+    PASO_ABIERTO = '';
+    document.querySelectorAll('.paso:not(.cerrada)').forEach(e => { e.classList.remove('nuevo', 'toque'); e.classList.add('cerrada'); const h = e.closest('.pkw') && e.closest('.pkw').querySelector('.hueco'); if (h) h.classList.remove('ancho'); });
+  }, 2500);
+}
 function ventaSucia(){ return !!(V && (V.editando || String(V.cliente || '').trim() || V.producto || (V.otros && V.otros.length))); }
 function preguntar(){
   return new Promise(ok => {
@@ -2041,11 +2053,11 @@ function vVender(){
   <div class="paquetes">${D.productos.filter(x => x.nombre === V.producto || (x.stock > 0 && pasaV(x))).sort((a, b) => (b.stock > 0) - (a.stock > 0)).map(x => `
     ${(() => { const suma = !V.editando && !V.propio, nv = suma ? cuantoEnVenta(x.nombre) : 0, nom = esc(corto(x.nombre)); const tile = `<button class="pk ${x.stock <= 0 ? 'vacio' : x.stock <= 3 ? 'poco' : ''} ${V.producto === x.nombre ? 'sel' : ''} ${fotoDe(x.nombre) ? 'confoto' : ''} ${nv ? 'conpaso' : ''}" data-a="prod" data-p="${esc(x.nombre)}" aria-pressed="${V.producto === x.nombre || nv > 0}" aria-label="${suma ? 'Sumar ' : ''}${esc(x.nombre)}${nv ? ', llevás ' + cant(nv) : ''}">
       <div class="lleno" style="height:${x.stock > 0 ? Math.max(8, Math.round(Math.min(1, x.stock / max) * 100)) : 0}%"></div>${fotoDe(x.nombre) ? `<img class="pkfoto" src="${fotoDe(x.nombre)}" alt=""><span class="pkdeg"></span>` : ''}
-      <b>${suma ? `<span class="hueco${nv ? ' ancho' : ''}"></span>` : ''}${esc(corto(x.nombre))}</b>
+      <b>${suma ? `<span class="hueco${nv && PASO_ABIERTO === x.nombre ? ' ancho' : ''}"></span>` : ''}${esc(corto(x.nombre))}</b>
       <div class="pie"><span>${x.precio ? pesos(x.precio) : 'sin precio'}</span><span>${x.stock <= 0 ? 'sin stock' : x.stock <= 3 ? '¡quedan ' + cant(x.stock) + '!' : 'quedan ' + cant(x.stock)}</span></div>
     </button>`;
       if (!suma) return tile;
-      return `<div class="pkw">${tile}<span class="ctl">${nv ? `<span class="paso${PASO_NUEVO === x.nombre ? ' nuevo' : PASO_TOQUE === x.nombre ? ' toque' : ''}"><button data-a="pkMenos" data-p="${esc(x.nombre)}" aria-label="${nv <= 1 ? 'Sacar ' + nom + ' de la venta' : 'Sacar una ' + nom}"><i class="ti ${nv <= 1 ? 'ti-trash' : 'ti-minus'}"></i></button><span class="pn">${cant(nv)}</span><button data-a="prod" data-p="${esc(x.nombre)}" aria-label="Sumar una ${nom}"><i class="ti ti-plus"></i></button></span>` : `<button class="sumar" data-a="prod" data-p="${esc(x.nombre)}" aria-label="Sumar una ${nom}"><i class="ti ti-plus"></i></button>`}</span></div>`; })()}`).join('')}</div>
+      return `<div class="pkw">${tile}<span class="ctl">${nv ? `<span class="paso${PASO_ABIERTO === x.nombre ? '' : ' cerrada'}${PASO_NUEVO === x.nombre ? ' nuevo' : PASO_TOQUE === x.nombre ? ' toque' : ''}"><button data-a="pkMenos" data-p="${esc(x.nombre)}" aria-label="${nv <= 1 ? 'Sacar ' + nom + ' de la venta' : 'Sacar una ' + nom}"><i class="ti ${nv <= 1 ? 'ti-trash' : 'ti-minus'}"></i></button><button class="pn" data-a="abrirPaso" data-p="${esc(x.nombre)}" aria-label="Llevás ${cant(nv)} de ${nom}. Tocá para cambiar">${cant(nv)}</button><button data-a="prod" data-p="${esc(x.nombre)}" aria-label="Sumar una ${nom}"><i class="ti ti-plus"></i></button></span>` : `<button class="sumar" data-a="prod" data-p="${esc(x.nombre)}" aria-label="Sumar una ${nom}"><i class="ti ti-plus"></i></button>`}</span></div>`; })()}`).join('')}</div>
   ${(() => { const sin = D.productos.filter(x => x.stock <= 0 && x.nombre !== V.producto && pasaV(x)); return sin.length ? `<div class="sinstock"><span class="k"><i class="ti ti-package-off"></i> Sin stock:</span>${sin.map(x => `<button class="chip" data-a="prod" data-p="${esc(x.nombre)}">${esc(corto(x.nombre))}</button>`).join('')}</div>` : ''; })()}
   ${V.escaneo && V.escaneo.producto === V.producto ? `<div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="k"><i class="ti ti-barcode"></i> La reconocí por el código ${esc(V.escaneo.cod)}.</span><button class="chip" data-a="escCambiar">¿No es ${esc(corto(V.producto))}? Cambiar</button></div>` : ''}
   ${p && p.stock <= 0 ? `<div class="aviso sol" style="margin-top:8px"><i class="ti ti-alert-triangle"></i><span>No hay stock cargado de ${esc(corto(p.nombre))}. Si igual la vendiste, guardala y después cargá el lote.</span></div>` : ''}
@@ -2333,7 +2345,7 @@ function sumarProd(n){
   } else { V.producto = n; V.cantidad = 1; }
   V.escaneo = null;
   if (!antes) PASO_NUEVO = n; else PASO_TOQUE = n;
-  pintar(); PASO_NUEVO = ''; PASO_TOQUE = '';
+  abrirPaso(n); pintar(); PASO_NUEVO = ''; PASO_TOQUE = '';
 }
 function restarProd(n){
   const o = (V.otros || []).find(l => l.producto === n);
@@ -2342,7 +2354,7 @@ function restarProd(n){
     else { const l = V.otros.pop(); V.producto = ''; V.cantidad = 1; V.usarEspecial = false; V.especial = ''; if (l) { V.producto = l.producto; V.cantidad = l.cantidad; if (Number(l.especial) > 0) { V.usarEspecial = true; V.especial = String(l.especial); } } }
   } else if (o) { if (Number(o.cantidad) > 1) o.cantidad = Number(o.cantidad) - 1; else V.otros.splice(V.otros.indexOf(o), 1); }
   V.escaneo = null;
-  PASO_TOQUE = n; pintar(); PASO_TOQUE = '';
+  abrirPaso(n); PASO_TOQUE = n; pintar(); PASO_TOQUE = '';
 }
 function elegirEscaneado(nombre, cod){
   V.otros = V.otros || [];
@@ -2497,7 +2509,7 @@ function hojaCatalogo(){
     return l.length ? l.map(x => {
       const f = fotoDe(x.nombre), n = carro ? (C.get(x.nombre) || {}).n || 0 : 0;
       const card = `<button class="${x.stock <= 0 && !n ? 'vacio' : ''} ${(carro ? n > 0 : V.producto === x.nombre) ? 'sel' : ''}" data-p="${esc(x.nombre)}" aria-label="${carro ? 'Sumar ' : ''}${esc(x.nombre)}${n ? ', llevás ' + cant(n) : ''}"><span class="ft">${f ? `<img src="${f}" alt="">` : '<span class="sinfoto"><i class="ti ti-photo"></i></span>'}</span><span class="nom">${esc(x.nombre)}</span><span class="k">${x.precio ? pesos(x.precio) : 'sin precio'}<br>${x.stock <= 0 ? 'sin stock' : 'quedan ' + cant(x.stock)}</span></button>`;
-      return carro ? `<div class="ctw">${card}${n ? `<span class="ctl"><span class="paso${PASO_NUEVO === x.nombre ? ' nuevo' : PASO_TOQUE === x.nombre ? ' toque' : ''}"><button data-m="${esc(x.nombre)}" aria-label="${n <= 1 ? 'Sacar ' + esc(x.nombre) + ' de la venta' : 'Sacar una ' + esc(x.nombre)}"><i class="ti ${n <= 1 ? 'ti-trash' : 'ti-minus'}"></i></button><span class="pn">${cant(n)}</span><button data-p="${esc(x.nombre)}" aria-label="Sumar una ${esc(x.nombre)}"><i class="ti ti-plus"></i></button></span></span>` : x.stock > 0 ? `<span class="ctl"><button class="sumar" data-p="${esc(x.nombre)}" aria-label="Sumar una ${esc(x.nombre)}"><i class="ti ti-plus"></i></button></span>` : ''}</div>` : card;
+      return carro ? `<div class="ctw">${card}${n ? `<span class="ctl"><span class="paso${PASO_ABIERTO === x.nombre ? '' : ' cerrada'}${PASO_NUEVO === x.nombre ? ' nuevo' : PASO_TOQUE === x.nombre ? ' toque' : ''}"><button data-m="${esc(x.nombre)}" aria-label="${n <= 1 ? 'Sacar ' + esc(x.nombre) + ' de la venta' : 'Sacar una ' + esc(x.nombre)}"><i class="ti ${n <= 1 ? 'ti-trash' : 'ti-minus'}"></i></button><button class="pn" data-o="${esc(x.nombre)}" aria-label="Llevás ${cant(n)} de ${esc(x.nombre)}. Tocá para cambiar">${cant(n)}</button><button data-p="${esc(x.nombre)}" aria-label="Sumar una ${esc(x.nombre)}"><i class="ti ti-plus"></i></button></span></span>` : x.stock > 0 ? `<span class="ctl"><button class="sumar" data-p="${esc(x.nombre)}" aria-label="Sumar una ${esc(x.nombre)}"><i class="ti ti-plus"></i></button></span>` : ''}</div>` : card;
     }).join('')
       : '<div class="k" style="grid-column:1/-1">No encontré yerbas con ese nombre.</div>';
   };
@@ -2532,11 +2544,14 @@ function hojaCatalogo(){
         const x = C.get(p.nombre) || { n: 0, e: '' };
         if (p.stock <= 0) return toast(corto(p.nombre) + ' no tiene stock');
         if (x.n + 1 > p.stock) return toast('De ' + corto(p.nombre) + ' te ' + (p.stock === 1 ? 'queda' : 'quedan') + ' ' + cant(p.stock));
-        C.set(p.nombre, { n: x.n + 1, e: x.e }); HOJA_SUCIA = true; if (!x.n) PASO_NUEVO = p.nombre; else PASO_TOQUE = p.nombre; repintar(); PASO_NUEVO = ''; PASO_TOQUE = '';
+        C.set(p.nombre, { n: x.n + 1, e: x.e }); HOJA_SUCIA = true; if (!x.n) PASO_NUEVO = p.nombre; else PASO_TOQUE = p.nombre; abrirPaso(p.nombre); repintar(); PASO_NUEVO = ''; PASO_TOQUE = '';
       });
       c.querySelectorAll('#ctLista [data-m]').forEach(b => b.onclick = () => {
         const x = C.get(b.dataset.m); if (!x) return;
-        x.n = Math.max(0, x.n - 1); if (!x.n) C.delete(b.dataset.m); HOJA_SUCIA = true; PASO_TOQUE = b.dataset.m; repintar(); PASO_TOQUE = '';
+        x.n = Math.max(0, x.n - 1); if (!x.n) C.delete(b.dataset.m); HOJA_SUCIA = true; abrirPaso(b.dataset.m); PASO_TOQUE = b.dataset.m; repintar(); PASO_TOQUE = '';
+      });
+      c.querySelectorAll('#ctLista [data-o]').forEach(b => b.onclick = () => {
+        abrirPaso(b.dataset.o); repintar();
       });
     };
     eng();
@@ -5621,6 +5636,7 @@ async function accion(a, el){
       V.producto = ''; V.cantidad = 1; V.usarEspecial = false; V.especial = '';
       pintar(); toast('Agregada. Elegí la otra yerba'); return;
     case 'quitarOtro': V.otros.splice(Number(d.i), 1); return pintar();
+    case 'abrirPaso': abrirPaso(d.p); return pintar();
     case 'quitarActual': if (!V.producto) return; V.cantidad = 1; return restarProd(V.producto);
     case 'pkMenos': return restarProd(d.p);
     case 'otroMas': { const l = V.otros[Number(d.i)]; if (!l) return; const pp = prod(l.producto); if (pp && pp.stock > 0 && cuantoEnVenta(l.producto) + 1 > pp.stock) return toast('De ' + corto(l.producto) + ' te ' + (pp.stock === 1 ? 'queda' : 'quedan') + ' ' + cant(pp.stock)); l.cantidad = (Number(l.cantidad) || 0) + 1; PASO_TOQUE = l.producto; pintar(); PASO_TOQUE = ''; return; }
@@ -5997,7 +6013,7 @@ const CM_AYUDA = [
   { en: ['vender'], p: '¿Cómo cargo una venta?', r: '<b>Vender</b> → cliente → yerba (y otra si lleva más) → cantidad → forma de pago → ¿ya te pagó? → <b>Guardar</b>. Después de guardar aparece <b>Deshacer</b> unos segundos.', ir: 'vender', k: 'vender cargar registrar venta anotar' },
   { en: ['vender', 'ventas'], p: '¿Qué diferencia hay entre «Me debe» y «La reservó»?', r: '<b>Me debe:</b> se lo llevó y no pagó (cuenta como venta y suma en Te deben). <b>La reservó:</b> lo apartó y no se lo llevó (todavía no cuenta como venta).', k: 'fiado debe reserva reservar apartar' },
   { en: ['vender'], p: '¿Puedo vender sin señal?', r: 'Sí. La venta queda guardada en el celular y se sube sola cuando vuelve internet. No hay que cargarla de nuevo.', k: 'senal internet conexion offline datos' },
-  { en: ['vender'], p: 'Lleva más de una yerba en la misma compra', r: 'Tocá cada yerba que lleva: cada toque en la tarjeta (o en su botón <b>+</b>) suma una. Cuando ya llevás, el botón se vuelve <b>− número +</b> para sumar o restar ahí mismo; con una sola, el − es un tachito que la saca. En <b>Cantidad</b> aparece cada yerba de la venta con su − y su +, y abajo el total. Lo mismo en <b>Catálogo</b>, con las fotos. Si te pasaste, bajalo con el − de Cantidad o sacala con la ✕ de «En esta venta». Se guarda todo junto.', k: 'varios misma venta agregar otro juntos' },
+  { en: ['vender'], p: 'Lleva más de una yerba en la misma compra', r: 'Tocá cada yerba que lleva: cada toque en la tarjeta (o en su botón <b>+</b>) suma una. Cuando ya llevás, el botón se vuelve <b>− número +</b> para sumar o restar ahí mismo; con una sola, el − es un tachito que la saca. Si dejás de tocar, a los dos segundos se cierra y queda solo el número; tocalo y se vuelve a abrir. En <b>Cantidad</b> aparece cada yerba de la venta con su − y su +, y abajo el total. Lo mismo en <b>Catálogo</b>, con las fotos. Si te pasaste, bajalo con el − de Cantidad o sacala con la ✕ de «En esta venta». Se guarda todo junto.', k: 'varios misma venta agregar otro juntos' },
   { en: ['vender'], p: '¿Cómo cargo un sorteo o un regalo?', r: 'Vender → el cliente o ganador → yerba → forma de pago <b>Sorteo / regalo</b>. Sale gratis: se descuenta del stock y del fondo para promociones.', k: 'sorteo regalo gratis promo' },
   { en: ['vender'], p: 'Me llevo algo para mí', r: 'Vender → <b>Es para mí (a costo)</b>. Se carga a lo que te costó y no ensucia la ganancia.', k: 'para mi consumo propio costo llevo' },
   { en: ['vender'], p: '¿Cómo hago un descuento?', r: 'Al vender usá el precio especial o el botón con el % de Frecuente o VIP. El descuento sugerido cuida que no bajes de la ganancia mínima.', k: 'descuento especial rebaja precio vip frecuente oferta' },
@@ -6046,7 +6062,7 @@ const CM_AYUDA = [
   { en: ['mas:precios', 'mas:lotes'], p: '¿Cómo agrego una yerba nueva?', r: 'Se agrega sola al cargarla en un lote. Si querés tenerla antes, con su foto: Más → Precios y stock → <b>Agregar una yerba con foto</b>, ponés el nombre y, si querés, escaneás el código. Queda sin stock hasta que cargás el lote donde llegó. Para cargar una lista entera: <b>Importar</b>.', k: 'agregar nuevo alta catalogo foto' },
   { en: ['mas:precios'], p: '¿Cómo le pongo foto a una yerba?', r: 'En Más → Precios y stock, tocá el cuadradito con la cámara al lado del nombre (o dejá apretada la yerba → <b>Ponerle foto o código</b>). Tocá <b>Sacar foto</b> para abrir la cámara, o <b>De la galería</b> si ya la tenés. Ahí mismo podés escanear su código de barras. La foto se achica sola para que la app no se ponga lenta, la ven todos los que usan la app y en Vender ocupa toda la tarjeta.', ir: 'mas:precios', k: 'foto imagen camara galeria catalogo codigo barras escanear cargar' },
   { en: ['vender'], p: '¿Cómo encuentro una yerba si no me acuerdo el nombre?', r: 'En Vender tocá <b>Catálogo</b>, al lado de Escanear: te muestro cada yerba con su foto, precio y cuánto te queda. Cada toque en una foto suma una a la venta y con el botón − la sacás. Cuando tenés todo, tocá <b>Seguir con la venta</b>, elegís el cliente y guardás. Las que no tienen foto aparecen con un dibujito: se la ponés en Más → Precios y stock.', ir: 'vender', k: 'catalogo fotos buscar no me acuerdo nombre imagen ver todas' },
-  { en: ['vender'], p: '¿Puedo armar el carrito desde el catálogo?', r: 'Sí. En Vender tocá <b>Catálogo</b> y andá tocando las fotos (o el <b>+</b> de cada una): cada toque suma una. Arriba de la foto ves <b>− número +</b> para sumar o restar; con una sola, el tachito la saca. Abajo ves cuántas son y el total. Cuando está todo, tocá <b>Seguir con la venta</b>: queda todo cargado, ponés el cliente y cómo pagó, y guardás. No te deja sumar más de lo que tenés en stock.', ir: 'vender', k: 'carrito catalogo varias fotos sumar contador armar pedido muchas juntas' },
+  { en: ['vender'], p: '¿Puedo armar el carrito desde el catálogo?', r: 'Sí. En Vender tocá <b>Catálogo</b> y andá tocando las fotos (o el <b>+</b> de cada una): cada toque suma una. Arriba de la foto ves <b>− número +</b> para sumar o restar; con una sola, el tachito la saca. Al rato queda solo el número; tocalo para volver a cambiarlo. Abajo ves cuántas son y el total. Cuando está todo, tocá <b>Seguir con la venta</b>: queda todo cargado, ponés el cliente y cómo pagó, y guardás. No te deja sumar más de lo que tenés en stock.', ir: 'vender', k: 'carrito catalogo varias fotos sumar contador armar pedido muchas juntas' },
   { en: ['mas:precios'], p: 'Ya tengo mis yerbas en un Excel', r: 'Más → Precios y stock → <b>Importar</b>. Te muestra qué va a agregar antes de guardar. El stock no se importa: sale de los lotes.', ir: 'mas:precios', k: 'importar excel planilla lista' },
   { en: ['mas:precios', 'inicio'], p: 'Me aparece stock negativo', r: 'Se vendió más de lo cargado en lotes. Revisá si hay ventas repetidas o cargá el lote que falta.', k: 'stock negativo menos' },
   { en: ['mas:gastos', 'mas'], p: '¿Cómo anoto un gasto?', r: 'Más → Gastos → <b>Anotar</b>: concepto, monto, fecha y detalle. Se resta solo de la ganancia real.', ir: 'mas:gastos', k: 'gasto anotar envio nafta bolsas publicidad' },
