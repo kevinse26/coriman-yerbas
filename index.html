@@ -423,7 +423,7 @@ body #cm.moviendo{z-index:62}
 <div id="cm"></div>
 <script>
 const ENVIVO = typeof google !== 'undefined' && google.script && google.script.run;
-const VERSION = '2026.12.14c';
+const VERSION = '2026.12.14d';
 const NEGOCIO0 = document.getElementById('navMarca').textContent.trim(), TITULO0 = document.title;
 let NEGOCIO = NEGOCIO0; try { NEGOCIO = localStorage.getItem('yerba_negocio') || NEGOCIO0; } catch (e) {}
 function ponerNombre(){
@@ -446,7 +446,7 @@ function cmEntrada(m){
 }
 document.body.classList.add('cm-fuera');
 const GUIA_URL = 'https://docs.google.com/document/d/152mhs0PQLR-8Q6UzKP-7ugZpGCis1MEtNQQRyEb5wR0/view';
-let PREF = { tema: 'auto', paleta: 'original', ocultarAlAbrir: true, pinVolver: 0, medio: 'Transferencia', vista: 'simple', medallas: true, saludo: true, trato: '' };
+let PREF = { tema: 'auto', paleta: 'original', ocultarAlAbrir: true, pinVolver: 0, medio: 'Transferencia', vista: 'simple', medallas: true, saludo: true, trato: '', sueltos: false };
 try { Object.assign(PREF, JSON.parse(localStorage.getItem('yerba_pref') || '{}')); } catch (e) {}
 function guardarPref(){ try { localStorage.setItem('yerba_pref', JSON.stringify(PREF)); } catch (e) {} }
 const DISP_NATURAL = Math.min(screen.width, screen.height) < 700 ? 'cel' : 'pc';
@@ -826,9 +826,20 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pesos = n => { const v = Math.round(Number(n) || 0); return (v < 0 ? '−' : '') + '$\u00a0' + Math.abs(v).toLocaleString('es-AR'); };
 const numDe = t => { const m = String(t || '').match(/-?\d[\d.]*/); return m ? Number(m[0].replace(/\./g, '')) : 0; };
-const unidad = () => D.productos.every(p => !p.peso || Number(p.peso) === 1) ? 'paquetes' : 'kg';
 const plata = n => ocultar ? '••••••' : pesos(n);
 const cant = n => (Math.round(n * 10) / 10).toLocaleString('es-AR');
+const paqVend = id => D.ventas.filter(v => v.lote === id).reduce((a, v) => a + (Number(v.cantidad) || 0), 0);
+const paqItems = l => (l.items || []).reduce((a, it) => a + (Number(it.paquetes) || 0), 0);
+function paqDe(l){
+  if (!l || !paqItems(l)) return { para: Number(l && l.paraVender) || 0, vend: Number(l && l.vendido) || 0, sobr: Number(l && l.sobrante) || 0 };
+  let para = 0, vend = 0, sobr = 0;
+  for (const x of D.lotes) {
+    sobr = Number(x.sobrante) > 0 ? Math.max(0, para - vend) : 0;
+    para = paqItems(x) + sobr; vend = paqVend(x.id) || Number(x.vendido) || 0;
+    if (x.id === l.id) break;
+  }
+  return { para, vend, sobr };
+}
 const corto = p => String(p).replace(/\s\d+(kg|g)$/i, '');
 const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
@@ -1681,11 +1692,11 @@ function vInicio(){
   M.reparto = bloqueReparto();
   M.loteDet = '';
   if (lote && vistaCompleta()) {
-    const falt = pendDe(lote.id).reduce((a, x) => a + (Number(x.paquetes) || 0), 0), totL = Number(lote.paraVender) + falt;
-    const pct = totL ? Math.min(1, lote.vendido / totL) : 0;
+    const q = paqDe(lote), falt = pendDe(lote.id).reduce((a, x) => a + (Number(x.paquetes) || 0), 0), totL = q.para + falt;
+    const pct = totL ? Math.min(1, q.vend / totL) : 0;
     M.loteDet = `<h2>Lote ${esc(lote.id)}</h2>
     <div class="card">
-      <div style="display:flex;justify-content:space-between" class="k"><span>${falt ? 'Llegaron ' + cant(lote.paraVender) + ' de ' + cant(totL) + ' ' + unidad() + ' · vendiste ' + cant(lote.vendido) : 'Vendiste ' + cant(lote.vendido) + ' de ' + cant(lote.paraVender) + ' ' + unidad()}</span><span>${Math.round(pct * 100)}%</span></div>
+      <div style="display:flex;justify-content:space-between" class="k"><span>${falt ? 'Llegaron ' + cant(q.para) + ' de ' + cant(totL) + ' paquetes · vendiste ' + cant(q.vend) : 'Vendiste ' + cant(q.vend) + ' de ' + cant(q.para) + ' paquetes'}</span><span>${Math.round(pct * 100)}%</span></div>
       <div class="bar" style="margin:8px 0 10px"><div style="width:${Math.round(pct * 100)}%"></div></div>
       <div style="font-size:14px">Si vendés lo que queda: <b>${plata(pr.ventas)}</b>, y ganás <b>${plata(pr.gan)}</b>.</div>
       <div class="k" style="margin-top:4px">Para reponer un lote igual necesitás ${plata(D.caja.proximoLote)}. Hoy tenés ${plata(D.caja.enCaja)}${D.caja.teDeben ? ' y, si cobrás lo que te deben, ' + plata(D.caja.enCaja + D.caja.teDeben) : ''}. Hoy podés sacar ${plata(plataLibre().libre)}.</div>
@@ -1995,7 +2006,6 @@ function vVender(){
   <h2>Cantidad</h2>
   <div class="card" style="display:flex;justify-content:space-between;align-items:center">
     <div class="stepper"><button data-a="menos" aria-label="Menos">−</button><span class="n">${cant(V.cantidad)}</span><button data-a="mas" aria-label="Más">+</button></div>
-    <button class="chip ${V.cantidad === .5 ? 'on' : ''}" data-a="medio">Medio paquete</button>
   </div>
   ${!V.editando && !V.propio && p ? `<button class="chip" data-a="otraYerba" style="margin-top:10px"><i class="ti ti-plus"></i> Sumar otra yerba a esta venta</button>` : ''}
   </div><div class="col">
@@ -2579,7 +2589,7 @@ function vHistorial(){
       const vs = D.ventas.filter(v => v.lote === l.id);
       const vendido = Number(l.ventas) || vs.reduce((a, v) => a + v.total, 0);
       const costo = vs.reduce((a, v) => a + v.costo, 0), gan = Number(l.ganancia) || vs.reduce((a, v) => a + v.ganancia, 0);
-      const paq = Number(l.vendido) || vs.reduce((a, v) => a + v.cantidad, 0);
+      const paq = vs.reduce((a, v) => a + (Number(v.cantidad) || 0), 0) || Number(l.vendido) || 0;
       const abierto = l.estado === 'Abierto';
       return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:16px">Lote ${esc(l.id)}</b><span class="chip ${abierto ? 'on' : ''}" style="padding:3px 10px">${esc(l.estado || '')}</span></div>
         <div class="k">${l.fecha ? (abierto ? 'Abierto desde ' + delDia(l.fecha) : 'Desde ' + delDia(l.fecha) + (l.cierre ? ' hasta ' + delDia(l.cierre) : '')) : ''}</div>
@@ -3092,7 +3102,7 @@ function vPromos(){
   const totCant = D.ventas.reduce((a, x) => a + x.cantidad, 0), ganUnidad = totCant ? D.ventas.reduce((a, x) => a + x.ganancia, 0) / totCant : 0;
   if (!PROMO.prod || !conCosto.some(p => p.nombre === PROMO.prod)) PROMO.prod = conCosto.length ? conCosto[0].nombre : '';
   const pm = prod(PROMO.prod);
-  const costoM = pm ? pm.costo * (PROMO.medio ? .5 : 1) : 0;
+  const costoM = pm ? pm.costo * (PROMO.medio && PREF.sueltos ? .5 : 1) : 0;
   const recupera = costoM && ganUnidad > 0 ? Math.ceil(costoM / ganUnidad) : 0;
   const fondoF = fondoCalc(), fondo = fondoF.disp;
   const alcanza = costoM ? Math.floor(fondo / costoM) : 0;
@@ -3122,7 +3132,7 @@ function vPromos(){
   ${conCosto.length ? `<div class="card">
     <div class="opcion">¿Qué querés regalar?</div>
     <div class="chips">${conCosto.map(p => `<button class="chip ${PROMO.prod === p.nombre ? 'on' : ''}" data-a="promoProd" data-p="${esc(p.nombre)}">${esc(corto(p.nombre))}</button>`).join('')}</div>
-    <div class="chips" style="margin-top:8px"><button class="chip ${!PROMO.medio ? 'on' : ''}" data-a="promoMedio" data-v="0">Paquete entero</button><button class="chip ${PROMO.medio ? 'on' : ''}" data-a="promoMedio" data-v="1">Medio paquete</button></div>
+    
     ${filaBal('Te cuesta', plata(costoM))}
     <div class="k">${recupera ? 'Para recuperarla, ese cliente tiene que comprarte ' + recupera + ' ' + (recupera === 1 ? 'paquete' : 'paquetes') + ' más.' : ''}</div>
     <div class="aviso ${alcanza ? 'ok' : 'sol'}" style="margin-top:10px"><i class="ti ${alcanza ? 'ti-gift' : 'ti-hourglass'}"></i><span>${alcanza ? 'El fondo te alcanza para ' + alcanza + (alcanza === 1 ? ' muestra.' : ' muestras.') : ocultar ? 'El fondo todavía no alcanza.' : 'Al fondo le faltan ' + plata(costoM - fondo) + ' para esta muestra.'}</span></div>
@@ -3170,7 +3180,7 @@ function graficoLotes(fila){
   if (!balLote || !ls.some(x => x.id === balLote)) balLote = (ls.find(x => x.estado === 'Abierto') || ls[ls.length - 1]).id;
   const sel = ls.find(x => x.id === balLote);
   const tope = Math.max(1, ...ls.map(x => Math.abs(x.ganancia)));
-  const pct = sel.paraVender ? Math.min(1, sel.vendido / sel.paraVender) : 0;
+  const sq = paqDe(sel), pct = sq.para ? Math.min(1, sq.vend / sq.para) : 0;
   const vendidoPlata = Number(sel.ventas) || D.ventas.filter(v => v.lote === sel.id).reduce((a, v) => a + v.total, 0);
   const recupero = sel.pagado ? Math.min(1, vendidoPlata / sel.pagado) : 0;
   return `<div class="card">
@@ -3182,7 +3192,7 @@ function graficoLotes(fila){
     <div style="margin-top:12px;display:flex;justify-content:space-between;align-items:center"><span style="font-weight:600">Lote ${esc(sel.id)}</span><span class="chip ${sel.estado === 'Abierto' ? 'on' : ''}" style="padding:3px 10px">${esc(sel.estado || '')}</span></div>
     <div class="k">${sel.fecha ? 'Llegó el ' + fechaTxt(sel.fecha) + (sel.hora && sel.hora !== '00:00' ? ' a las ' + sel.hora : '') : ''}${sel.proveedor ? ', ' + esc(sel.proveedor) : ''}</div>
     ${fila('Pagaste', plata(sel.pagado))}${fila('Vendiste', plata(vendidoPlata))}${fila('Ganancia', plata(sel.ganancia), '', true)}${sel.estado === 'Abierto' && sel.valorQueda ? fila('Lo que queda vale', plata(sel.valorQueda)) : ''}
-    <div class="k" style="margin-top:8px">Vendiste ${cant(sel.vendido)} de ${cant(sel.paraVender)} ${unidad()}${sel.sobrante ? ' (incluye ' + cant(sel.sobrante) + ' que sobraron del lote anterior)' : ''}</div>
+    <div class="k" style="margin-top:8px">Vendiste ${cant(sq.vend)} de ${cant(sq.para)} paquetes${sq.sobr ? ' (incluye ' + cant(sq.sobr) + ' que sobraron del lote anterior)' : ''}</div>
     <div class="bar" style="margin:6px 0 4px"><div style="width:${Math.round(pct * 100)}%"></div></div>
     <div class="k">${recupero >= 1 ? 'Ya recuperaste lo que pagaste por este lote.' : 'Recuperaste el ' + Math.round(recupero * 100) + '% de lo que pagaste.'}</div>
   </div>`;
@@ -4216,7 +4226,7 @@ function tarjetaLote(){
     <div style="position:absolute;left:${w(e.tenes)}%;top:0;height:14px;width:${w(e.porVender)}%;background:${c[2]};opacity:.35;border-radius:0 7px 7px 0"></div>
     <div style="position:absolute;left:calc(${w(e.meta)}% - 1px);top:-5px;width:2px;height:24px;background:var(--tinta)"></div></div>
     <div class="k" style="display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px"><span>${punto(c[2], 1)}Ya tenés</span><span>${punto(c[2], .35)}Te falta vender</span><span><i style="display:inline-block;width:2px;height:11px;background:var(--tinta);vertical-align:-1px;margin-right:5px"></i>Meta</span></div>`;
-  const paq = l ? (e.faltan ? `Llegaron ${cant(l.paraVender)} de ${cant(Number(l.paraVender) + e.faltan)} paquetes · vendiste ${cant(l.vendido)}` : `Vendiste ${cant(l.vendido)} de ${cant(l.paraVender)} paquetes`) : '';
+  const lq = paqDe(l), paq = l ? (e.faltan ? `Llegaron ${cant(lq.para)} de ${cant(lq.para + e.faltan)} paquetes · vendiste ${cant(lq.vend)}` : `Vendiste ${cant(lq.vend)} de ${cant(lq.para)} paquetes`) : '';
   const sem = Math.round(e.semana), cuando = e.semana > 0 ? Math.ceil(e.resto / e.semana) : 0;
   const ritmo = !e.resto ? '' : sem >= 1 ? `Vendés unos ${cant(sem)} ${sem === 1 ? 'paquete' : 'paquetes'} por semana: a este ritmo lo terminás ${cuando <= 1 ? 'esta semana' : 'en unas ' + cuando + ' semanas'}.` : 'Las ventas vienen tranquilas: un mensaje a tus clientes puede darles un empujón.';
   const sub = e.estado === 'bien' ? (e.despues >= 1000 ? (e.sueldo ? `Cuando vendas todo, sale tu sueldo y te sobran unos ${unos(e.despues)}.` : `Cuando vendas todo, se liberan unos ${unos(e.despues)} más.`) : r.libre ? '' : 'Hoy la plata está en yerba y en lo que te deben.') : r.libre ? 'Si podés, dejala en el negocio: te acerca a tu meta.' : 'Mejor esperar a vender un poco más.';
@@ -4477,8 +4487,8 @@ function vLotes(){
       <button class="bico" data-a="editarLote" data-l="${esc(l.id)}" aria-label="Editar ${esc(l.id)}" title="Editar"><i class="ti ti-pencil"></i></button>
       <button class="bico rojo" data-a="quitarLote" data-l="${esc(l.id)}" aria-label="Eliminar ${esc(l.id)}" title="Eliminar"><i class="ti ti-trash"></i></button></span></div>
     <div class="k">${fechaTxt(l.fecha)}${l.hora && l.hora !== '00:00' ? ' ' + l.hora : ''}${l.proveedor ? ', ' + esc(l.proveedor) : ''}, pagaste ${plata(l.pagado)}</div>
-    <div class="bar" style="margin:8px 0"><div style="width:${l.paraVender ? Math.round(Math.min(1, l.vendido / l.paraVender) * 100) : 0}%"></div></div>
-    <div class="grid2"><div><div class="k">Vendido</div>${cant(l.vendido)} de ${cant(l.paraVender)} ${unidad()}</div><div><div class="k">Ganancia</div>${plata(l.ganancia)}</div></div>
+    <div class="bar" style="margin:8px 0"><div style="width:${paqDe(l).para ? Math.round(Math.min(1, paqDe(l).vend / paqDe(l).para) * 100) : 0}%"></div></div>
+    <div class="grid2"><div><div class="k">Vendido</div>${cant(paqDe(l).vend)} de ${cant(paqDe(l).para)} paquetes</div><div><div class="k">Ganancia</div>${plata(l.ganancia)}</div></div>
     ${pendDe(l.id).length ? bloquePend(l) : l.control && l.control !== 'Completo' && !conPendiente(l) && !avisoCerrado(difClave(l)) && (!/suman/i.test(l.control) || difLotes().some(x => x.id === l.id)) ? `<div class="aviso sol" style="margin-top:8px"><i class="ti ti-alert-triangle"></i><span>${esc(avisoLote(l))}</span></div>` : ''}${historialPL(l)}
   </div>`).join('')}</div>
   <div class="k" style="margin-top:10px">Con el triángulo <i class="ti ti-alert-triangle"></i> avisás si hubo problemas con el pedido (faltó algo, te trajeron otra cosa o te cobraron distinto). Con el lápiz corregís un lote (día, hora, lo que pagaste o lo que traía). Dejando apretado un lote aparecen todas las opciones.</div>`;
@@ -5495,7 +5505,7 @@ async function accion(a, el){
       V.producto = ''; V.cantidad = 1; V.usarEspecial = false; V.especial = '';
       pintar(); toast('Agregada. Elegí la otra yerba'); return;
     case 'quitarOtro': V.otros.splice(Number(d.i), 1); return pintar();
-    case 'menos': V.cantidad = V.cantidad <= 1 ? .5 : V.cantidad - 1; return pintar();
+    case 'menos': V.cantidad = V.cantidad <= 1 ? 1 : V.cantidad - 1; return pintar();
     case 'mas': V.cantidad = V.cantidad === .5 ? 1 : V.cantidad + 1; return pintar();
     case 'medio': V.cantidad = .5; return pintar();
     case 'especial': V.usarEspecial = !V.usarEspecial; V.refProg = false; V.refPq = 0; V.refUsa = ''; if (V.usarEspecial) { V.descuento = 0; if (V.medio === 'Sorteo / regalo') V.medio = 'Transferencia'; } pintar(); if (V.usarEspecial) setTimeout(() => $('#inEspecial') && $('#inEspecial').focus(), 50); return;
@@ -5871,7 +5881,6 @@ const CM_AYUDA = [
   { en: ['vender'], p: '¿Cómo cargo un sorteo o un regalo?', r: 'Vender → el cliente o ganador → yerba → forma de pago <b>Sorteo / regalo</b>. Sale gratis: se descuenta del stock y del fondo para promociones.', k: 'sorteo regalo gratis promo' },
   { en: ['vender'], p: 'Me llevo algo para mí', r: 'Vender → <b>Es para mí (a costo)</b>. Se carga a lo que te costó y no ensucia la ganancia.', k: 'para mi consumo propio costo llevo' },
   { en: ['vender'], p: '¿Cómo hago un descuento?', r: 'Al vender usá el precio especial o el botón con el % de Frecuente o VIP. El descuento sugerido cuida que no bajes de la ganancia mínima.', k: 'descuento especial rebaja precio vip frecuente oferta' },
-  { en: ['vender'], p: '¿Puedo vender la mitad?', r: 'Sí: al poner la cantidad tocá el botón <b>Medio paquete</b>.', k: 'medio media mitad fraccion' },
   { en: ['ventas', 'inicio'], p: '¿Dónde veo el historial de ventas?', r: 'En <b>Ventas</b> (abajo, en la barra): están todas, de la más nueva a la más vieja. Arriba tenés filtros: <b>Todas</b>, <b>A cobrar</b>, <b>Reservadas</b> y <b>Anuladas</b>. Tocando una ves el detalle.', ir: 'ventas', k: 'historial ver lista todas mis ventas anteriores viejas vendi registro' },
   { en: ['mas:lotes'], p: '¿Dónde veo las compras que le hice al proveedor?', r: 'En Más → <b>Lotes</b>: cada compra es un lote, con la fecha y hora, lo que pagaste, lo que vendiste de él y la ganancia.', ir: 'mas:lotes', k: 'historial compras compre anteriores proveedor pedidos viejos registro' },
   { en: ['ventas'], p: 'Cargué mal una venta', r: 'Ventas → tocá la venta → <b>Editar venta</b> → corregí → <b>Guardar cambios</b>.', ir: 'ventas', k: 'error mal corregir editar equivoque' },
