@@ -139,6 +139,9 @@ label.campo input,label.campo select{display:block;width:100%;border:0;backgroun
 .pk.vacio::before{background:#C9C6BA}
 .stepper{display:flex;align-items:center;gap:6px}
 .stepper button{width:44px;height:44px;border-radius:12px;background:var(--fondo);font-size:20px}
+.pfila{padding:8px 0}
+.pfila+.pfila{border-top:1px solid var(--linea)}
+.pfcab{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .cantv .cfila{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0}
 .cantv .cfila+.cfila{border-top:1px solid var(--linea)}
 .cantv .cnom{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px}
@@ -472,7 +475,7 @@ body #cm.moviendo{z-index:62}
 <div id="cm"></div>
 <script>
 const ENVIVO = typeof google !== 'undefined' && google.script && google.script.run;
-const VERSION = '2026.12.14g';
+const VERSION = '2026.12.14h';
 const NEGOCIO0 = document.getElementById('navMarca').textContent.trim(), TITULO0 = document.title;
 let NEGOCIO = NEGOCIO0; try { NEGOCIO = localStorage.getItem('yerba_negocio') || NEGOCIO0; } catch (e) {}
 function ponerNombre(){
@@ -2033,6 +2036,7 @@ function vVender(){
   const cd = cantDesc(), cdu = V.porCant && !desc && cd ? cd.lineas.find(l => l.i === -1 && l.d) : null;
   const unit = p ? (V.propio ? costoDe(p) : V.usarEspecial && Number(V.especial) > 0 ? Number(V.especial) : cdu ? cdu.unit : p.precio * (1 - desc)) : 0;
   const total = unit * V.cantidad + totalOtros(cd);
+  const multi = !V.propio && V.otros.length > 0 && !!p;
   const nuevoCli = !V.editando && !V.propio && !!V.cliente.trim() && !c;
   const pend = !nuevoCli && c && !V.propio && !V.editando ? refPend(c.nombre) : null;
   const refChip = !nuevoCli ? '' : V.referido ? `<button class="chip on" data-a="refVenta"><i class="ti ti-heart-handshake"></i> Te recomendó: ${esc(V.referido)}</button><button class="chip" data-a="refQuitar" aria-label="Quitar quién te recomendó"><i class="ti ti-x"></i></button>` : '<button class="chip" data-a="refVenta"><i class="ti ti-heart-handshake"></i> ¿Te recomendó alguien?</button>';
@@ -2074,12 +2078,12 @@ function vVender(){
   </div><div class="col">
   ${V.propio ? `<h2>Precio</h2><div class="card"><div class="k">Costo por paquete</div><div style="font-weight:600;font-size:17px">${p ? pesos(costoDe(p)) : 'Elegí una yerba'}</div><div class="k" style="margin-top:4px">Es lo que le costó al negocio, según el último lote.</div></div>` : `<h2>Precio</h2>
   <div class="card">
-    <div style="display:flex;justify-content:space-between;align-items:center">
+    ${multi ? preciosVarios(p) : ''}<div style="display:${multi ? 'none' : 'flex'};justify-content:space-between;align-items:center">
       <div><div class="k">Precio de lista</div><div style="font-weight:600;font-size:17px">${p ? pesos(p.precio) : 'Elegí una yerba'}</div></div>
       <button class="chip ${V.usarEspecial ? 'on' : ''}" data-a="especial">Precio especial</button>
     </div>
-    ${V.usarEspecial ? `${p ? espSug(p, V.cantidad) : ''}<label class="campo" style="background:var(--fondo);margin-top:8px"><span>Cuánto cobraste por paquete <b id="espPct">${p ? espPct(p, Number(V.especial)) : ''}</b></span><input id="inEspecial" inputmode="numeric" placeholder="10000" value="${esc(V.especial)}"></label><div class="k" id="espInfo" style="margin-top:6px">${p ? espInfo(p, Number(V.especial), V.cantidad) : ''}</div>` :
-      `<div class="chips" style="margin-top:10px">${[0, .05, .1].concat(nd && [0, .05, .1].indexOf(nd) < 0 ? [nd] : []).map(x => `<button class="chip ${!regalo && desc === x ? 'on' : ''}" data-a="desc" data-d="${x}">${x ? Math.round(x * 100) + '% off' : 'Sin descuento'}</button>`).join('')}<button class="chip ${regalo ? 'on' : ''}" data-a="regalo"><i class="ti ti-gift"></i> Regalo</button>${nuevoCli && V.referido && refOn() ? `<button class="chip ${V.refProg ? 'on' : ''}" data-a="refProg"><i class="ti ti-heart-handshake"></i> ${V.refProg ? 'Programa de referidos: ' + Math.round(V.descuento * 100) + '%' : '¿Programa de referidos?'}</button>` : ''}${pend ? `<button class="chip ${V.refUsa === pend.id ? 'on' : ''}" data-a="refUsa" data-i="${esc(pend.id)}" data-d="${pend.pct}"><i class="ti ti-heart-handshake"></i> Usar su ${Math.round(pend.pct * 100)}% de referidos</button>` : ''}</div>
+    ${V.usarEspecial && !multi ? `${p ? espSug(p, V.cantidad) : ''}<label class="campo" style="background:var(--fondo);margin-top:8px"><span>Cuánto cobraste por paquete <b id="espPct">${p ? espPct(p, Number(V.especial)) : ''}</b></span><input id="inEspecial" inputmode="numeric" placeholder="10000" value="${esc(V.especial)}"></label><div class="k" id="espInfo" style="margin-top:6px">${p ? espInfo(p, Number(V.especial), V.cantidad) : ''}</div>` :
+      `${multi ? `<div class="k" style="margin-top:12px">Descuento para toda la venta${lineasVenta().some(l => Number(l.especial) > 0) ? ': si elegís un %, se sacan los precios especiales' : ''}</div>` : ''}<div class="chips" style="margin-top:${multi ? 6 : 10}px">${[0, .05, .1].concat(nd && [0, .05, .1].indexOf(nd) < 0 ? [nd] : []).map(x => `<button class="chip ${!regalo && desc === x ? 'on' : ''}" data-a="desc" data-d="${x}">${x ? Math.round(x * 100) + '% off' : 'Sin descuento'}</button>`).join('')}<button class="chip ${regalo ? 'on' : ''}" data-a="regalo"><i class="ti ti-gift"></i> Regalo</button>${nuevoCli && V.referido && refOn() ? `<button class="chip ${V.refProg ? 'on' : ''}" data-a="refProg"><i class="ti ti-heart-handshake"></i> ${V.refProg ? 'Programa de referidos: ' + Math.round(V.descuento * 100) + '%' : '¿Programa de referidos?'}</button>` : ''}${pend ? `<button class="chip ${V.refUsa === pend.id ? 'on' : ''}" data-a="refUsa" data-i="${esc(pend.id)}" data-d="${pend.pct}"><i class="ti ti-heart-handshake"></i> Usar su ${Math.round(pend.pct * 100)}% de referidos</button>` : ''}</div>
       ${nuevoCli && V.referido && V.refProg ? `<div class="k" style="margin-top:6px">${esc(V.cliente.trim())} tiene ${Math.round(V.descuento * 100)}% ahora y ${esc(V.referido)} va a tener ${Math.round((V.refPq || V.descuento) * 100)}% en su próxima compra.</div>` : ''}
       ${pend && V.refUsa !== pend.id ? `<div class="k" style="margin-top:6px">${esc(c.nombre)} tiene ${Math.round(pend.pct * 100)}% de descuento ${pend.rol === 'q' ? 'por recomendarte a ' + esc(pend.por) : 'porque vino recomendado por ' + esc(pend.por)}.</div>` : ''}`}
   </div>${cd && !regalo ? bloqueCant(cd) : ''}`}
@@ -3169,14 +3173,38 @@ function espInfo(p, precio, n){
   return `Le hacés un <b>${Math.round((1 - precio / l) * 100)}% de descuento</b>: ${plata(l - precio)} menos por paquete${n > 1 ? ', ' + plata((l - precio) * n) + ' en total' : ''}.` + g;
 }
 function espChipEst(col, on){ const ce = REF_COL[col]; return `display:inline-flex;align-items:center;gap:6px;background:${on ? ce : ce + '1f'};border:1.5px solid ${ce};color:${on ? REF_TXT[col] : 'var(--tinta)'};font-weight:600`; }
-function espSug(p, n){
-  const l = Number(p.precio) || 0, c = Number(p.costo) || 0; n = Number(n) || 1;
+function lineasVenta(){
+  return (V.otros || []).map((l, i) => ({ producto: l.producto, cantidad: Number(l.cantidad) || 0, especial: l.especial, i }))
+    .concat(V.producto ? [{ producto: V.producto, cantidad: Number(V.cantidad) || 0, especial: V.usarEspecial ? V.especial : '', i: -1 }] : []);
+}
+function rebajaVenta(sin){
+  const cd = cantDesc();
+  return lineasVenta().filter(l => l.i !== sin).reduce((a, l) => { const pp = prod(l.producto); return pp ? a + Math.max(0, (Number(pp.precio) || 0) * l.cantidad - precioLinea(l.producto, l.cantidad, l.especial, cd)) : a; }, 0);
+}
+function totalVenta(){ return (V.producto ? precioLinea(V.producto, V.cantidad, V.usarEspecial ? V.especial : '') : 0) + totalOtros(); }
+function espAbierto(i){ if (i < 0) return V.usarEspecial; const l = V.otros[i]; return !!l && (!!l.usarEsp || Number(l.especial) > 0); }
+function preciosVarios(p){
+  const fila = (nombre, n, i) => {
+    const pp = prod(nombre); if (!pp) return '';
+    const ab = espAbierto(i), esp = i < 0 ? V.especial : V.otros[i].especial;
+    return `<div class="pfila"><div class="pfcab"><span><b>${cant(n)} ${esc(corto(nombre))}</b><div class="k">Lista ${pesos(pp.precio)} c/u <b class="espPctL" data-i="${i}">${ab ? espPct(pp, Number(esp)) : ''}</b></div></span><button class="chip ${ab ? 'on' : ''}" data-a="${i < 0 ? 'especial' : 'especialL'}" data-i="${i}">Precio especial</button></div>
+      ${ab ? `${espSug(pp, n, i)}<label class="campo" style="background:var(--fondo);margin-top:8px"><span>Cuánto cobraste por paquete de ${esc(corto(nombre))}</span><input class="inEspL" data-i="${i}" inputmode="numeric" placeholder="${Math.round((Number(pp.precio) || 10000) * .95 / 100) * 100}" value="${esc(esp || '')}"></label><div class="k espInfoL" data-i="${i}" style="margin-top:6px">${espInfo(pp, Number(esp), n)}</div>` : ''}</div>`;
+  };
+  const lv = lineasVenta(), alguno = lv.some(l => espAbierto(l.i)), min = Number((D.promos || {}).gananciaMin) || .15;
+  const rec = alguno ? refRecomendado(lv.reduce((a, x) => a + (Number((prod(x.producto) || {}).precio) || 0) * x.cantidad, 0)) : null;
+  return `${rec ? `<div style="margin-bottom:6px">${semFijo(rec.est[0], rec.est[2])}</div><div class="k" style="margin-bottom:8px">Los colores miran toda la venta: lo que le descontás en cada yerba se suma. En rojo, te deja por debajo de tu ganancia mínima del ${Math.round(min * 100)}% o frena al negocio.</div>` : ''}<div class="k" style="margin-bottom:2px">Precio de cada yerba</div>${V.otros.map((l, i) => fila(l.producto, l.cantidad, i)).join('')}${fila(p.nombre, V.cantidad, -1)}`;
+}
+function espSug(p, n, iL){
+  const l = Number(p.precio) || 0, c = Number(p.costo) || 0; n = Number(n) || 1; iL = iL === undefined ? -1 : iL;
   if (!(l > 0)) return '';
-  const rec = refRecomendado(l * n), r = plataLibre(), min = Number((D.promos || {}).gananciaMin) || .15;
+  const varias = V.otros && V.otros.length > 0, otras = varias ? rebajaVenta(iL) : 0;
+  const bruto = varias ? lineasVenta().reduce((a, x) => a + (Number((prod(x.producto) || {}).precio) || 0) * x.cantidad, 0) : l * n;
+  const actual = Number(iL < 0 ? V.especial : (V.otros[iL] || {}).especial);
+  const rec = refRecomendado(bruto), r = plataLibre(), min = Number((D.promos || {}).gananciaMin) || .15;
   const exc = rec.ops.indexOf(.15) >= 0;
   const ops = exc ? [.05, .1, .15] : [.03, .05, .1];
   const opc = ops.map((x, i) => {
-    const pr = Math.round(l * (1 - x) / 100) * 100, m = c > 0 ? (pr - c) / pr : null, deja = (l - pr) * n;
+    const pr = Math.round(l * (1 - x) / 100) * 100, m = c > 0 ? (pr - c) / pr : null, deja = (l - pr) * n + otras;
     let col;
     if (m !== null && m < min) col = 'bad';
     else if (r.estado === 'fuerte') col = i === 0 ? 'warn' : 'bad';
@@ -3185,9 +3213,9 @@ function espSug(p, n){
     return { x, pr, col };
   });
   const verdes = opc.filter(o => o.col === 'ok'), sug = verdes.length ? verdes[verdes.length - 1] : opc.find(o => o.col === 'warn');
-  return `<div style="margin-top:8px">${semFijo(rec.est[0], rec.est[2])}</div>
-    <div class="chips" style="margin-top:8px">${opc.map(o => { const on = Number(V.especial) === o.pr; return `<button class="chip" data-a="espSug" data-v="${o.pr}" data-col="${o.col}" aria-pressed="${on}" style="${espChipEst(o.col, on)}">${o === sug ? '<i class="ti ti-star-filled"></i>' : ''}${Math.round(o.x * 100)}% · ${plata(o.pr)}</button>`; }).join('')}</div>
-    <div class="k" style="margin-top:6px">${sug ? `<i class="ti ti-star"></i> Te sugiero ${Math.round(sug.x * 100)}%${sug.col === 'ok' ? ': es el más alto en verde' : ': es el que menos afecta al negocio hoy'}. En rojo, te deja por debajo de tu ganancia mínima del ${Math.round(min * 100)}% o frena al negocio.` : 'Hoy cualquier descuento te deja por debajo de tu ganancia mínima o frena al negocio. Si igual querés, escribí el precio.'}</div>`;
+  return `${varias ? '' : `<div style="margin-top:8px">${semFijo(rec.est[0], rec.est[2])}</div>`}
+    <div class="chips" style="margin-top:8px">${opc.map(o => { const on = actual === o.pr; return `<button class="chip" data-a="espSug" data-i="${iL}" data-v="${o.pr}" data-col="${o.col}" aria-pressed="${on}" style="${espChipEst(o.col, on)}">${o === sug ? '<i class="ti ti-star-filled"></i>' : ''}${Math.round(o.x * 100)}% · ${plata(o.pr)}</button>`; }).join('')}</div>
+    <div class="k" style="margin-top:6px">${sug ? `<i class="ti ti-star"></i> Te sugiero ${Math.round(sug.x * 100)}%${sug.col === 'ok' ? ': es el más alto en verde' : ': es el que menos afecta al negocio hoy'}.${varias ? '' : ` En rojo, te deja por debajo de tu ganancia mínima del ${Math.round(min * 100)}% o frena al negocio.`}` : varias ? 'Con lo que ya le descontás, cualquier % de acá frena al negocio o te deja por debajo de tu ganancia mínima.' : 'Hoy cualquier descuento te deja por debajo de tu ganancia mínima o frena al negocio. Si igual querés, escribí el precio.'}${otras > 0 ? ' Ya cuenta los ' + plata(otras) + ' que le descontás al resto de la venta.' : ''}</div>`;
 }
 function hojaProgRef(){
   const quien = V.cliente.trim(), bruto = (V.otros || []).concat(V.producto ? [{ producto: V.producto, cantidad: V.cantidad }] : []).reduce((a, l) => a + (Number((prod(l.producto) || {}).precio) || 0) * (Number(l.cantidad) || 0), 0);
@@ -5566,6 +5594,14 @@ function enlazar(){
   if (ic) ic.oninput = () => { V.cliente = ic.value; const pos = ic.selectionStart; pintar(); const n = $('#inCliente'); n.focus(); n.setSelectionRange(pos, pos); };
   const ie = $('#inEspecial');
   if (ie) ie.oninput = () => { V.especial = ie.value.replace(/\D/g, ''); const bt = $('#btGuardar'); const p = prod(V.producto); if (bt && p) bt.textContent = textoGuardar(p, (Number(V.especial) || p.precio) * V.cantidad + totalOtros()); if (p) { const ei = $('#espInfo'), ep = $('#espPct'); if (ei) ei.innerHTML = espInfo(p, Number(V.especial), V.cantidad); if (ep) ep.innerHTML = espPct(p, Number(V.especial)); document.querySelectorAll('[data-a=espSug]').forEach(b => { const on = Number(b.dataset.v) === Number(V.especial); b.setAttribute('aria-pressed', on); b.style.cssText = espChipEst(b.dataset.col, on); }); } };
+  app.querySelectorAll('.inEspL').forEach(x => x.oninput = () => {
+    const i = Number(x.dataset.i), v = x.value.replace(/\D/g, '');
+    if (i < 0) V.especial = v; else if (V.otros[i]) V.otros[i].especial = v ? Number(v) : '';
+    const l = i < 0 ? { producto: V.producto, cantidad: V.cantidad } : V.otros[i], pp = l && prod(l.producto); if (!pp) return;
+    const bt = $('#btGuardar'); if (bt) bt.textContent = textoGuardar(true, totalVenta());
+    const ei = app.querySelector('.espInfoL[data-i="' + i + '"]'), ep = app.querySelector('.espPctL[data-i="' + i + '"]');
+    if (ei) ei.innerHTML = espInfo(pp, Number(v), l.cantidad); if (ep) ep.innerHTML = espPct(pp, Number(v));
+  });
   const ifch = $('#inFecha'); if (ifch) ifch.onchange = () => V.fecha = ifch.value;
   const mc = $('#metCrecer'); if (mc) mc.oninput = () => { $('#metCrecerTxt').textContent = mc.value + '%'; };
   const rs = $('#retSim'); if (rs) { const r = plataLibre(); rs.oninput = () => { $('#retSimTxt').textContent = plata(Number(rs.value)); $('#retSimSem').innerHTML = semHtml(semRetiro(Number(rs.value), r)); }; }
@@ -5644,9 +5680,9 @@ async function accion(a, el){
     case 'menos': V.cantidad = V.cantidad <= 1 ? 1 : V.cantidad - 1; PASO_TOQUE = V.producto; pintar(); PASO_TOQUE = ''; return;
     case 'mas': V.cantidad = V.cantidad === .5 ? 1 : V.cantidad + 1; PASO_TOQUE = V.producto; pintar(); PASO_TOQUE = ''; return;
     case 'medio': V.cantidad = .5; return pintar();
-    case 'especial': V.usarEspecial = !V.usarEspecial; V.refProg = false; V.refPq = 0; V.refUsa = ''; if (V.usarEspecial) { V.descuento = 0; if (V.medio === 'Sorteo / regalo') V.medio = 'Transferencia'; } pintar(); if (V.usarEspecial) setTimeout(() => $('#inEspecial') && $('#inEspecial').focus(), 50); return;
-    case 'desc': V.porCant = false; V.refProg = false; V.refPq = 0; V.refUsa = ''; V.descuento = Number(d.d); if (V.medio === 'Sorteo / regalo') V.medio = 'Transferencia'; return pintar();
-    case 'regalo': V.refProg = false; V.refPq = 0; V.refUsa = ''; if (V.medio === 'Sorteo / regalo') { V.medio = 'Transferencia'; } else { V.medio = 'Sorteo / regalo'; V.estado = 'Pagado'; V.usarEspecial = false; } return pintar();
+    case 'especial': V.usarEspecial = !V.usarEspecial; V.refProg = false; V.refPq = 0; V.refUsa = ''; if (!V.usarEspecial) V.especial = ''; if (V.usarEspecial) { V.descuento = 0; if (V.medio === 'Sorteo / regalo') V.medio = 'Transferencia'; } pintar(); if (V.usarEspecial) setTimeout(() => { const x = $('#inEspecial') || document.querySelector('.inEspL[data-i="-1"]'); if (x) x.focus(); }, 50); return;
+    case 'desc': if (V.otros.length) { V.otros.forEach(l => { l.especial = ''; l.usarEsp = false; }); V.usarEspecial = false; V.especial = ''; } V.porCant = false; V.refProg = false; V.refPq = 0; V.refUsa = ''; V.descuento = Number(d.d); if (V.medio === 'Sorteo / regalo') V.medio = 'Transferencia'; return pintar();
+    case 'regalo': V.refProg = false; V.refPq = 0; V.refUsa = ''; if (V.medio === 'Sorteo / regalo') { V.medio = 'Transferencia'; } else { V.medio = 'Sorteo / regalo'; V.estado = 'Pagado'; V.usarEspecial = false; V.otros.forEach(l => { l.especial = ''; l.usarEsp = false; }); } return pintar();
     case 'medio_pago': V.medio = d.m; return pintar();
     case 'estado': V.estado = d.e; return pintar();
     case 'propio': if (V.propio) { V.propio = false; V.cliente = ''; } else { V.propio = true; V.propioRetiro = false; V.cliente = PROPIO; V.usarEspecial = false; V.descuento = 0; V.estado = 'Pagado'; if (V.medio === 'Sorteo / regalo') V.medio = PREF.medio || 'Transferencia'; } return pintar();
@@ -5657,7 +5693,8 @@ async function accion(a, el){
     case 'cancelarEdicion': V = nuevaVenta(); return ir('ventas');
     case 'filtroV': filtroVentas = d.f; if (d.f === 'todas') VVER = { vista: '', id: '' }; return pintar();
     case 'venta': return hojaVenta(Number(d.i));
-    case 'espSug': V.especial = String(d.v); return pintar();
+    case 'espSug': { const i = Number(d.i); if (i >= 0 && V.otros[i]) V.otros[i].especial = Number(d.v); else V.especial = String(d.v); return pintar(); }
+    case 'especialL': { const l = V.otros[Number(d.i)]; if (!l) return; const ab = !espAbierto(Number(d.i)); l.usarEsp = ab; if (!ab) l.especial = ''; else { V.descuento = 0; V.refProg = false; V.refPq = 0; V.refUsa = ''; if (V.medio === 'Sorteo / regalo') V.medio = 'Transferencia'; } pintar(); if (ab) setTimeout(() => { const x = document.querySelector('.inEspL[data-i="' + d.i + '"]'); if (x) x.focus(); }, 50); return; }
     case 'filtroC': filtroClientes = d.f; return pintar();
     case 'abrirCli': abierto = d.c; return pintar();
     case 'nuevoCli': return hojaCliente(null);
@@ -5893,6 +5930,9 @@ async function guardarVenta(bt){
   if (!V.cliente.trim()) return toast('Elegí o escribí el cliente');
   if (!V.producto && V.otros.length === 1) { const l = V.otros.pop(); V.producto = l.producto; V.cantidad = l.cantidad; if (l.especial) { V.usarEspecial = true; V.especial = String(l.especial); } }
   if (!V.producto && !V.otros.length) return toast('Elegí la yerba');
+  if (V.usarEspecial && !(Number(V.especial) > 0)) return toast('Poné el precio especial' + (V.otros.length ? ' de ' + corto(V.producto) : '') + ' o sacalo');
+  const sinEsp = V.otros.find(l => l.usarEsp && !(Number(l.especial) > 0));
+  if (sinEsp) return toast('Poné el precio especial de ' + corto(sinEsp.producto) + ' o sacalo');
   cantFijar();
   if (V.otros.length && !V.editando && !V.propio) return guardarVarias(bt);
   if (V.usarEspecial && !(Number(V.especial) > 0)) return toast('Poné el precio especial o sacalo');
@@ -5960,6 +6000,8 @@ async function refDecidir(bt, id, accion, pct){
 }
 async function guardarVarias(bt){
   if (V.producto && V.usarEspecial && !(Number(V.especial) > 0)) return toast('Poné el precio especial o sacalo');
+  const sinEsp = V.otros.find(l => l.usarEsp && !(Number(l.especial) > 0));
+  if (sinEsp) return toast('Poné el precio especial de ' + corto(sinEsp.producto) + ' o sacalo');
   const hoy = SIN_RED ? hoyLocal() : D.hoy;
   const fecha = V.dia === 'hoy' ? hoy : V.dia === 'ayer' ? sumarDias(hoy, -1) : (V.fecha || hoy);
   const lineas = V.otros.concat(V.producto ? [{ producto: V.producto, cantidad: V.cantidad, especial: V.usarEspecial ? Number(V.especial) : '' }] : []);
@@ -6026,7 +6068,8 @@ const CM_AYUDA = [
   { en: ['ventas'], p: 'Una venta aparece dos veces', r: 'Se cargó dos veces: anulá una de las dos.', k: 'duplicada repetida dos veces doble' },
   { en: ['inicio', 'mas:deben'], p: '¿Dónde veo quién me debe?', r: 'Tocando <b>Te deben</b> en el Inicio. Los que más deben aparecen primero. También en Más → Caja y retiros → <b>Para el próximo lote</b>: la fila «Si cobrás lo que te deben» dice cuántas personas son, y si la tocás te llevo a Ventas → <b>A cobrar</b>.', ir: 'mas:deben', k: 'deben deuda fiado quien cuantas personas a cobrar' },
   { en: ['ventas'], p: '¿Cómo veo cuánto descuento le hice a un cliente?', r: 'En <b>Ventas</b>, las ventas con descuento o precio especial dicen el % debajo del monto. Si tocás la venta ves el precio de lista, lo que le cobraste por paquete y cuánto descontaste en total. En las de precio especial lo comparo con el precio de lista de hoy: si lo cambiaste después, el % puede variar un poco.', ir: 'ventas', k: 'descuento cuanto descuento le hice porcentaje precio especial diferencia lista cobre' },
-  { en: ['vender'], p: '¿Cuánto descuento le hago con precio especial?', r: 'Tocá <b>Precio especial</b> en Vender: arriba te muestro el mismo semáforo de referidos y tres precios ya calculados, en verde, amarillo o rojo según cómo está el negocio. La estrella es mi sugerencia; tocá uno y se completa solo. Mientras escribís el precio te digo el % de descuento, cuánto menos cobrás por paquete y cuánto ganás igual. Si queda por debajo del costo, te aviso en rojo.', ir: 'vender', k: 'precio especial descuento cuanto sugerencia semaforo rebaja barato costo perder' },
+  { en: ['vender'], p: '¿Puedo poner precio especial a cada yerba de la venta?', r: 'Sí. Cuando la venta tiene más de una yerba, en <b>Precio</b> aparece cada una con su precio de lista y su botón <b>Precio especial</b>. El semáforo mira toda la venta: si ya le descontaste en una, las otras opciones pueden pasar a amarillo. Los botones de % son para toda la venta y, si elegís alguno, se sacan los precios especiales.' },
+  { en: ['vender'], p: '¿Cuánto descuento le hago con precio especial?', r: 'Tocá <b>Precio especial</b> en Vender: arriba te muestro el mismo semáforo de referidos y tres precios ya calculados, en verde, amarillo o rojo según cómo está el negocio. La estrella es mi sugerencia; tocá uno y se completa solo. Mientras escribís el precio te digo el % de descuento, cuánto menos cobrás por paquete y cuánto ganás igual. Si queda por debajo del costo, te aviso en rojo. Si lleva varias yerbas distintas, en Precio aparece cada una con su propio botón de precio especial, y los colores miran toda la venta: lo que le descontás en una se suma a lo de las otras.', ir: 'vender', k: 'precio especial descuento cuanto sugerencia semaforo rebaja barato costo perder' },
   { en: ['mas:caja'], p: '¿Por qué me dice que me falta plata para el próximo lote si voy a ganar?', r: 'Porque las primeras filas cuentan solo la plata que ya tenés: lo cobrado y, después, lo que te deben. Lo que todavía no vendiste aparece en la última fila, <b>Si además vendés todo lo que te queda</b>, que cuenta también lo que falta que llegue y te dice si te alcanza, cuánto te sobra, cuánto es ganancia y el margen. A medida que vendés, el «te faltan» baja.', ir: 'mas:caja', k: 'falta faltan alcanza proximo lote ganancia vendo todo confunde no me alcanza margen' },
   { en: ['mas:deben', 'clientes'], p: '¿Cómo le recuerdo a alguien que me debe?', r: 'Te deben → <b>Recordarle por WhatsApp</b>: abre WhatsApp con un mensaje amable ya escrito, con el detalle y el total. Revisalo antes de mandarlo.', ir: 'mas:deben', k: 'recordar cobrar whatsapp mensaje deuda' },
   { en: ['clientes'], p: '¿A quién le escribo hoy?', r: 'Clientes → filtro <b>Escribir hoy</b> → WhatsApp con el mensaje armado. La app calcula cuándo se le termina a cada cliente lo que compró.', ir: 'clientes', k: 'escribir hoy cliente mensaje recompra volver' },
