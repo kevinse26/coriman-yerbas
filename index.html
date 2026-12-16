@@ -128,12 +128,13 @@ label.campo input,label.campo select{display:block;width:100%;border:0;backgroun
 .catalogo .sumar{width:28px;height:28px;font-size:15px;border:0;padding:0;background:rgba(255,255,255,.94);color:#1E2419;flex-direction:row;display:grid;border-radius:50%}
 .catalogo .paso button{border:0;padding:0;background:none;color:inherit;border-radius:999px;display:grid;flex-direction:row}
 .catalogo .paso button:last-child{background:rgba(255,255,255,.2);background:color-mix(in srgb,currentColor 20%,transparent);width:22px;height:22px}
-.paso.cerrada{padding:0;justify-content:center;animation:paso-cierra .2s ease-out}
+.paso.cerrada{padding:0;justify-content:center}
+.paso.cierra{animation:paso-cierra .2s ease-out}
 .paso.cerrada>button:not(.pn){display:none}
 .paso.cerrada .pn{min-width:30px;height:30px;font-size:15px;padding:0 6px}
 .catalogo .paso.cerrada .pn{min-width:26px;height:26px;font-size:13.5px;padding:0 5px}
 @keyframes paso-cierra{from{transform:scale(1.12)}}
-@media (prefers-reduced-motion:reduce){.paso.nuevo,.paso.toque,.paso.cerrada{animation:none}}
+@media (prefers-reduced-motion:reduce){.paso.nuevo,.paso.toque,.paso.cierra{animation:none}}
 .ctPie{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--papel);border:1px solid var(--linea)}
 .pk.vacio{background:var(--vacio);color:#8B9086}
 .pk.vacio::before{background:#C9C6BA}
@@ -475,7 +476,7 @@ body #cm.moviendo{z-index:62}
 <div id="cm"></div>
 <script>
 const ENVIVO = typeof google !== 'undefined' && google.script && google.script.run;
-const VERSION = '2026.12.14h';
+const VERSION = '2026.12.15a';
 const NEGOCIO0 = document.getElementById('navMarca').textContent.trim(), TITULO0 = document.title;
 let NEGOCIO = NEGOCIO0; try { NEGOCIO = localStorage.getItem('yerba_negocio') || NEGOCIO0; } catch (e) {}
 function ponerNombre(){
@@ -586,7 +587,7 @@ let V = nuevaVenta();
 try { ocultar = PREF.ocultarAlAbrir ? true : localStorage.getItem('yerba_ocultar') !== '0'; } catch (e) {}
 const PROPIO = 'Consumo propio';
 const costoDe = p => p ? (Number(p.costo) || Number(p.precio) || 0) : 0;
-function nuevaVenta(){ return {otros:[], cliente:'', referido:'', refProg:false, refPq:0, refUsa:'', producto:'', cantidad:1, especial:'', usarEspecial:false, descuento:0, medio:PREF.medio || 'Transferencia', estado:'Pagado', dia:'hoy', fecha:''}; }
+function nuevaVenta(){ return {otros:[], cliente:'', referido:'', refProg:false, refPq:0, refUsa:'', producto:'', cantidad:1, especial:'', usarEspecial:false, descuento:0, medio:PREF.medio || 'Transferencia', estado:'Pagado', retira:false, dia:'hoy', fecha:''}; }
 const ERR_RED = 'No se pudo conectar. Revisá internet.';
 let SIN_RED = false, PENDIENTES = [], DATOS_DE = null, SUBIENDO = false, RECARGA = 0, PINTAR_LUEGO = false;
 function marcaAlDia(si){
@@ -985,12 +986,13 @@ window.addEventListener('popstate', e => {
   if (st.v === 'mas' && st.s === 'proximo') planSinFijos();
   vista = st.v; sub = st.s; abierto = null; window.scrollTo(0, 0); if (D) pintar();
 });
-let HOJA_SUCIA = false, PREGUNTA = null, PASO_NUEVO = '', PASO_TOQUE = '', PASO_ABIERTO = '', PASO_T = 0;
+let HOJA_SUCIA = false, PREGUNTA = null, PASO_NUEVO = '', PASO_TOQUE = '', PASO_ABIERTO = '', PASO_CIERRA = '', PASO_T = 0;
 function abrirPaso(n){
+  if (PASO_ABIERTO && PASO_ABIERTO !== n) { PASO_CIERRA = PASO_ABIERTO; queueMicrotask(() => { PASO_CIERRA = ''; }); }
   PASO_ABIERTO = n; clearTimeout(PASO_T);
   PASO_T = setTimeout(() => {
     PASO_ABIERTO = '';
-    document.querySelectorAll('.paso:not(.cerrada)').forEach(e => { e.classList.remove('nuevo', 'toque'); e.classList.add('cerrada'); const h = e.closest('.pkw') && e.closest('.pkw').querySelector('.hueco'); if (h) h.classList.remove('ancho'); });
+    document.querySelectorAll('.paso:not(.cerrada)').forEach(e => { e.classList.remove('nuevo', 'toque'); e.classList.add('cerrada', 'cierra'); const h = e.closest('.pkw') && e.closest('.pkw').querySelector('.hueco'); if (h) h.classList.remove('ancho'); });
   }, 2500);
 }
 function ventaSucia(){ return !!(V && (V.editando || String(V.cliente || '').trim() || V.producto || (V.otros && V.otros.length))); }
@@ -1725,6 +1727,8 @@ function vInicio(){
   if (PL.pedido) avisos.push(['sol', 'ti-truck-delivery', 'Tenés un lote pedido ' + cuandoPedido(PL.pedido.fecha, 'el') + ' esperando que llegue' + (ocultar ? '' : ' (' + plata(PL.pedido.total) + ')') + '. Tocá para cargarlo cuando llegue.', 'pedido']);
   const res = D.recientes.filter(r => !r.anulada && r.estado === 'Reservado');
   if (res.length) avisos.push(['sol', 'ti-bookmark', (res.length === 1 ? 'Tenés 1 reserva sin entregar: ' : 'Tenés ' + res.length + ' reservas sin entregar: ') + res.map(r => r.cliente + ' (' + cant(r.cantidad) + ' ' + corto(r.producto) + ')').join(', ') + '. Tocá para entregarlas.', 'reservas']);
+  const ret = porRetirar();
+  if (ret.length) { const q = [...new Set(ret.map(r => r.cliente))]; avisos.push(['sol', 'ti-package', (q.length === 1 ? q[0] + ' ya pagó y tiene' : q.length + ' clientes ya pagaron y tienen') + ' para retirar: ' + ret.map(r => (q.length > 1 ? r.cliente + ' ' : '') + cant(r.cantidad) + ' ' + corto(r.producto)).join(', ') + (q.length === 1 ? '. Cuando lo retire, tocá acá y marcalo.' : '. Cuando lo retiren, tocá acá y marcalo.'), 'retirar']); }
   if (D.caja.control && String(D.caja.control).indexOf('Cuadra') < 0) { const k = 'caja|' + numDe(D.caja.control); if (!avisoCerrado(k)) avisos.push(['sol', 'ti-scale', avisoCaja(), 'caja', { k, texto: sinOcultar(avisoCaja) }]); }
   D.lotes.forEach(l => {
     if (pendDe(l.id).length) avisos.push(['sol', 'ti-truck-delivery', 'Falta que llegue parte del lote ' + l.id + ': ' + faltaTxt(l.id) + '. Tocá cuando llegue (o si no va a llegar).', 'lotes']);
@@ -2058,10 +2062,10 @@ function vVender(){
     ${(() => { const suma = !V.editando && !V.propio, nv = suma ? cuantoEnVenta(x.nombre) : 0, nom = esc(corto(x.nombre)); const tile = `<button class="pk ${x.stock <= 0 ? 'vacio' : x.stock <= 3 ? 'poco' : ''} ${V.producto === x.nombre ? 'sel' : ''} ${fotoDe(x.nombre) ? 'confoto' : ''} ${nv ? 'conpaso' : ''}" data-a="prod" data-p="${esc(x.nombre)}" aria-pressed="${V.producto === x.nombre || nv > 0}" aria-label="${suma ? 'Sumar ' : ''}${esc(x.nombre)}${nv ? ', llevás ' + cant(nv) : ''}">
       <div class="lleno" style="height:${x.stock > 0 ? Math.max(8, Math.round(Math.min(1, x.stock / max) * 100)) : 0}%"></div>${fotoDe(x.nombre) ? `<img class="pkfoto" src="${fotoDe(x.nombre)}" alt=""><span class="pkdeg"></span>` : ''}
       <b>${suma ? `<span class="hueco${nv && PASO_ABIERTO === x.nombre ? ' ancho' : ''}"></span>` : ''}${esc(corto(x.nombre))}</b>
-      <div class="pie"><span>${x.precio ? pesos(x.precio) : 'sin precio'}</span><span>${x.stock <= 0 ? 'sin stock' : x.stock <= 3 ? '¡quedan ' + cant(x.stock) + '!' : 'quedan ' + cant(x.stock)}</span></div>
+      <div class="pie"><span>${x.precio ? pesos(x.precio) : 'sin precio'}</span><span>${stockTxt(x.stock, nv, true)}</span></div>
     </button>`;
       if (!suma) return tile;
-      return `<div class="pkw">${tile}<span class="ctl">${nv ? `<span class="paso${PASO_ABIERTO === x.nombre ? '' : ' cerrada'}${PASO_NUEVO === x.nombre ? ' nuevo' : PASO_TOQUE === x.nombre ? ' toque' : ''}"><button data-a="pkMenos" data-p="${esc(x.nombre)}" aria-label="${nv <= 1 ? 'Sacar ' + nom + ' de la venta' : 'Sacar una ' + nom}"><i class="ti ${nv <= 1 ? 'ti-trash' : 'ti-minus'}"></i></button><button class="pn" data-a="abrirPaso" data-p="${esc(x.nombre)}" aria-label="Llevás ${cant(nv)} de ${nom}. Tocá para cambiar">${cant(nv)}</button><button data-a="prod" data-p="${esc(x.nombre)}" aria-label="Sumar una ${nom}"><i class="ti ti-plus"></i></button></span>` : `<button class="sumar" data-a="prod" data-p="${esc(x.nombre)}" aria-label="Sumar una ${nom}"><i class="ti ti-plus"></i></button>`}</span></div>`; })()}`).join('')}</div>
+      return `<div class="pkw">${tile}<span class="ctl">${nv ? `<span class="paso${PASO_ABIERTO === x.nombre ? '' : ' cerrada' + (PASO_CIERRA === x.nombre ? ' cierra' : '')}${PASO_NUEVO === x.nombre ? ' nuevo' : PASO_TOQUE === x.nombre ? ' toque' : ''}"><button data-a="pkMenos" data-p="${esc(x.nombre)}" aria-label="${nv <= 1 ? 'Sacar ' + nom + ' de la venta' : 'Sacar una ' + nom}"><i class="ti ${nv <= 1 ? 'ti-trash' : 'ti-minus'}"></i></button><button class="pn" data-a="abrirPaso" data-p="${esc(x.nombre)}" aria-label="Llevás ${cant(nv)} de ${nom}. Tocá para cambiar">${cant(nv)}</button><button data-a="prod" data-p="${esc(x.nombre)}" aria-label="Sumar una ${nom}"><i class="ti ti-plus"></i></button></span>` : `<button class="sumar" data-a="prod" data-p="${esc(x.nombre)}" aria-label="Sumar una ${nom}"><i class="ti ti-plus"></i></button>`}</span></div>`; })()}`).join('')}</div>
   ${(() => { const sin = D.productos.filter(x => x.stock <= 0 && x.nombre !== V.producto && pasaV(x)); return sin.length ? `<div class="sinstock"><span class="k"><i class="ti ti-package-off"></i> Sin stock:</span>${sin.map(x => `<button class="chip" data-a="prod" data-p="${esc(x.nombre)}">${esc(corto(x.nombre))}</button>`).join('')}</div>` : ''; })()}
   ${V.escaneo && V.escaneo.producto === V.producto ? `<div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="k"><i class="ti ti-barcode"></i> La reconocí por el código ${esc(V.escaneo.cod)}.</span><button class="chip" data-a="escCambiar">¿No es ${esc(corto(V.producto))}? Cambiar</button></div>` : ''}
   ${p && p.stock <= 0 ? `<div class="aviso sol" style="margin-top:8px"><i class="ti ti-alert-triangle"></i><span>No hay stock cargado de ${esc(corto(p.nombre))}. Si igual la vendiste, guardala y después cargá el lote.</span></div>` : ''}
@@ -2092,7 +2096,8 @@ function vVender(){
   <div class="k" style="margin-top:6px">${V.propioRetiro ? 'Se anota también como retiro tuyo, así la caja sigue cuadrando.' : 'Entra a la caja lo que costó, como si te la hubieras vendido.'}</div>` : regalo ? '' : `<h2>¿Cómo pagó?</h2>
   <div class="chips">${['Transferencia','Efectivo','Mercado Pago'].map(m => `<button class="chip ${V.medio === m ? 'on' : ''}" data-a="medio_pago" data-m="${m}">${m}</button>`).join('')}</div>
   <h2>¿Ya te pagó?</h2>
-  <div class="chips"><button class="chip ${V.estado === 'Pagado' ? 'on' : ''}" data-a="estado" data-e="Pagado">Sí, ya pagó</button><button class="chip ${V.estado === 'Pendiente' ? 'on' : ''}" data-a="estado" data-e="Pendiente">No, me debe</button><button class="chip ${V.estado === 'Reservado' ? 'on' : ''}" data-a="estado" data-e="Reservado"><i class="ti ti-bookmark"></i> La reservó</button></div>
+  <div class="chips"><button class="chip ${V.estado === 'Pagado' && !V.retira ? 'on' : ''}" data-a="estado" data-e="Pagado">Sí, ya pagó</button><button class="chip ${V.estado === 'Pagado' && V.retira ? 'on' : ''}" data-a="retira"><i class="ti ti-package"></i> Pagó, la retira después</button><button class="chip ${V.estado === 'Pendiente' ? 'on' : ''}" data-a="estado" data-e="Pendiente">No, me debe</button><button class="chip ${V.estado === 'Reservado' ? 'on' : ''}" data-a="estado" data-e="Reservado"><i class="ti ti-bookmark"></i> La reservó</button></div>
+  ${V.estado === 'Pagado' && V.retira ? '<div class="k" style="margin-top:6px">Cuenta como venta de hoy, con su plata y su lote. Queda marcada «a retirar» y no se la ofrece a nadie más. El día que la retire, marcalo en Ventas → A retirar: desde ese día empieza a contar para volver a escribirle.</div>' : ''}
   ${V.estado === 'Reservado' ? '<div class="k" style="margin-top:6px">Queda apartada para ese cliente: no cuenta como venta hasta que se la entregues. La entregás desde Ventas → Reservadas.</div>' : ''}`}
   <h2>Fecha</h2>
   <div class="chips"><button class="chip ${V.dia === 'hoy' ? 'on' : ''}" data-a="dia" data-d="hoy">Hoy</button><button class="chip ${V.dia === 'ayer' ? 'on' : ''}" data-a="dia" data-d="ayer">Ayer</button><button class="chip ${V.dia === 'otra' ? 'on' : ''}" data-a="dia" data-d="otra">Otra fecha</button></div>
@@ -2140,6 +2145,7 @@ function vVentas(){
   else if (VVER.vista === 'mes' && VVER.id) lista = lista.filter(x => mesDe(x.fecha) === VVER.id);
   if (filtroVentas === 'cobrar') lista = lista.filter(x => !x.anulada && x.estado === 'Pendiente');
   else if (filtroVentas === 'reservadas') lista = lista.filter(x => !x.anulada && x.estado === 'Reservado');
+  else if (filtroVentas === 'retirar') lista = lista.filter(x => !x.anulada && x.retiro === 'pendiente');
   else if (filtroVentas === 'anuladas') lista = lista.filter(x => x.anulada);
   else if (filtroVentas === 'referidos') lista = lista.filter(x => { const c = cliente(x.cliente); return !x.anulada && c && (c.referido || Number(c.referidos) > 0); });
   else if (filtroVentas === 'sorteos') lista = lista.filter(x => !x.anulada && Number(x.descuento) >= 1);
@@ -2148,19 +2154,20 @@ function vVentas(){
   return `${cabecera('Ventas')}
   <div class="grid2"><div class="card"><div class="k">${MESES[Number(mes.slice(5)) - 1].charAt(0).toUpperCase() + MESES[Number(mes.slice(5)) - 1].slice(1)}</div><div class="num">${plata(r.total)}</div></div>
   <div class="card"><div class="k">Ganancia</div><div class="num">${plata(r.gan)}</div></div></div>
-  <div class="chips" style="margin:12px 0 8px">${[['todas','Todas'],['cobrar','A cobrar'],['reservadas','Reservadas']].concat(refOn() ? [['referidos','Referidos']] : []).concat([['sorteos','Sorteos y regalos'],['anuladas','Anuladas']]).concat(D.prestamos ? [['prestamos','Préstamos']] : []).map(f => `<button class="chip ${filtroVentas === f[0] && !(f[0] === 'todas' && VVER.vista) ? 'on' : ''}" data-a="filtroV" data-f="${f[0]}">${f[1]}</button>`).join('')}</div>
+  <div class="chips" style="margin:12px 0 8px">${[['todas','Todas'],['cobrar','A cobrar'],['reservadas','Reservadas']].concat(porRetirar().length || filtroVentas === 'retirar' ? [['retirar','A retirar']] : []).concat(refOn() ? [['referidos','Referidos']] : []).concat([['sorteos','Sorteos y regalos'],['anuladas','Anuladas']]).concat(D.prestamos ? [['prestamos','Préstamos']] : []).map(f => `<button class="chip ${filtroVentas === f[0] && !(f[0] === 'todas' && VVER.vista) ? 'on' : ''}" data-a="filtroV" data-f="${f[0]}">${f[1]}</button>`).join('')}</div>
   ${filtroVentas === 'prestamos' ? '' : selectorVentas()}
   ${filtroVentas === 'prestamos' ? `<div class="list">${D.prestamos.slice().sort((x, y) => (!x.devolucion) - (!y.devolucion) || String(x.fecha).localeCompare(String(y.fecha))).reverse().map(filaPrestamo).join('') || '<div class="row"><span class="sub">Todavía no anotaste préstamos.</span></div>'}</div>
   <div class="k" style="margin-top:8px">Los préstamos no cuentan como venta. Para anotar uno: Vender → <b>¿Préstamo?</b>, o Más → Préstamos.</div>` : `<div class="list">${lista.length ? lista.map((x, i) => `
     <button class="row" style="width:100%;text-align:left" data-a="venta" data-i="${D.recientes.indexOf(x)}">
       <span class="${x.anulada ? 'tachada' : ''}"><span style="font-weight:600">${esc(x.cliente)}</span>${(() => { const c = cliente(x.cliente); return c && c.referido ? `<span class="k"> · de parte de <b>${esc(c.referido)}</b></span>` : ''; })()}
         <div class="k">${cant(x.cantidad)} ${esc(corto(x.producto))}, ${fechaTxt(x.fecha)}${lotesV.get(x) && VVER.vista !== 'lote' ? ' · lote ' + esc(lotesV.get(x)) : ''}${x.precioEspecial ? ', precio especial' : ''}${Number(x.descuento) >= 1 ? ' · <i class="ti ti-gift"></i> sorteo o regalo' : ''}</div></span>
-      <span style="text-align:right;white-space:nowrap" class="${x.anulada ? 'tachada' : ''}">${plata(totalReciente(x))}${(() => { const dv = descVenta(x); return dv && dv.pct >= .005 ? `<div class="k">−${Math.round(dv.pct * 100)}% de descuento</div>` : ''; })()}${x.estado === 'Pendiente' && !x.anulada ? '<div class="k warn">debe</div>' : ''}${x.estado === 'Reservado' && !x.anulada ? '<div class="k warn">reservada</div>' : ''}${x.anulada ? '<div class="k">anulada</div>' : ''}${x.pendiente ? '<div class="k warn"><i class="ti ti-cloud-off"></i> sin subir</div>' : ''}</span>
-    </button>`).join('') : `<div class="row"><span class="sub">${filtroVentas === 'cobrar' ? 'Nadie te debe plata.' : filtroVentas === 'anuladas' ? 'No hay ventas anuladas.' : filtroVentas === 'referidos' ? 'Todavía no hay ventas a clientes que llegaron recomendados.' : filtroVentas === 'sorteos' ? 'Todavía no anotaste premios de sorteo ni regalos.' : filtroVentas === 'reservadas' ? 'No hay yerba reservada.' : 'Todavía no hay ventas.'}</span></div>`}</div>
+      <span style="text-align:right;white-space:nowrap" class="${x.anulada ? 'tachada' : ''}">${plata(totalReciente(x))}${(() => { const dv = descVenta(x); return dv && dv.pct >= .005 ? `<div class="k">−${Math.round(dv.pct * 100)}% de descuento</div>` : ''; })()}${x.estado === 'Pendiente' && !x.anulada ? '<div class="k warn">debe</div>' : ''}${x.estado === 'Reservado' && !x.anulada ? '<div class="k warn">reservada</div>' : ''}${x.retiro === 'pendiente' && !x.anulada ? '<div class="k warn">a retirar</div>' : ''}${x.anulada ? '<div class="k">anulada</div>' : ''}${x.pendiente ? '<div class="k warn"><i class="ti ti-cloud-off"></i> sin subir</div>' : ''}</span>
+    </button>`).join('') : `<div class="row"><span class="sub">${filtroVentas === 'cobrar' ? 'Nadie te debe plata.' : filtroVentas === 'anuladas' ? 'No hay ventas anuladas.' : filtroVentas === 'referidos' ? 'Todavía no hay ventas a clientes que llegaron recomendados.' : filtroVentas === 'sorteos' ? 'Todavía no anotaste premios de sorteo ni regalos.' : filtroVentas === 'reservadas' ? 'No hay yerba reservada.' : filtroVentas === 'retirar' ? 'No hay nada pagado esperando que lo retiren.' : 'Todavía no hay ventas.'}</span></div>`}</div>
   ${filtroVentas === 'cobrar' && lista.length ? '<button class="btn sec" data-a="irDeben" style="margin-top:10px"><i class="ti ti-brand-whatsapp"></i> Ver por persona y recordarles por WhatsApp</button>' : ''}
   ${VVER.vista ? totalesVentas(lista) : ''}
   <div class="k" style="margin-top:8px">Tocá una venta para anularla o marcarla como cobrada.</div>`}`;
 }
+function retiraV(){ return !!V.retira && V.estado === 'Pagado' && !V.propio; }
 function editarVenta(x){
   V = nuevaVenta();
   const esp = Number(x.precioEspecial) > 0;
@@ -2169,7 +2176,7 @@ function editarVenta(x){
     medio: Number(x.descuento) >= 1 ? 'Sorteo / regalo' : (x.medio || 'Transferencia'), estado: x.estado || 'Pagado',
     especial: esp ? String(x.precioEspecial) : '', usarEspecial: esp,
     dia: x.fecha === D.hoy ? 'hoy' : x.fecha === sumarDias(D.hoy, -1) ? 'ayer' : 'otra', fecha: x.fecha,
-    editando: { origen: x.origen, fila: x.fila, cliente: x.cliente } });
+    retira: x.retiro === 'pendiente', editando: { origen: x.origen, fila: x.fila, cliente: x.cliente } });
   ir('vender');
 }
 function descVenta(x){
@@ -2179,6 +2186,8 @@ function descVenta(x){
   if (Number(x.descuento) > 0) return { pct: Number(x.descuento), uno: lista * Number(x.descuento), lista, cobra: lista * (1 - Number(x.descuento)), esp: false };
   return null;
 }
+function porRetirar(){ return D.recientes.filter(r => !r.anulada && r.retiro === 'pendiente'); }
+function filasRetiro(x){ return porRetirar().filter(r => r.origen === 'compu' && r.cliente === x.cliente && r.fecha === x.fecha).map(r => r.fila); }
 function hojaVenta(i){
   const x = D.recientes[i];
   if (x.pendiente) return hoja(`<h2>${esc(x.cliente)}</h2>
@@ -2195,6 +2204,8 @@ function hojaVenta(i){
     <div class="stack">
       ${x.estado === 'Pendiente' && !x.anulada && x.origen === 'compu' ? `<button class="btn" data-h="pagada">Marcar como cobrada</button>` : ''}
       ${x.estado === 'Reservado' && !x.anulada ? `<div class="k">Reservada: todavía no cuenta como venta.</div><button class="btn" data-h="entregar"><i class="ti ti-check"></i> Se la entregué y me pagó</button><button class="btn sec" data-h="entregarDebe">Se la entregué, me debe</button>` : ''}
+      ${x.retiro === 'pendiente' && !x.anulada && x.origen === 'compu' ? `<div class="k">${filasRetiro(x).length > 1 ? 'Ya pagó todo lo que llevó ese día y lo retira después.' : 'Ya pagó: la retira después.'}</div><button class="btn" data-h="retiro"><i class="ti ti-check"></i> ${filasRetiro(x).length > 1 ? 'Ya retiró todo' : 'Ya la retiró'}</button>` : ''}
+      ${x.retiro && x.retiro !== 'pendiente' && !x.anulada ? `<div class="k">La retiró el ${fechaTxt(x.retiro)}. Desde ese día cuenta para volver a escribirle.</div>` : ''}
       ${x.anulada ? '' : `<button class="btn sec" data-h="editar"><i class="ti ti-pencil"></i> Editar venta</button>`}
       ${c ? `<button class="btn sec" data-h="wa"><i class="ti ti-brand-whatsapp"></i> Escribirle</button>` : ''}
       <button class="btn sec" data-h="anular" style="color:${x.anulada ? 'var(--hoja)' : 'var(--brasa)'}">${x.anulada ? 'Volver a contarla' : 'Anular venta (prueba o error)'}</button>
@@ -2208,6 +2219,7 @@ function hojaVenta(i){
       b.disabled = true;
       try {
         if (a === 'pagada') { await llamar('marcarPagada', x.origen, x.fila); cerrarHoja(); toast('Venta marcada como cobrada'); }
+        if (a === 'retiro') { const f = filasRetiro(x); await llamar('marcarRetirada', f, D.hoy); cerrarHoja(); toast((f.length > 1 ? 'Listo: se llevó todo hoy.' : 'Listo: la retiró hoy.') + ' Desde hoy cuenta para volver a escribirle'); }
         if (a === 'entregar' || a === 'entregarDebe') {
           await llamar('editarVenta', x.origen, x.fila, { fecha: D.hoy, cliente: x.cliente, producto: x.producto, cantidad: x.cantidad, descuento: x.descuento || '', medio: x.medio || 'Transferencia', estado: a === 'entregar' ? 'Pagado' : 'Pendiente', precioEspecial: x.precioEspecial || '' });
           cerrarHoja(); toast(a === 'entregar' ? 'Listo: ahora cuenta como venta de hoy' : 'Entregada: queda como que te debe');
@@ -2332,6 +2344,11 @@ function usarCodigo(k){
   if (!p) return hojaQueProducto(k);
   if ($('#capa').innerHTML) cerrarHoja();
   toast(elegirEscaneado(p.nombre, k));
+}
+function stockTxt(st, n, aviso){
+  if (st <= 0) return 'sin stock';
+  const r = st - (Number(n) || 0), t = n > 0 ? (r <= 0 ? 'se lleva todo' : (r === 1 ? 'quedaría ' : 'quedarían ') + cant(r)) : 'quedan ' + cant(st);
+  return aviso && r <= 3 ? '¡' + t + '!' : t;
 }
 function cuantoEnVenta(n){ return (V.producto === n ? Number(V.cantidad) || 0 : 0) + (V.otros || []).filter(l => l.producto === n).reduce((a, l) => a + (Number(l.cantidad) || 0), 0); }
 function sumarProd(n){
@@ -2512,8 +2529,8 @@ function hojaCatalogo(){
     const l = D.productos.filter(x => pasaTexto(x, q)).sort((a, b) => (b.stock > 0) - (a.stock > 0) || !!fotoDe(b.nombre) - !!fotoDe(a.nombre) || a.nombre.localeCompare(b.nombre, 'es'));
     return l.length ? l.map(x => {
       const f = fotoDe(x.nombre), n = carro ? (C.get(x.nombre) || {}).n || 0 : 0;
-      const card = `<button class="${x.stock <= 0 && !n ? 'vacio' : ''} ${(carro ? n > 0 : V.producto === x.nombre) ? 'sel' : ''}" data-p="${esc(x.nombre)}" aria-label="${carro ? 'Sumar ' : ''}${esc(x.nombre)}${n ? ', llevás ' + cant(n) : ''}"><span class="ft">${f ? `<img src="${f}" alt="">` : '<span class="sinfoto"><i class="ti ti-photo"></i></span>'}</span><span class="nom">${esc(x.nombre)}</span><span class="k">${x.precio ? pesos(x.precio) : 'sin precio'}<br>${x.stock <= 0 ? 'sin stock' : 'quedan ' + cant(x.stock)}</span></button>`;
-      return carro ? `<div class="ctw">${card}${n ? `<span class="ctl"><span class="paso${PASO_ABIERTO === x.nombre ? '' : ' cerrada'}${PASO_NUEVO === x.nombre ? ' nuevo' : PASO_TOQUE === x.nombre ? ' toque' : ''}"><button data-m="${esc(x.nombre)}" aria-label="${n <= 1 ? 'Sacar ' + esc(x.nombre) + ' de la venta' : 'Sacar una ' + esc(x.nombre)}"><i class="ti ${n <= 1 ? 'ti-trash' : 'ti-minus'}"></i></button><button class="pn" data-o="${esc(x.nombre)}" aria-label="Llevás ${cant(n)} de ${esc(x.nombre)}. Tocá para cambiar">${cant(n)}</button><button data-p="${esc(x.nombre)}" aria-label="Sumar una ${esc(x.nombre)}"><i class="ti ti-plus"></i></button></span></span>` : x.stock > 0 ? `<span class="ctl"><button class="sumar" data-p="${esc(x.nombre)}" aria-label="Sumar una ${esc(x.nombre)}"><i class="ti ti-plus"></i></button></span>` : ''}</div>` : card;
+      const card = `<button class="${x.stock <= 0 && !n ? 'vacio' : ''} ${(carro ? n > 0 : V.producto === x.nombre) ? 'sel' : ''}" data-p="${esc(x.nombre)}" aria-label="${carro ? 'Sumar ' : ''}${esc(x.nombre)}${n ? ', llevás ' + cant(n) : ''}"><span class="ft">${f ? `<img src="${f}" alt="">` : '<span class="sinfoto"><i class="ti ti-photo"></i></span>'}</span><span class="nom">${esc(x.nombre)}</span><span class="k">${x.precio ? pesos(x.precio) : 'sin precio'}<br>${stockTxt(x.stock, n)}</span></button>`;
+      return carro ? `<div class="ctw">${card}${n ? `<span class="ctl"><span class="paso${PASO_ABIERTO === x.nombre ? '' : ' cerrada' + (PASO_CIERRA === x.nombre ? ' cierra' : '')}${PASO_NUEVO === x.nombre ? ' nuevo' : PASO_TOQUE === x.nombre ? ' toque' : ''}"><button data-m="${esc(x.nombre)}" aria-label="${n <= 1 ? 'Sacar ' + esc(x.nombre) + ' de la venta' : 'Sacar una ' + esc(x.nombre)}"><i class="ti ${n <= 1 ? 'ti-trash' : 'ti-minus'}"></i></button><button class="pn" data-o="${esc(x.nombre)}" aria-label="Llevás ${cant(n)} de ${esc(x.nombre)}. Tocá para cambiar">${cant(n)}</button><button data-p="${esc(x.nombre)}" aria-label="Sumar una ${esc(x.nombre)}"><i class="ti ti-plus"></i></button></span></span>` : x.stock > 0 ? `<span class="ctl"><button class="sumar" data-p="${esc(x.nombre)}" aria-label="Sumar una ${esc(x.nombre)}"><i class="ti ti-plus"></i></button></span>` : ''}</div>` : card;
     }).join('')
       : '<div class="k" style="grid-column:1/-1">No encontré yerbas con ese nombre.</div>';
   };
@@ -5684,8 +5701,9 @@ async function accion(a, el){
     case 'desc': if (V.otros.length) { V.otros.forEach(l => { l.especial = ''; l.usarEsp = false; }); V.usarEspecial = false; V.especial = ''; } V.porCant = false; V.refProg = false; V.refPq = 0; V.refUsa = ''; V.descuento = Number(d.d); if (V.medio === 'Sorteo / regalo') V.medio = 'Transferencia'; return pintar();
     case 'regalo': V.refProg = false; V.refPq = 0; V.refUsa = ''; if (V.medio === 'Sorteo / regalo') { V.medio = 'Transferencia'; } else { V.medio = 'Sorteo / regalo'; V.estado = 'Pagado'; V.usarEspecial = false; V.otros.forEach(l => { l.especial = ''; l.usarEsp = false; }); } return pintar();
     case 'medio_pago': V.medio = d.m; return pintar();
-    case 'estado': V.estado = d.e; return pintar();
-    case 'propio': if (V.propio) { V.propio = false; V.cliente = ''; } else { V.propio = true; V.propioRetiro = false; V.cliente = PROPIO; V.usarEspecial = false; V.descuento = 0; V.estado = 'Pagado'; if (V.medio === 'Sorteo / regalo') V.medio = PREF.medio || 'Transferencia'; } return pintar();
+    case 'estado': V.estado = d.e; V.retira = false; return pintar();
+    case 'retira': V.estado = 'Pagado'; V.retira = true; return pintar();
+    case 'propio': if (V.propio) { V.propio = false; V.cliente = ''; } else { V.propio = true; V.propioRetiro = false; V.cliente = PROPIO; V.usarEspecial = false; V.descuento = 0; V.estado = 'Pagado'; V.retira = false; if (V.medio === 'Sorteo / regalo') V.medio = PREF.medio || 'Transferencia'; } return pintar();
     case 'prestamoV': return hojaPrestamo({ quien: V.cliente && V.cliente !== PROPIO ? V.cliente.trim() : '', items: (V.otros || []).map(l => ({ producto: l.producto, n: l.cantidad })).concat(V.producto ? [{ producto: V.producto, n: V.cantidad }] : []), desdeVender: true });
     case 'propioPago': V.propioRetiro = d.r === '1'; return pintar();
     case 'dia': V.dia = d.d; return pintar();
@@ -5860,6 +5878,7 @@ async function accion(a, el){
     case 'aviso':
       if (d.d === 'pedido') { planTab = 'pendiente'; return ir('mas', 'proximo'); }
       if (d.d === 'reservas') { filtroVentas = 'reservadas'; return ir('ventas'); }
+      if (d.d === 'retirar') { filtroVentas = 'retirar'; return ir('ventas'); }
       if (/^dif:/.test(d.d)) return hojaDifVer(d.d.slice(4));
       return ir('mas', d.d === 'caja' ? 'caja' : 'lotes');
     case 'atras': try { history.back(); } catch (e) { ir('inicio'); } return;
@@ -5941,6 +5960,7 @@ async function guardarVenta(bt){
   const venta = { fecha: V.dia === 'hoy' && !V.editando ? fecha + 'T' + horaLocal() : fecha, cliente: V.cliente.trim(), producto: V.producto, cantidad: V.cantidad,
     descuento: V.medio === 'Sorteo / regalo' ? 1 : V.descuento, medio: V.medio, estado: V.estado,
     precioEspecial: V.usarEspecial ? Number(V.especial) : '', idLocal: idVenta() };
+  if (V.editando || retiraV()) venta.retira = retiraV();
   if (V.referido && !V.propio && !V.editando && !cliente(venta.cliente)) {
     venta.referido = V.referido;
     if (V.refProg && refOn() && !V.usarEspecial) venta.refProg = { pn: V.descuento, pq: V.refPq || V.descuento };
@@ -6007,7 +6027,7 @@ async function guardarVarias(bt){
   const lineas = V.otros.concat(V.producto ? [{ producto: V.producto, cantidad: V.cantidad, especial: V.usarEspecial ? Number(V.especial) : '' }] : []);
   const fechaH = V.dia === 'hoy' ? fecha + 'T' + horaLocal() : fecha;
   const ventas = lineas.map(l => ({ fecha: fechaH, cliente: V.cliente.trim(), producto: l.producto, cantidad: l.cantidad,
-    descuento: V.medio === 'Sorteo / regalo' ? 1 : V.descuento, medio: V.medio, estado: V.estado, precioEspecial: l.especial || '', idLocal: idVenta() }));
+    descuento: V.medio === 'Sorteo / regalo' ? 1 : V.descuento, medio: V.medio, estado: V.estado, precioEspecial: l.especial || '', idLocal: idVenta(), ...(retiraV() ? { retira: true } : {}) }));
   const quien = V.cliente.trim(), era = !cliente(quien), n = ventas.length, refe = era && V.referido ? V.referido : '';
   const primera = !D.ventas.length;
   if (refe) ventas.forEach(v => { v.referido = refe; });
@@ -6055,7 +6075,7 @@ const CM_AYUDA = [
   { en: ['vender'], p: '¿Cómo cargo una venta?', r: '<b>Vender</b> → cliente → yerba (y otra si lleva más) → cantidad → forma de pago → ¿ya te pagó? → <b>Guardar</b>. Después de guardar aparece <b>Deshacer</b> unos segundos.', ir: 'vender', k: 'vender cargar registrar venta anotar' },
   { en: ['vender', 'ventas'], p: '¿Qué diferencia hay entre «Me debe» y «La reservó»?', r: '<b>Me debe:</b> se lo llevó y no pagó (cuenta como venta y suma en Te deben). <b>La reservó:</b> lo apartó y no se lo llevó (todavía no cuenta como venta).', k: 'fiado debe reserva reservar apartar' },
   { en: ['vender'], p: '¿Puedo vender sin señal?', r: 'Sí. La venta queda guardada en el celular y se sube sola cuando vuelve internet. No hay que cargarla de nuevo.', k: 'senal internet conexion offline datos' },
-  { en: ['vender'], p: 'Lleva más de una yerba en la misma compra', r: 'Tocá cada yerba que lleva: cada toque en la tarjeta (o en su botón <b>+</b>) suma una. Cuando ya llevás, el botón se vuelve <b>− número +</b> para sumar o restar ahí mismo; con una sola, el − es un tachito que la saca. Si dejás de tocar, a los dos segundos se cierra y queda solo el número; tocalo y se vuelve a abrir. En <b>Cantidad</b> aparece cada yerba de la venta con su − y su +, y abajo el total. Lo mismo en <b>Catálogo</b>, con las fotos. Si te pasaste, bajalo con el − de Cantidad o sacala con la ✕ de «En esta venta». Se guarda todo junto.', k: 'varios misma venta agregar otro juntos' },
+  { en: ['vender'], p: 'Lleva más de una yerba en la misma compra', r: 'Tocá cada yerba que lleva: cada toque en la tarjeta (o en su botón <b>+</b>) suma una. Cuando ya llevás, el botón se vuelve <b>− número +</b> para sumar o restar ahí mismo; con una sola, el − es un tachito que la saca. Si dejás de tocar, a los dos segundos se cierra y queda solo el número; tocalo y se vuelve a abrir. En <b>Cantidad</b> aparece cada yerba de la venta con su − y su +, y abajo el total. Abajo de cada tarjeta ves cuántas te quedarían después de esta venta («quedaría 1», «se lleva todo»). Lo mismo en <b>Catálogo</b>, con las fotos. Si te pasaste, bajalo con el − de Cantidad o sacala con la ✕ de «En esta venta». Se guarda todo junto.', k: 'varios misma venta agregar otro juntos' },
   { en: ['vender'], p: '¿Cómo cargo un sorteo o un regalo?', r: 'Vender → el cliente o ganador → yerba → forma de pago <b>Sorteo / regalo</b>. Sale gratis: se descuenta del stock y del fondo para promociones.', k: 'sorteo regalo gratis promo' },
   { en: ['vender'], p: 'Me llevo algo para mí', r: 'Vender → <b>Es para mí (a costo)</b>. Se carga a lo que te costó y no ensucia la ganancia.', k: 'para mi consumo propio costo llevo' },
   { en: ['vender'], p: '¿Cómo hago un descuento?', r: 'Al vender usá el precio especial o el botón con el % de Frecuente o VIP. El descuento sugerido cuida que no bajes de la ganancia mínima.', k: 'descuento especial rebaja precio vip frecuente oferta' },
@@ -6064,6 +6084,7 @@ const CM_AYUDA = [
   { en: ['ventas'], p: 'Cargué mal una venta', r: 'Ventas → tocá la venta → <b>Editar venta</b> → corregí → <b>Guardar cambios</b>.', ir: 'ventas', k: 'error mal corregir editar equivoque' },
   { en: ['ventas'], p: '¿Puedo borrar una venta?', r: 'No se borra: se <b>anula</b> (Ventas → la venta → Anular). Deja de contar en todo y se puede volver a contar. Solo una venta que todavía no se subió se puede borrar.', k: 'borrar eliminar anular' },
   { en: ['ventas', 'mas:deben'], p: '¿Cómo marco que me pagó?', r: 'Ventas → <b>A cobrar</b> → la venta → <b>Marcar como cobrada</b>.', ir: 'ventas', k: 'pago pagó cobrada cobrar marcar' },
+  { en: ['vender', 'ventas'], p: 'Ya me pagó pero la retira después', r: 'En «¿Ya te pagó?» elegí <b>Pagó, la retira después</b>. Cuenta como venta de hoy, con su plata y su lote, y queda marcada «a retirar». Te lo recuerdo en Inicio y en Ventas → <b>A retirar</b>. El día que la retira, abrí la venta y tocá «Ya la retiró»: desde ese día empiezo a contar para avisarte cuándo volver a escribirle. Si todavía no te pagó, usá «La reservó».', k: 'retira despues retirar pago aparto apartada guardar buscar' },
   { en: ['ventas'], p: '¿Cómo entrego una reserva?', r: 'Ventas → <b>Reservadas</b> → la venta → «Se la entregué y me pagó» o «Se la entregué, me debe». Pasa a ser venta con la fecha de ese día.', k: 'entregar reserva reservada' },
   { en: ['ventas'], p: 'Una venta aparece dos veces', r: 'Se cargó dos veces: anulá una de las dos.', k: 'duplicada repetida dos veces doble' },
   { en: ['inicio', 'mas:deben'], p: '¿Dónde veo quién me debe?', r: 'Tocando <b>Te deben</b> en el Inicio. Los que más deben aparecen primero. También en Más → Caja y retiros → <b>Para el próximo lote</b>: la fila «Si cobrás lo que te deben» dice cuántas personas son, y si la tocás te llevo a Ventas → <b>A cobrar</b>.', ir: 'mas:deben', k: 'deben deuda fiado quien cuantas personas a cobrar' },
