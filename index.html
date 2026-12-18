@@ -183,6 +183,27 @@ nav.tabs button.vender.on{background:var(--hoja-osc)}
 #btGuardar{transition:opacity .3s}
 @media (prefers-reduced-motion: reduce){.bt-listo{animation:btSuave .7s forwards}.bt-listo::after{display:none}}
 @keyframes btSuave{60%{opacity:1}to{opacity:0}}
+.pk .pie .stk{text-align:right}
+.resv{font-size:11.5px;opacity:.8;white-space:nowrap}
+.resv.usa{opacity:1;font-weight:700;color:var(--brasa)}
+.pk.confoto .resv.usa{color:inherit;text-decoration:underline}
+.mantener{position:relative;overflow:hidden;background:var(--brasa);color:var(--papel);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:transform .15s}
+.mantener .tx{position:relative;display:flex;align-items:center;gap:8px;z-index:1}
+.mantener .carga{position:absolute;inset:0;background:linear-gradient(90deg,rgba(255,255,255,.12),rgba(255,255,255,.38));transform:scaleX(0);transform-origin:left;transition:transform .3s cubic-bezier(.3,.7,.4,1)}
+.mantener .carga::after{content:'';position:absolute;top:0;bottom:0;right:-2px;width:14px;background:radial-gradient(closest-side,rgba(255,255,255,.95),transparent);opacity:0;transition:opacity .2s}
+.mantener.llenando{transform:scale(.97)}
+.mantener.llenando .carga{transform:scaleX(1);transition:transform 1.1s linear}
+.mantener.llenando .carga::after{opacity:1}
+.mantener.llenando .ti{animation:mnLatir .37s ease-in-out infinite}
+.mantener.hecho{background:var(--hoja);animation:mnPop .5s cubic-bezier(.3,1.6,.5,1)}
+.mantener.hecho .carga{transform:scaleX(1);opacity:0;transition:opacity .3s}
+.mantener.hecho::after{content:'';position:absolute;inset:0;border-radius:inherit;animation:mnAro .55s ease-out forwards;pointer-events:none}
+.mantener.corto{animation:mnNo .35s}
+@keyframes mnLatir{50%{transform:scale(1.25) rotate(-8deg)}}
+@keyframes mnPop{0%{transform:scale(.97)}45%{transform:scale(1.06)}100%{transform:scale(1)}}
+@keyframes mnAro{from{box-shadow:0 0 0 0 var(--hoja)}to{box-shadow:0 0 0 16px transparent}}
+@keyframes mnNo{20%,60%{transform:translateX(-5px)}40%,80%{transform:translateX(5px)}}
+@media (prefers-reduced-motion:reduce){.mantener,.mantener.hecho,.mantener.corto,.mantener.llenando .ti{animation:none;transform:none}.mantener.hecho::after{display:none}}
 @media (prefers-reduced-motion:reduce){.mate{animation:none}.pk .lleno{transition:none}}
 .oculto{display:none!important}
 .bloqueo{position:fixed;inset:0;z-index:60;background:var(--fondo);overflow:auto}
@@ -200,6 +221,8 @@ nav.tabs button.vender.on{background:var(--hoja-osc)}
 .pk.poco{box-shadow:inset 0 0 0 2px var(--brasa)}
 .pk.poco .pie span:last-child{color:#7E2A1A;font-weight:700}
 .pk.confoto.poco .pie span:last-child{color:#FFC2A8}
+.pk .pie .stk.ojo{color:#7E2A1A;font-weight:700}
+.pk.confoto .pie .stk.ojo{color:#FFC2A8}
 .guardar{position:fixed;left:0;right:0;bottom:var(--alto-nav,68px);z-index:4;padding:10px 16px 8px;background:linear-gradient(transparent,var(--fondo) 35%)}
 .guardar .btn{max-width:488px;margin:0 auto;box-shadow:0 6px 18px rgba(30,36,25,.18)}
 .reparto{display:flex;height:14px;gap:2px;border-radius:7px;overflow:hidden;margin:10px 0 4px}
@@ -476,7 +499,7 @@ body #cm.moviendo{z-index:62}
 <div id="cm"></div>
 <script>
 const ENVIVO = typeof google !== 'undefined' && google.script && google.script.run;
-const VERSION = '2026.12.15a';
+const VERSION = '2026.12.17a';
 const NEGOCIO0 = document.getElementById('navMarca').textContent.trim(), TITULO0 = document.title;
 let NEGOCIO = NEGOCIO0; try { NEGOCIO = localStorage.getItem('yerba_negocio') || NEGOCIO0; } catch (e) {}
 function ponerNombre(){
@@ -587,7 +610,7 @@ let V = nuevaVenta();
 try { ocultar = PREF.ocultarAlAbrir ? true : localStorage.getItem('yerba_ocultar') !== '0'; } catch (e) {}
 const PROPIO = 'Consumo propio';
 const costoDe = p => p ? (Number(p.costo) || Number(p.precio) || 0) : 0;
-function nuevaVenta(){ return {otros:[], cliente:'', referido:'', refProg:false, refPq:0, refUsa:'', producto:'', cantidad:1, especial:'', usarEspecial:false, descuento:0, medio:PREF.medio || 'Transferencia', estado:'Pagado', retira:false, dia:'hoy', fecha:''}; }
+function nuevaVenta(){ return {otros:[], cliente:'', referido:'', refProg:false, refPq:0, refUsa:'', producto:'', cantidad:1, especial:'', usarEspecial:false, descuento:0, medio:PREF.medio || 'Transferencia', estado:'Pagado', retira:false, dia:'hoy', fecha:'', pisaRes:{}}; }
 const ERR_RED = 'No se pudo conectar. Revisá internet.';
 let SIN_RED = false, PENDIENTES = [], DATOS_DE = null, SUBIENDO = false, RECARGA = 0, PINTAR_LUEGO = false;
 function marcaAlDia(si){
@@ -932,6 +955,46 @@ function dejarApretado(el){
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => el.addEventListener(n, cortar));
   el.addEventListener('contextmenu', ev => { ev.preventDefault(); if (Date.now() - (el._largo || 0) < 1500) return; cortar(); abrir(); });
   el.addEventListener('click', ev => { if (Date.now() - (el._largo || 0) < 1500) { ev.stopPropagation(); ev.preventDefault(); el._largo = 0; } }, true);
+}
+function apretarParaSeguir(titulo, texto, siTxt, noTxt){
+  return new Promise(ok => {
+    const d = document.createElement('div'); d.id = 'apretar'; d.className = 'velo'; d.style.zIndex = '60';
+    d.innerHTML = `<div class="hoja" role="alertdialog" aria-modal="true" style="max-width:420px">
+      <h2 style="margin-top:0"><i class="ti ti-bookmark" style="color:var(--sol)"></i> ${esc(titulo)}</h2><div class="sub" style="margin-bottom:14px">${esc(texto)}</div>
+      <div class="stack"><button class="btn sec" data-r="no">${esc(noTxt)}</button>
+      <button class="btn mantener" data-r="si" aria-label="${esc(siTxt)}. Mantené apretado un segundo"><span class="carga"></span><span class="tx"><i class="ti ti-hand-finger"></i> <span class="lbl">${esc(siTxt)}</span></span></button>
+      <div class="k" style="text-align:center">Mantenelo apretado un segundo para confirmar.</div></div></div>`;
+    const b = d.querySelector('.mantener'), lbl = b.querySelector('.lbl'), ic = b.querySelector('.ti');
+    const DUR = 1100; let t = null, pasos = [], listo = false;
+    const vib = x => { try { if (navigator.vibrate) navigator.vibrate(x); } catch (e) {} };
+    const fin = r => { if (d.isConnected) d.remove(); ok(r); };
+    const soltar = () => {
+      if (listo || !b.classList.contains('llenando')) return;
+      clearTimeout(t); pasos.forEach(clearTimeout); pasos = [];
+      b.classList.remove('llenando'); lbl.textContent = 'Un poquito más'; b.classList.remove('corto'); void b.offsetWidth; b.classList.add('corto');
+      setTimeout(() => { if (!listo) lbl.textContent = siTxt; }, 1300);
+    };
+    const apretar = ev => {
+      if (listo || (ev && ev.button > 0)) return;
+      if (ev && ev.pointerId !== undefined) try { b.setPointerCapture(ev.pointerId); } catch (e) {}
+      b.classList.remove('corto'); b.classList.add('llenando'); lbl.textContent = 'Seguí apretando…'; vib(8);
+      pasos = [DUR / 3, DUR * 2 / 3].map(ms => setTimeout(() => vib(8), ms));
+      t = setTimeout(() => {
+        listo = true; b.classList.remove('llenando'); b.classList.add('hecho');
+        ic.className = 'ti ti-check'; lbl.textContent = '¡Listo!'; vib([18, 40, 28]);
+        setTimeout(() => fin(true), 560);
+      }, DUR);
+    };
+    b.addEventListener('pointerdown', apretar);
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => b.addEventListener(n, soltar));
+    b.addEventListener('contextmenu', ev => ev.preventDefault());
+    b.addEventListener('keydown', ev => { if ((ev.key === 'Enter' || ev.key === ' ') && !ev.repeat) { ev.preventDefault(); apretar(); } });
+    b.addEventListener('keyup', ev => { if (ev.key === 'Enter' || ev.key === ' ') soltar(); });
+    d.onclick = ev => { if (ev.target === d && !listo) fin(false); };
+    d.querySelector('[data-r="no"]').onclick = () => { if (!listo) fin(false); };
+    document.body.appendChild(d);
+    d.querySelector('[data-r="no"]').focus();
+  });
 }
 function confirmar(titulo, texto, siTxt){
   return new Promise(ok => {
@@ -1657,6 +1720,39 @@ function totalReciente(r){
 function ojoBtn(){ return `<button class="chip" data-a="ojo" aria-label="${ocultar ? 'Mostrar' : 'Ocultar'} la plata"><i class="ti ${ocultar ? 'ti-eye-off' : 'ti-eye'}"></i> ${ocultar ? 'Ver' : 'Ocultar'}</button>`; }
 const cabecera = (t, extra) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h1>${t}</h1><div style="display:flex;gap:6px">${ojoBtn()}${extra || ''}</div></div>`;
 function reservadas(prodNombre){ return D.recientes.filter(r => !r.anulada && r.estado === 'Reservado' && r.producto === prodNombre).reduce((a, r) => a + Number(r.cantidad || 0), 0); }
+function quienReservo(n){ const m = new Map(); D.recientes.filter(r => !r.anulada && r.estado === 'Reservado' && r.producto === n).forEach(r => m.set(r.cliente, (m.get(r.cliente) || 0) + Number(r.cantidad || 0))); const varias = m.size > 1; return [...m].map(([c, q]) => varias && q !== 1 ? c + ' (' + cant(q) + ')' : c); }
+function nombresJuntos(l){ return l.length > 3 ? l.slice(0, 2).join(', ') + ' y ' + (l.length - 2) + ' más' : l.length > 1 ? l.slice(0, -1).join(', ') + ' y ' + l[l.length - 1] : l.join(''); }
+function stockRes(p, n, aviso){
+  const st = Number(p.stock) || 0, r = Math.min(reservadas(p.nombre), Math.max(0, st)), n0 = Number(n) || 0;
+  if (!(r > 0) || !(st > 0)) return stockTxt(st, n, aviso);
+  const l = st - r, usa = Math.max(0, Math.min(r, n0 - Math.max(0, l)));
+  if (usa > 0) return stockTxt(st, n, aviso) + '<br><span class="resv usa">incluye ' + cant(usa) + ' reservada' + (usa === 1 ? '' : 's') + '</span>';
+  if (n0 > 0 && l > 0 && l - n0 <= 0) { const t = (r === 1 ? 'queda la reservada' : 'quedan las ' + cant(r) + ' reservadas'); return aviso ? '¡' + t + '!' : t; }
+  const t = l <= 0 ? 'todas reservadas' : stockTxt(l, n, aviso);
+  return t + '<br><span class="resv">' + cant(r) + ' reservada' + (r === 1 ? '' : 's') + '</span>';
+}
+function libreDe(n){ const p = prod(n); return p ? Math.max(0, (Number(p.stock) || 0) - reservadas(n)) : 0; }
+function soltarPisa(){ Object.keys(V.pisaRes || {}).forEach(n => { if (cuantoEnVenta(n) <= libreDe(n)) delete V.pisaRes[n]; }); }
+function usaReservadas(){
+  if (V.editando) return '';
+  const l = D.productos.filter(p => p.stock > 0 && reservadas(p.nombre) > 0 && cuantoEnVenta(p.nombre) > libreDe(p.nombre)).map(p => { const u = Math.min(reservadas(p.nombre), cuantoEnVenta(p.nombre) - libreDe(p.nombre)); return cant(u) + ' ' + corto(p.nombre) + ' reservada' + (u === 1 ? '' : 's') + ' para ' + nombresJuntos(quienReservo(p.nombre)); });
+  return l.length ? `<div class="aviso brasa" style="margin-top:12px"><i class="ti ti-bookmark"></i><span>${V.estado === 'Reservado' ? 'Esta reserva' : 'Esta venta'} usa ${esc(l.join(' y '))}. Acordate de reponer para que no ${l.length > 1 || D.productos.some(p => reservadas(p.nombre) > 0 && cuantoEnVenta(p.nombre) > libreDe(p.nombre) && quienReservo(p.nombre).length > 1) ? 'les' : 'le'} falte.</span></div>` : '';
+}
+function pasaReserva(n, total, seguir){
+  if (V.editando) return true;
+  const p = prod(n), r = reservadas(n); if (!p || !(r > 0) || (V.pisaRes || {})[n]) return true;
+  const st = Number(p.stock) || 0, libre = Math.max(0, st - r), q = quienReservo(n), uno = q.length === 1 ? q[0] : '';
+  if (total === libre && st > libre) setTimeout(() => toast('Esa era la última libre de ' + corto(n) + '. Si querés sumar también ' + (r === 1 ? 'la reservada' : 'las reservadas') + ' de ' + nombresJuntos(q) + ', tocá + otra vez.'), 0);
+  if (total <= libre || total > st) return true;
+  const texto = (libre ? 'Ya sumaste ' + (libre === 1 ? 'la única libre' : 'las ' + cant(libre) + ' libres') + ' de ' + corto(n) + ' y ' + (r === 1 ? 'la otra está reservada' : 'las otras ' + cant(r) + ' están reservadas') : (st === 1 ? 'La única ' + corto(n) + ' que te queda está reservada' : 'Las ' + cant(st) + ' ' + corto(n) + ' que te quedan están reservadas')) + ' para ' + nombresJuntos(q) + '. Podés venderla igual: después acordate de reponer para que ' + (q.length === 1 ? 'a ' + uno + ' no le' : 'no les') + ' falte.';
+  apretarParaSeguir('Ojo: esa está reservada', texto, V.estado === 'Reservado' ? 'Mantené apretado para reservarla igual' : 'Mantené apretado para venderla igual', uno ? 'Dejársela a ' + uno : 'Dejarlas reservadas').then(ok => {
+    if (!ok) return;
+    V.pisaRes = Object.assign({}, V.pisaRes, { [n]: true });
+    seguir();
+    toast('Dale. Acordate de reponer ' + corto(n) + ' para ' + (uno || 'las reservas') + ': te lo recuerdo en Inicio.');
+  });
+  return false;
+}
 let iniVista = (() => { try { return localStorage.getItem('yerba_ini_vista') || 'mes'; } catch (e) { return 'mes'; } })();
 let iniAnim = '', INI_DESLIZO = 0, VOLVER_INI = '';
 function tarjetaMesLote(m, mes){
@@ -1727,6 +1823,7 @@ function vInicio(){
   if (PL.pedido) avisos.push(['sol', 'ti-truck-delivery', 'Tenés un lote pedido ' + cuandoPedido(PL.pedido.fecha, 'el') + ' esperando que llegue' + (ocultar ? '' : ' (' + plata(PL.pedido.total) + ')') + '. Tocá para cargarlo cuando llegue.', 'pedido']);
   const res = D.recientes.filter(r => !r.anulada && r.estado === 'Reservado');
   if (res.length) avisos.push(['sol', 'ti-bookmark', (res.length === 1 ? 'Tenés 1 reserva sin entregar: ' : 'Tenés ' + res.length + ' reservas sin entregar: ') + res.map(r => r.cliente + ' (' + cant(r.cantidad) + ' ' + corto(r.producto) + ')').join(', ') + '. Tocá para entregarlas.', 'reservas']);
+  D.productos.forEach(p => { const r = reservadas(p.nombre), st = Math.max(0, Number(p.stock) || 0); if (r > st) avisos.push(['brasa', 'ti-alert-triangle', 'Reservaste ' + cant(r) + ' ' + corto(p.nombre) + ' y ' + (st ? 'te ' + (st === 1 ? 'queda ' : 'quedan ') + cant(st) : 'no te queda ninguno') + ': reponé o ' + (q => (q.length > 1 ? 'avisales a ' : 'avisale a ') + nombresJuntos(q))(quienReservo(p.nombre)) + '.', 'reservas']); });
   const ret = porRetirar();
   if (ret.length) { const q = [...new Set(ret.map(r => r.cliente))]; avisos.push(['sol', 'ti-package', (q.length === 1 ? q[0] + ' ya pagó y tiene' : q.length + ' clientes ya pagaron y tienen') + ' para retirar: ' + ret.map(r => (q.length > 1 ? r.cliente + ' ' : '') + cant(r.cantidad) + ' ' + corto(r.producto)).join(', ') + (q.length === 1 ? '. Cuando lo retire, tocá acá y marcalo.' : '. Cuando lo retiren, tocá acá y marcalo.'), 'retirar']); }
   if (D.caja.control && String(D.caja.control).indexOf('Cuadra') < 0) { const k = 'caja|' + numDe(D.caja.control); if (!avisoCerrado(k)) avisos.push(['sol', 'ti-scale', avisoCaja(), 'caja', { k, texto: sinOcultar(avisoCaja) }]); }
@@ -1767,7 +1864,7 @@ function vInicio(){
   }
   M.stock = `<h2>Stock</h2>${D.productos.some(p => p.stock > 0 && p.stock <= 5) ? cmMini('ojo', '¡Ojitooo' + (nombreUsuario() ? ' ' + esc(nombreUsuario()) : '') + '! Hay yerbas que se están terminando: fijate si conviene reponer.') : ''}<div class="list">` + D.productos.slice().sort((a, b) => (b.stock > 0) - (a.stock > 0)).map(p => `
     <div class="row"><span>${esc(corto(p.nombre))}</span>
-    <span class="${p.stock <= 0 ? 'bad' : p.stock <= 5 ? 'warn' : ''}">${p.stock <= 0 ? 'sin stock' : cant(p.stock) + ' paquetes' + (reservadas(p.nombre) ? ' (' + cant(reservadas(p.nombre)) + ' reservada' + (reservadas(p.nombre) === 1 ? '' : 's') + ')' : '') + (p.stock <= 5 ? ', reponer' : '')}</span></div>`).join('') + `</div>`;
+    <span class="${p.stock <= 0 ? 'bad' : p.stock <= 5 ? 'warn' : ''}">${p.stock <= 0 ? 'sin stock' : cant(p.stock) + ' paquetes' + (reservadas(p.nombre) ? ' (' + cant(reservadas(p.nombre)) + ' reservada' + (reservadas(p.nombre) === 1 ? '' : 's') + (p.stock > reservadas(p.nombre) ? ', ' + cant(p.stock - reservadas(p.nombre)) + ' libre' + (p.stock - reservadas(p.nombre) === 1 ? '' : 's') : '') + ')' : '') + (p.stock <= 5 ? ', reponer' : '')}</span></div>`).join('') + `</div>`;
   M.ganancia = bloqueGanancia();
   M.contactar = '';
   if (contactar.length) {
@@ -2032,6 +2129,7 @@ function cantFijar(){
 }
 function vVender(){
   V.otros = V.otros || [];
+  soltarPisa();
   const c = cliente(V.cliente);
   const max = Math.max(5, ...D.productos.map(p => p.stock));
   const p = prod(V.producto);
@@ -2059,10 +2157,10 @@ function vVender(){
   ${filtroVender()}
   ${D.productos.some(x => x.nombre === V.producto || pasaV(x)) ? '' : '<div class="sub" style="margin:6px 0">No hay productos con ese filtro.</div>'}
   <div class="paquetes">${D.productos.filter(x => x.nombre === V.producto || (x.stock > 0 && pasaV(x))).sort((a, b) => (b.stock > 0) - (a.stock > 0)).map(x => `
-    ${(() => { const suma = !V.editando && !V.propio, nv = suma ? cuantoEnVenta(x.nombre) : 0, nom = esc(corto(x.nombre)); const tile = `<button class="pk ${x.stock <= 0 ? 'vacio' : x.stock <= 3 ? 'poco' : ''} ${V.producto === x.nombre ? 'sel' : ''} ${fotoDe(x.nombre) ? 'confoto' : ''} ${nv ? 'conpaso' : ''}" data-a="prod" data-p="${esc(x.nombre)}" aria-pressed="${V.producto === x.nombre || nv > 0}" aria-label="${suma ? 'Sumar ' : ''}${esc(x.nombre)}${nv ? ', llevás ' + cant(nv) : ''}">
+    ${(() => { const suma = !V.editando && !V.propio, nv = suma ? cuantoEnVenta(x.nombre) : 0, nom = esc(corto(x.nombre)), sr = stockRes(x, nv, true), ojo = sr.charAt(0) === '¡'; const tile = `<button class="pk ${x.stock <= 0 ? 'vacio' : ojo || x.stock - reservadas(x.nombre) <= 3 ? 'poco' : ''} ${V.producto === x.nombre ? 'sel' : ''} ${fotoDe(x.nombre) ? 'confoto' : ''} ${nv ? 'conpaso' : ''}" data-a="prod" data-p="${esc(x.nombre)}" aria-pressed="${V.producto === x.nombre || nv > 0}" aria-label="${suma ? 'Sumar ' : ''}${esc(x.nombre)}${nv ? ', llevás ' + cant(nv) : ''}">
       <div class="lleno" style="height:${x.stock > 0 ? Math.max(8, Math.round(Math.min(1, x.stock / max) * 100)) : 0}%"></div>${fotoDe(x.nombre) ? `<img class="pkfoto" src="${fotoDe(x.nombre)}" alt=""><span class="pkdeg"></span>` : ''}
       <b>${suma ? `<span class="hueco${nv && PASO_ABIERTO === x.nombre ? ' ancho' : ''}"></span>` : ''}${esc(corto(x.nombre))}</b>
-      <div class="pie"><span>${x.precio ? pesos(x.precio) : 'sin precio'}</span><span>${stockTxt(x.stock, nv, true)}</span></div>
+      <div class="pie"><span>${x.precio ? pesos(x.precio) : 'sin precio'}</span><span class="stk${ojo ? ' ojo' : ''}">${sr}</span></div>
     </button>`;
       if (!suma) return tile;
       return `<div class="pkw">${tile}<span class="ctl">${nv ? `<span class="paso${PASO_ABIERTO === x.nombre ? '' : ' cerrada' + (PASO_CIERRA === x.nombre ? ' cierra' : '')}${PASO_NUEVO === x.nombre ? ' nuevo' : PASO_TOQUE === x.nombre ? ' toque' : ''}"><button data-a="pkMenos" data-p="${esc(x.nombre)}" aria-label="${nv <= 1 ? 'Sacar ' + nom + ' de la venta' : 'Sacar una ' + nom}"><i class="ti ${nv <= 1 ? 'ti-trash' : 'ti-minus'}"></i></button><button class="pn" data-a="abrirPaso" data-p="${esc(x.nombre)}" aria-label="Llevás ${cant(nv)} de ${nom}. Tocá para cambiar">${cant(nv)}</button><button data-a="prod" data-p="${esc(x.nombre)}" aria-label="Sumar una ${nom}"><i class="ti ti-plus"></i></button></span>` : `<button class="sumar" data-a="prod" data-p="${esc(x.nombre)}" aria-label="Sumar una ${nom}"><i class="ti ti-plus"></i></button>`}</span></div>`; })()}`).join('')}</div>
@@ -2104,6 +2202,7 @@ function vVender(){
   ${V.dia === 'otra' ? `<label class="campo" style="margin-top:8px"><span>Día de la venta</span><input id="inFecha" type="date" value="${esc(V.fecha || D.hoy)}" max="${D.hoy}"></label>` : ''}
   </div></div>
   <div class="espaciador" style="height:84px"></div>
+  ${usaReservadas()}
   <div class="guardar"><button class="btn" data-a="guardarVenta" id="btGuardar">${textoGuardar(p || (V.otros.length ? true : null), total)}</button></div>`;
 }
 let VVER = { vista: '', id: '' };
@@ -2347,7 +2446,7 @@ function usarCodigo(k){
 }
 function stockTxt(st, n, aviso){
   if (st <= 0) return 'sin stock';
-  const r = st - (Number(n) || 0), t = n > 0 ? (r <= 0 ? 'se lleva todo' : (r === 1 ? 'quedaría ' : 'quedarían ') + cant(r)) : 'quedan ' + cant(st);
+  const r = st - (Number(n) || 0), t = n > 0 ? (r <= 0 ? 'se lleva todo' : (r === 1 ? 'quedaría ' : 'quedarían ') + cant(r)) : (st === 1 ? 'queda ' : 'quedan ') + cant(st);
   return aviso && r <= 3 ? '¡' + t + '!' : t;
 }
 function cuantoEnVenta(n){ return (V.producto === n ? Number(V.cantidad) || 0 : 0) + (V.otros || []).filter(l => l.producto === n).reduce((a, l) => a + (Number(l.cantidad) || 0), 0); }
@@ -2356,6 +2455,7 @@ function sumarProd(n){
   V.otros = V.otros || [];
   const antes = cuantoEnVenta(n);
   if (p.stock > 0 && antes + 1 > p.stock) return toast('De ' + corto(n) + ' te ' + (p.stock === 1 ? 'queda' : 'quedan') + ' ' + cant(p.stock));
+  if (!pasaReserva(n, antes + 1, () => sumarProd(n))) return;
   const o = V.otros.find(l => l.producto === n);
   if (V.producto === n) V.cantidad = V.cantidad === .5 ? 1 : (Number(V.cantidad) || 0) + 1;
   else if (o) o.cantidad = (Number(o.cantidad) || 0) + 1;
@@ -2379,6 +2479,7 @@ function restarProd(n){
 }
 function elegirEscaneado(nombre, cod){
   V.otros = V.otros || [];
+  if (!V.editando) { const p = prod(nombre), r = reservadas(nombre), va = cuantoEnVenta(nombre) + 1; if (p && r > 0 && !(V.pisaRes || {})[nombre] && va > p.stock - r && va <= p.stock) { pintar(); return 'Ojo: las ' + corto(nombre) + ' que quedan son de una reserva. Si querés venderla igual, sumala con el + y mantené apretado.'; } }
   let t;
   if (V.producto === nombre) { V.cantidad = V.cantidad === .5 ? 1 : V.cantidad + 1; t = corto(nombre) + ': ahora son ' + cant(V.cantidad); }
   else if (V.producto && !V.editando && !V.propio) {
@@ -2529,7 +2630,7 @@ function hojaCatalogo(){
     const l = D.productos.filter(x => pasaTexto(x, q)).sort((a, b) => (b.stock > 0) - (a.stock > 0) || !!fotoDe(b.nombre) - !!fotoDe(a.nombre) || a.nombre.localeCompare(b.nombre, 'es'));
     return l.length ? l.map(x => {
       const f = fotoDe(x.nombre), n = carro ? (C.get(x.nombre) || {}).n || 0 : 0;
-      const card = `<button class="${x.stock <= 0 && !n ? 'vacio' : ''} ${(carro ? n > 0 : V.producto === x.nombre) ? 'sel' : ''}" data-p="${esc(x.nombre)}" aria-label="${carro ? 'Sumar ' : ''}${esc(x.nombre)}${n ? ', llevás ' + cant(n) : ''}"><span class="ft">${f ? `<img src="${f}" alt="">` : '<span class="sinfoto"><i class="ti ti-photo"></i></span>'}</span><span class="nom">${esc(x.nombre)}</span><span class="k">${x.precio ? pesos(x.precio) : 'sin precio'}<br>${stockTxt(x.stock, n)}</span></button>`;
+      const card = `<button class="${x.stock <= 0 && !n ? 'vacio' : ''} ${(carro ? n > 0 : V.producto === x.nombre) ? 'sel' : ''}" data-p="${esc(x.nombre)}" aria-label="${carro ? 'Sumar ' : ''}${esc(x.nombre)}${n ? ', llevás ' + cant(n) : ''}"><span class="ft">${f ? `<img src="${f}" alt="">` : '<span class="sinfoto"><i class="ti ti-photo"></i></span>'}</span><span class="nom">${esc(x.nombre)}</span><span class="k">${x.precio ? pesos(x.precio) : 'sin precio'}<br>${stockRes(x, n)}</span></button>`;
       return carro ? `<div class="ctw">${card}${n ? `<span class="ctl"><span class="paso${PASO_ABIERTO === x.nombre ? '' : ' cerrada' + (PASO_CIERRA === x.nombre ? ' cierra' : '')}${PASO_NUEVO === x.nombre ? ' nuevo' : PASO_TOQUE === x.nombre ? ' toque' : ''}"><button data-m="${esc(x.nombre)}" aria-label="${n <= 1 ? 'Sacar ' + esc(x.nombre) + ' de la venta' : 'Sacar una ' + esc(x.nombre)}"><i class="ti ${n <= 1 ? 'ti-trash' : 'ti-minus'}"></i></button><button class="pn" data-o="${esc(x.nombre)}" aria-label="Llevás ${cant(n)} de ${esc(x.nombre)}. Tocá para cambiar">${cant(n)}</button><button data-p="${esc(x.nombre)}" aria-label="Sumar una ${esc(x.nombre)}"><i class="ti ti-plus"></i></button></span></span>` : x.stock > 0 ? `<span class="ctl"><button class="sumar" data-p="${esc(x.nombre)}" aria-label="Sumar una ${esc(x.nombre)}"><i class="ti ti-plus"></i></button></span>` : ''}</div>` : card;
     }).join('')
       : '<div class="k" style="grid-column:1/-1">No encontré yerbas con ese nombre.</div>';
@@ -2565,11 +2666,12 @@ function hojaCatalogo(){
         const x = C.get(p.nombre) || { n: 0, e: '' };
         if (p.stock <= 0) return toast(corto(p.nombre) + ' no tiene stock');
         if (x.n + 1 > p.stock) return toast('De ' + corto(p.nombre) + ' te ' + (p.stock === 1 ? 'queda' : 'quedan') + ' ' + cant(p.stock));
+        if (!pasaReserva(p.nombre, x.n + 1, () => b.onclick())) return;
         C.set(p.nombre, { n: x.n + 1, e: x.e }); HOJA_SUCIA = true; if (!x.n) PASO_NUEVO = p.nombre; else PASO_TOQUE = p.nombre; abrirPaso(p.nombre); repintar(); PASO_NUEVO = ''; PASO_TOQUE = '';
       });
       c.querySelectorAll('#ctLista [data-m]').forEach(b => b.onclick = () => {
         const x = C.get(b.dataset.m); if (!x) return;
-        x.n = Math.max(0, x.n - 1); if (!x.n) C.delete(b.dataset.m); HOJA_SUCIA = true; abrirPaso(b.dataset.m); PASO_TOQUE = b.dataset.m; repintar(); PASO_TOQUE = '';
+        x.n = Math.max(0, x.n - 1); if (!x.n) C.delete(b.dataset.m); if ((V.pisaRes || {})[b.dataset.m] && x.n <= libreDe(b.dataset.m)) delete V.pisaRes[b.dataset.m]; HOJA_SUCIA = true; abrirPaso(b.dataset.m); PASO_TOQUE = b.dataset.m; repintar(); PASO_TOQUE = '';
       });
       c.querySelectorAll('#ctLista [data-o]').forEach(b => b.onclick = () => {
         abrirPaso(b.dataset.o); repintar();
@@ -5692,10 +5794,10 @@ async function accion(a, el){
     case 'abrirPaso': abrirPaso(d.p); return pintar();
     case 'quitarActual': if (!V.producto) return; V.cantidad = 1; return restarProd(V.producto);
     case 'pkMenos': return restarProd(d.p);
-    case 'otroMas': { const l = V.otros[Number(d.i)]; if (!l) return; const pp = prod(l.producto); if (pp && pp.stock > 0 && cuantoEnVenta(l.producto) + 1 > pp.stock) return toast('De ' + corto(l.producto) + ' te ' + (pp.stock === 1 ? 'queda' : 'quedan') + ' ' + cant(pp.stock)); l.cantidad = (Number(l.cantidad) || 0) + 1; PASO_TOQUE = l.producto; pintar(); PASO_TOQUE = ''; return; }
+    case 'otroMas': { const l = V.otros[Number(d.i)]; if (!l) return; const pp = prod(l.producto); if (pp && pp.stock > 0 && cuantoEnVenta(l.producto) + 1 > pp.stock) return toast('De ' + corto(l.producto) + ' te ' + (pp.stock === 1 ? 'queda' : 'quedan') + ' ' + cant(pp.stock)); const sube = () => { l.cantidad = (Number(l.cantidad) || 0) + 1; PASO_TOQUE = l.producto; pintar(); PASO_TOQUE = ''; }; if (!pasaReserva(l.producto, cuantoEnVenta(l.producto) + 1, sube)) return; return sube(); }
     case 'otroMenos': { const l = V.otros[Number(d.i)]; if (!l) return; if (Number(l.cantidad) <= 1) { V.otros.splice(Number(d.i), 1); toast('Saqué ' + corto(l.producto) + ' de la venta'); } else l.cantidad = Number(l.cantidad) - 1; PASO_TOQUE = l.producto; pintar(); PASO_TOQUE = ''; return; }
     case 'menos': V.cantidad = V.cantidad <= 1 ? 1 : V.cantidad - 1; PASO_TOQUE = V.producto; pintar(); PASO_TOQUE = ''; return;
-    case 'mas': V.cantidad = V.cantidad === .5 ? 1 : V.cantidad + 1; PASO_TOQUE = V.producto; pintar(); PASO_TOQUE = ''; return;
+    case 'mas': { const sube = () => { V.cantidad = V.cantidad === .5 ? 1 : V.cantidad + 1; PASO_TOQUE = V.producto; pintar(); PASO_TOQUE = ''; }; if (V.producto && !pasaReserva(V.producto, cuantoEnVenta(V.producto) + (V.cantidad === .5 ? .5 : 1), sube)) return; return sube(); }
     case 'medio': V.cantidad = .5; return pintar();
     case 'especial': V.usarEspecial = !V.usarEspecial; V.refProg = false; V.refPq = 0; V.refUsa = ''; if (!V.usarEspecial) V.especial = ''; if (V.usarEspecial) { V.descuento = 0; if (V.medio === 'Sorteo / regalo') V.medio = 'Transferencia'; } pintar(); if (V.usarEspecial) setTimeout(() => { const x = $('#inEspecial') || document.querySelector('.inEspL[data-i="-1"]'); if (x) x.focus(); }, 50); return;
     case 'desc': if (V.otros.length) { V.otros.forEach(l => { l.especial = ''; l.usarEsp = false; }); V.usarEspecial = false; V.especial = ''; } V.porCant = false; V.refProg = false; V.refPq = 0; V.refUsa = ''; V.descuento = Number(d.d); if (V.medio === 'Sorteo / regalo') V.medio = 'Transferencia'; return pintar();
@@ -6086,6 +6188,7 @@ const CM_AYUDA = [
   { en: ['ventas', 'mas:deben'], p: '¿Cómo marco que me pagó?', r: 'Ventas → <b>A cobrar</b> → la venta → <b>Marcar como cobrada</b>.', ir: 'ventas', k: 'pago pagó cobrada cobrar marcar' },
   { en: ['vender', 'ventas'], p: 'Ya me pagó pero la retira después', r: 'En «¿Ya te pagó?» elegí <b>Pagó, la retira después</b>. Cuenta como venta de hoy, con su plata y su lote, y queda marcada «a retirar». Te lo recuerdo en Inicio y en Ventas → <b>A retirar</b>. El día que la retira, abrí la venta y tocá «Ya la retiró»: desde ese día empiezo a contar para avisarte cuándo volver a escribirle. Si todavía no te pagó, usá «La reservó».', k: 'retira despues retirar pago aparto apartada guardar buscar' },
   { en: ['ventas'], p: '¿Cómo entrego una reserva?', r: 'Ventas → <b>Reservadas</b> → la venta → «Se la entregué y me pagó» o «Se la entregué, me debe». Pasa a ser venta con la fecha de ese día.', k: 'entregar reserva reservada' },
+  { en: ['vender', 'inicio'], p: '¿Por qué me dice libres y reservadas?', r: 'Lo que reservaste sigue en tu stock hasta que lo entregás, pero ya tiene dueño. Por eso Vender te muestra cuántas te quedan <b>libres</b> y, abajo, cuántas están <b>reservadas</b>. Si querés vender una reservada igual, sumala con el + y <b>mantené apretado</b> el botón un segundo para confirmar. Después acordate de <b>reponer</b>: si la reserva se queda sin stock, te lo recuerdo en Inicio para que repongas o le avises al cliente.', k: 'libres reservadas reserva stock apartar mantener apretado vender igual' },
   { en: ['ventas'], p: 'Una venta aparece dos veces', r: 'Se cargó dos veces: anulá una de las dos.', k: 'duplicada repetida dos veces doble' },
   { en: ['inicio', 'mas:deben'], p: '¿Dónde veo quién me debe?', r: 'Tocando <b>Te deben</b> en el Inicio. Los que más deben aparecen primero. También en Más → Caja y retiros → <b>Para el próximo lote</b>: la fila «Si cobrás lo que te deben» dice cuántas personas son, y si la tocás te llevo a Ventas → <b>A cobrar</b>.', ir: 'mas:deben', k: 'deben deuda fiado quien cuantas personas a cobrar' },
   { en: ['ventas'], p: '¿Cómo veo cuánto descuento le hice a un cliente?', r: 'En <b>Ventas</b>, las ventas con descuento o precio especial dicen el % debajo del monto. Si tocás la venta ves el precio de lista, lo que le cobraste por paquete y cuánto descontaste en total. En las de precio especial lo comparo con el precio de lista de hoy: si lo cambiaste después, el % puede variar un poco.', ir: 'ventas', k: 'descuento cuanto descuento le hice porcentaje precio especial diferencia lista cobre' },
