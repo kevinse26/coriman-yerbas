@@ -499,7 +499,7 @@ body #cm.moviendo{z-index:62}
 <div id="cm"></div>
 <script>
 const ENVIVO = typeof google !== 'undefined' && google.script && google.script.run;
-const VERSION = '2026.12.17a';
+const VERSION = '2026.12.29a';
 const NEGOCIO0 = document.getElementById('navMarca').textContent.trim(), TITULO0 = document.title;
 let NEGOCIO = NEGOCIO0; try { NEGOCIO = localStorage.getItem('yerba_negocio') || NEGOCIO0; } catch (e) {}
 function ponerNombre(){
@@ -4585,12 +4585,11 @@ const textoPago = pd => pd.pago === 'mio' ? 'Lo pagaste con tu plata' : pd.pago 
 const pesoPres = pr => pr === '500g' ? .5 : 1;
 function costoUlt(p){
   if (Number(p.costo) > 0) return Number(p.costo);
-  const w = Number(p.peso) || 1, l = [];
+  const w = Number(p.peso) || 1, l = [], rf = (D.refCostos || {})[p.nombre];
   D.lotes.forEach(x => (x.items || []).forEach(it => { if (it.producto === p.nombre && Number(it.costoKg) > 0) l.push([String(x.fecha || ''), Number(it.costoKg)]); }));
-  (D.porLlegar || []).forEach(x => { if (x.producto === p.nombre && Number(x.costoKg) > 0) l.push([String(x.fecha || ''), Number(x.costoKg)]); });
+  (D.porLlegar || []).forEach(x => { const c = /^(A favor|Usado en)/.test(x.estado) ? (rf ? rf.costo / w : 0) : Number(x.costoKg); if (x.producto === p.nombre && c > 0) l.push([String(x.fecha || ''), c]); });
   l.sort((a, b) => a[0].localeCompare(b[0]));
   if (l.length) return Math.round(l[l.length - 1][1] * w);
-  const rf = (D.refCostos || {})[p.nombre];
   return rf ? Math.round(rf.costo) : 0;
 }
 function planCalc(){
