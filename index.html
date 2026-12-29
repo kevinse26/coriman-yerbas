@@ -499,7 +499,7 @@ body #cm.moviendo{z-index:62}
 <div id="cm"></div>
 <script>
 const ENVIVO = typeof google !== 'undefined' && google.script && google.script.run;
-const VERSION = '2026.12.29a';
+const VERSION = '2026.12.29b';
 const NEGOCIO0 = document.getElementById('navMarca').textContent.trim(), TITULO0 = document.title;
 let NEGOCIO = NEGOCIO0; try { NEGOCIO = localStorage.getItem('yerba_negocio') || NEGOCIO0; } catch (e) {}
 function ponerNombre(){
@@ -1085,17 +1085,30 @@ function opcionesDiferencia(saldo){
     { v: 'repartir', t: 'Repartirlo en el costo de las yerbas', x: 'Lo das por pagado: cada yerba del lote te sale un poco más cara. Las ventas que ya hiciste de este lote muestran un poco menos de ganancia.', listo: 'Repartí ' + m + ' en el costo: las yerbas del lote te salen más caras.' },
     { v: 'perdido', t: 'Darlo por perdido', x: 'El proveedor no te lo va a devolver: los ' + m + ' quedan como gasto y bajan tu ganancia. El costo de las yerbas no cambia.', listo: 'Los ' + m + ' quedaron como gasto.' }] };
 }
-function elegirDiferencia(saldo){
+function faltaDecidir(){ return (D.porLlegar || []).filter(sinDecidir).map(x => ({ lote: x.lote, dif: (x.estado === 'A favor' ? 1 : -1) * (Number(x.monto) || 0) })); }
+function sinDecidir(x){ return /^Falta decidir/.test(x.nota || '') && (x.estado === 'A favor' || x.estado === 'Le debés'); }
+async function resolverDif(id, dif){
+  const op = await elegirDiferencia(dif, id);
+  if (!op) return;
+  if (op.v === 'despues') return toast(op.listo);
+  if (SIN_RED) return toast('Sin conexión: para esto necesitás internet');
+  try { await llamar('resolverDiferencia', id, dif, op.v); await recargar(); toast(op.listo); }
+  catch (e) { error(e); }
+}
+function elegirDiferencia(saldo, lote){
   return new Promise(ok => {
     const viejo = $('#confirmar'); if (viejo) viejo.remove();
-    const o = opcionesDiferencia(saldo);
+    const o = opcionesDiferencia(saldo), m = pesos(Math.abs(saldo));
+    if (lote && saldo > 0) o.ops.unshift({ v: 'devuelto', t: 'Ya me devolvió la plata', x: 'Los ' + m + ' vuelven a tu caja y el lote queda con lo que pagaste de verdad.', listo: 'Listo: los ' + m + ' volvieron a tu caja.' });
+    const luego = { v: 'despues', listo: 'Te lo recuerdo en Inicio hasta que elijas.' };
     const d = document.createElement('div'); d.id = 'confirmar'; d.className = 'velo'; d.style.zIndex = '70';
-    d.innerHTML = `<div class="hoja" role="alertdialog" aria-modal="true" style="max-width:460px"><div style="font-size:17px;font-weight:700;line-height:1.4;margin:4px 0 12px">${esc(o.titulo)}</div>
+    d.innerHTML = `<div class="hoja" role="alertdialog" aria-modal="true" style="max-width:460px"><div style="display:flex;gap:10px;align-items:flex-start;margin:4px 0 12px"><div style="flex:1;font-size:17px;font-weight:700;line-height:1.4">${lote ? '<div class="k">Lote ' + esc(lote) + '</div>' : ''}${esc(o.titulo)}</div><button class="bico" data-i="luego" aria-label="Cerrar y resolverlo después" title="Cerrar y resolverlo después"><i class="ti ti-x"></i></button></div>
       <div class="stack">${o.ops.map((x, i) => `<button class="card" data-i="${i}" style="text-align:left;cursor:pointer;border:1.5px solid var(--linea, rgba(127,127,127,.35));padding:12px 14px"><b style="font-size:15px">${esc(x.t)}</b><div class="k" style="margin-top:4px;line-height:1.4">${esc(x.x)}</div></button>`).join('')}
-      <button class="btn sec" data-i="-1">Revisar</button></div></div>`;
+      <button class="card" data-i="luego" style="text-align:left;cursor:pointer;border:1.5px dashed var(--linea, rgba(127,127,127,.35));padding:12px 14px"><b style="font-size:15px"><i class="ti ti-clock"></i> Lo resuelvo después</b><div class="k" style="margin-top:4px;line-height:1.4">${lote ? 'Queda como está' : 'Guardo lo que llegó'} y te lo recuerdo en Inicio hasta que elijas. Sirve si primero querés hablar con el proveedor.</div></button>
+      ${lote ? '' : '<button class="btn sec" data-i="-1">Volver a revisar lo que cargué</button>'}</div></div>`;
     const fin = r => { d.remove(); ok(r); };
     d.onclick = ev => { if (ev.target === d) fin(null); };
-    d.querySelectorAll('[data-i]').forEach(b => b.onclick = () => fin(b.dataset.i === '-1' ? null : o.ops[+b.dataset.i]));
+    d.querySelectorAll('[data-i]').forEach(b => b.onclick = () => fin(b.dataset.i === 'luego' ? luego : b.dataset.i === '-1' ? null : o.ops[+b.dataset.i]));
     document.body.appendChild(d);
     const b = d.querySelector('[data-i="0"]'); if (b) b.focus();
   });
@@ -1378,8 +1391,8 @@ function conPendiente(l){ return pendDe(l.id).length > 0 || favorDe(l.id).length
 function faltaTxt(id){ return pendDe(id).map(x => cant(x.paquetes) + ' ' + corto(x.producto)).join(' · '); }
 function leDebes(){ return (D.porLlegar || []).filter(x => x.estado === 'Le debés').reduce((a, x) => a + (Number(x.monto) || 0), 0); }
 function avisoDeuda(){
-  const m = leDebes(); if (!(m > 0)) return '';
-  const ids = [...new Set((D.porLlegar || []).filter(x => x.estado === 'Le debés').map(x => x.lote))];
+  const f = (D.porLlegar || []).filter(x => x.estado === 'Le debés' && !sinDecidir(x)), m = f.reduce((a, x) => a + (Number(x.monto) || 0), 0); if (!(m > 0)) return '';
+  const ids = [...new Set(f.map(x => x.lote))];
   return `<div class="aviso brasa" style="margin-top:10px"><i class="ti ti-receipt"></i><span style="flex:1">Le debés <b>${plata(m)}</b> al proveedor${ids.length === 1 ? ' (lote ' + esc(ids[0]) + ')' : ''}. Todavía está en tu caja: cuando toques <b>Ya le pagué</b>, se descuenta.${ids.length === 1 ? `<br><button class="chip" data-a="pagarSaldo" data-l="${esc(ids[0])}" style="margin-top:6px"><i class="ti ti-check"></i> Ya le pagué</button>` : ''}</span></div>`;
 }
 function partesPlata(k){
@@ -1405,12 +1418,13 @@ function historialPL(l){
     : x.estado === 'Le pagaste' ? 'Le pagaste ' + plata(x.monto) + ' al proveedor' + (x.fecha ? ' (' + fechaTxt(x.fecha) + ')' : '')
     : x.estado === 'Te lo quedaste' ? 'Diferencia a tu favor: te quedaste ' + plata(x.monto) + ' como ganancia' + (x.fecha ? ' (' + fechaTxt(x.fecha) + ')' : '')
     : x.estado === 'Lo diste por perdido' ? 'El proveedor te debía ' + plata(-x.monto) + ': lo diste por perdido' + (x.fecha ? ' (' + fechaTxt(x.fecha) + ')' : '')
-    : !(Number(x.paquetes) > 0) ? (x.estado === 'A favor' ? plata(x.monto) + ' a favor con el proveedor' : /^Usado en /.test(x.estado) ? plata(x.monto) + ' a favor, usado en el lote ' + x.estado.slice(9) : x.estado)
+    : !(Number(x.paquetes) > 0) ? (x.estado === 'Devuelto' ? 'El proveedor te devolvió ' + plata(x.monto) + (x.fecha ? ' (' + fechaTxt(x.fecha) + ')' : '') : x.estado === 'A favor' ? plata(x.monto) + ' a favor con el proveedor' : /^Usado en /.test(x.estado) ? plata(x.monto) + ' a favor, usado en el lote ' + x.estado.slice(9) : x.estado)
     : 'No llegaron ' + q(x) + ': ' + (x.estado === 'Devuelto' ? 'te devolvieron ' + plata(x.monto)
       : x.estado === 'A favor' ? plata(x.monto) + ' a favor con el proveedor' : x.estado === 'Perdido' ? 'no te devolvieron nada'
       : /^Usado en /.test(x.estado) ? plata(x.monto) + ' a favor, usado en el lote ' + x.estado.slice(9) : x.estado);
   const chico = 'padding:2px 9px;font-size:12px;margin-left:4px';
   const boton = x => x.estado === 'Llegó' && Number(x.paquetes) > 0 ? `<button class="chip" style="${chico}" data-a="deshacerLlego" data-l="${esc(l.id)}" data-p="${esc(x.producto)}" data-n="${esc(String(x.paquetes))}" data-f="${esc(x.fecha || '')}"><i class="ti ti-arrow-back-up"></i> Deshacer</button>`
+    : sinDecidir(x) ? `<button class="chip" style="${chico}" data-a="aviso" data-d="decidir:${esc(l.id)}:${(x.estado === 'A favor' ? 1 : -1) * x.monto}">Elegir qué hacer</button>`
     : x.estado === 'Le debés' ? `<button class="chip" style="${chico}" data-a="pagarSaldo" data-l="${esc(l.id)}">Ya le pagué</button>` : '';
   return `<div class="k" style="margin-top:8px;line-height:1.9">${h.map(x => (x.estado === 'Le debés' ? '<b class="bad">' + esc(t(x)) + '</b>' : esc(t(x))) + (x.nota ? ' <i>(' + esc(x.nota) + ')</i>' : '') + boton(x)).join('<br>')}</div>`;
 }
@@ -1820,6 +1834,8 @@ function vInicio(){
   const lote = loteAbierto(); const pr = proyeccion();
   const contactar = D.clientes.filter(c => c.estado === 'CONTACTAR HOY' && c.nombre !== PROPIO);
   const avisos = [];
+  const falta = faltaDecidir();
+  falta.forEach(x => avisos.push(['brasa', 'ti-clock', (x.dif > 0 ? 'El proveedor te debe ' : 'Tenés una diferencia a tu favor de ') + plata(Math.abs(x.dif)) + ' (lote ' + x.lote + '): falta que elijas qué hacer. Si ya lo hablaste con el proveedor, entrá y elegí.', 'decidir:' + x.lote + ':' + x.dif]));
   if (PL.pedido) avisos.push(['sol', 'ti-truck-delivery', 'Tenés un lote pedido ' + cuandoPedido(PL.pedido.fecha, 'el') + ' esperando que llegue' + (ocultar ? '' : ' (' + plata(PL.pedido.total) + ')') + '. Tocá para cargarlo cuando llegue.', 'pedido']);
   const res = D.recientes.filter(r => !r.anulada && r.estado === 'Reservado');
   if (res.length) avisos.push(['sol', 'ti-bookmark', (res.length === 1 ? 'Tenés 1 reserva sin entregar: ' : 'Tenés ' + res.length + ' reservas sin entregar: ') + res.map(r => r.cliente + ' (' + cant(r.cantidad) + ' ' + corto(r.producto) + ')').join(', ') + '. Tocá para entregarlas.', 'reservas']);
@@ -1831,7 +1847,8 @@ function vInicio(){
     if (pendDe(l.id).length) avisos.push(['sol', 'ti-truck-delivery', 'Falta que llegue parte del lote ' + l.id + ': ' + faltaTxt(l.id) + '. Tocá cuando llegue (o si no va a llegar).', 'lotes']);
     else if (l.control && l.control !== 'Completo' && !conPendiente(l) && (!/suman/i.test(l.control) || difLotes().some(x => x.id === l.id))) { const k = difClave(l); if (!avisoCerrado(k)) avisos.push(['sol', 'ti-package', avisoLote(l), difLotes().some(x => x.id === l.id) ? 'dif:' + l.id : 'lotes', { k, texto: sinOcultar(() => avisoLote(l)) }]); }
   });
-  if (aFavor() > 0) avisos.push(['sol', 'ti-receipt', 'Tenés ' + plata(aFavor()) + ' a favor con el proveedor: cuando cargues el próximo lote te pregunta si lo usaste.', 'lotes']);
+  const favorFijo = aFavor() - falta.reduce((a, x) => a + Math.max(0, x.dif), 0);
+  if (favorFijo > 0.5) avisos.push(['sol', 'ti-receipt', 'Tenés ' + plata(favorFijo) + ' a favor con el proveedor: cuando cargues el próximo lote te pregunta si lo usaste.', 'lotes']);
   const pend = D.recientes.filter(r => !r.anulada && r.estado === 'Pendiente').length;
   let html = `
   <div style="display:flex;justify-content:space-between;align-items:flex-start">
@@ -5980,6 +5997,7 @@ async function accion(a, el){
       if (d.d === 'pedido') { planTab = 'pendiente'; return ir('mas', 'proximo'); }
       if (d.d === 'reservas') { filtroVentas = 'reservadas'; return ir('ventas'); }
       if (d.d === 'retirar') { filtroVentas = 'retirar'; return ir('ventas'); }
+      if (/^decidir:/.test(d.d)) { const q = d.d.split(':'); return resolverDif(q[1], Number(q[2])); }
       if (/^dif:/.test(d.d)) return hojaDifVer(d.d.slice(4));
       return ir('mas', d.d === 'caja' ? 'caja' : 'lotes');
     case 'atras': try { history.back(); } catch (e) { ir('inicio'); } return;
@@ -6209,6 +6227,7 @@ const CM_AYUDA = [
   { en: ['mas:lotes', 'inicio'], p: 'Llegó el resto del pedido', r: 'En la tarjeta del lote (o tocando el aviso del Inicio) → <b>Llegó otra parte</b> → cuánto llegó. No hace falta cargar otro lote.', ir: 'mas:lotes', k: 'resto otra parte llego faltaba' },
   { en: ['mas:lotes'], p: 'Me trajeron otra cosa de la que pedí', r: 'En la tarjeta del lote tocá el triángulo <i class="ti ti-alert-triangle"></i> (<b>Hubo problemas</b>) → <b>Yerbas</b>. Marcá lo que no llegó y agregá lo que te trajeron en su lugar con lo que te lo cobraron (si no la tenías, se agrega sola). Si llegaron menos de los que esperabas, marcá <b>Llegó todo o una parte</b> con cuántos y te pregunto si los que faltan siguen en camino o no van a llegar. Arriba ves lo que llegó, si quedaron a mano, si te debe el proveedor o si le debés vos.', ir: 'mas:lotes', k: 'problema cambio cambiaron trajeron otra distinta equivocado pedido proveedor revendedor distribuidora' },
   { en: ['mas:lotes'], p: '¿Quién le debe a quién con el proveedor?', r: 'Con <b>Hubo problemas</b> la app suma lo que no llegó, resta lo que te trajeron y lo que te cobró de más o de menos. Si queda una diferencia, al guardar te pregunto qué hacer. <b>A tu favor:</b> repartirla en el costo, guardarla en la caja como ganancia o devolvérsela (queda «Le debés» hasta que tocás <b>Ya le pagué</b>). <b>Si te debe él:</b> que te lo devuelva o usarlo en el próximo pedido, repartirlo en el costo o darlo por perdido como gasto.', ir: 'mas:lotes', k: 'debo debe deuda saldo favor plata proveedor pagar cobro mas menos' },
+  { en: ['inicio', 'mas:lotes'], p: 'Todavía no sé qué hacer con la diferencia del proveedor', r: 'Elegí <b>Lo resuelvo después</b> (o cerrá la ventana con la X). Guardo lo que llegó y te dejo el aviso en <b>Inicio</b>. Cuando lo hables con el proveedor, entrá al aviso y elegí. Si te devolvió la plata, está <b>Ya me devolvió la plata</b>. El aviso se va solo cuando elegís.', ir: 'inicio', k: 'despues luego pendiente decidir resolver diferencia proveedor aviso hablar devolvio' },
   { en: ['mas:lotes'], p: '¿Qué conviene hacer con una diferencia con el proveedor?', r: '<b>Repartirla en el costo</b> sirve si la diferencia es parte de lo que te salieron las yerbas: cambia el costo de cada una del lote. <b>Guardarla en la caja</b> o <b>darla por perdida</b> deja el costo como está y la suma o resta de tu ganancia. Si vas a arreglar con el proveedor, elegí <b>devolverla</b> o <b>usarla en el próximo pedido</b>.', ir: 'mas:lotes', k: 'diferencia proveedor repartir costo caja perdido favor devolver conviene' },
   { en: ['inicio', 'mas:caja', 'mas:lotes'], p: '¿Por qué no se descontó de la caja lo que le debo al proveedor?', r: 'Porque todavía no se lo pagaste: esa plata sigue en tu caja. En Inicio te aviso cuánto le debés. Cuando le pagues, tocá <b>Ya le pagué</b> (en el aviso o en la tarjeta del lote) y ahí se descuenta de la caja.', ir: 'mas:lotes', k: 'debo deuda proveedor caja descuenta pague pagar no baja' },
   { en: ['ventas', 'inicio', 'mas:caja'], p: '¿A qué lote va la plata que me pagan?', r: 'Cada venta queda en el lote de donde salió la yerba, aunque te la paguen después con otro lote abierto. En <b>Ventas</b> cada venta dice su lote, y con <b>Por lote</b> ves lo vendido, lo cobrado y lo que te deben de cada uno. La caja es una sola: lo que cobrás se suma siempre a <b>En caja</b>.', ir: 'ventas', k: 'lote caja cobre pago deuda anterior cierre a que lote pertenece plata cobrada' },
