@@ -713,7 +713,7 @@ nav.tabs[data-bc="restoring"] .bc-aro,nav.tabs[data-bc="restoring"] .bc-tilde{di
 <div id="cm"></div>
 <script>
 const ENVIVO = typeof google !== 'undefined' && google.script && google.script.run;
-const VERSION = '2026.12.29c';
+const VERSION = '2026.12.29d';
 const NEGOCIO0 = document.getElementById('navMarca').textContent.trim(), TITULO0 = document.title;
 let NEGOCIO = NEGOCIO0; try { NEGOCIO = localStorage.getItem('yerba_negocio') || NEGOCIO0; } catch (e) {}
 function ponerNombre(){
@@ -4104,7 +4104,7 @@ function accionAcceso(tipo, email){
       boton: 'Cambiar PIN', listo: 'Listo: el PIN del negocio cambió' });
   }
 }
-async function hojaNombre(){
+async function hojaNombreNegocio(){
   const t = '<h2>Nombre de tu emprendimiento</h2>';
   if (MODO === 'api') {
     hoja(t + '<div class="cargando" style="min-height:120px"><div class="mate"></div>Cargando…</div>');
@@ -6039,7 +6039,7 @@ async function accion(a, el){
     case 'verVentas': return ir('ventas');
     case 'cambiarPin': return hojaCambiarPin();
     case 'accesos': return hojaAccesos();
-    case 'nombreNeg': return hojaNombre();
+    case 'nombreNeg': return hojaNombreNegocio();
     case 'vistaProbar': if (d.v === 'personal') return iniPersonalizar(); PREF.vista = d.v; guardarPref(); return novProbar('config');
     case 'vistaPersonal': return iniPersonalizar();
     case 'dispProbar': return dispCambiar(d.v, true);
